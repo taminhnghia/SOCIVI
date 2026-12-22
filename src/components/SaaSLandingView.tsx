@@ -1818,12 +1818,12 @@ export function SaaSLandingView({
               referrerPolicy="no-referrer"
               className="w-6 h-6 rounded-md object-cover ring-1 ring-white/15 shrink-0"
             />
-            <span className="font-semibold text-white">SocialFlow</span>
-            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-200">
-              v1.3.0-rc.1
+            <span className="font-semibold text-white">SOCIVI</span>
+            <span className="rounded bg-[#2DD4BF]/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
+              v2.0.0-rc.1
             </span>
             <span aria-hidden="true">·</span>
-            <span>© {new Date().getFullYear()} All-in-One Automation, Multi-Channel Publishing, AI Content & CRM Suite</span>
+            <span>© {new Date().getFullYear()} AI Social Automation OS · One Platform. Infinite Possibilities.</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">

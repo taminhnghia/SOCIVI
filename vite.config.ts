@@ -21,11 +21,11 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'SocialFlow — Tự Động Hóa Đa Kênh',
-          short_name: 'SocialFlow',
+          name: 'SOCIVI — AI Social Automation OS',
+          short_name: 'SOCIVI',
           description:
-            'Tự động sáng tạo nội dung AI, lập lịch đa fanpage kéo view chéo, kết bạn CRM và báo cáo tăng trưởng.',
-          theme_color: '#2563EB',
+            'Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi. One Platform. Infinite Possibilities.',
+          theme_color: '#101C35',
           background_color: '#F8FAFC',
           display: 'standalone',
           start_url: '/',

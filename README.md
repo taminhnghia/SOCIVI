@@ -1,12 +1,8 @@
-# SocialFlow V1.3 (`1.3.0-rc.1`)
+# SOCIVI (`2.0.0-rc.1`) — AI Social Automation OS
 
-Nền tảng quản trị nội dung AI, bán hàng đa kênh, Social Connect Hub, Unified Inbox, AI Sales Assistant, Knowledge Base, CRM Customer 360, Workflow Automation, Revenue Attribution và Coffee Business Suite.
+*One Platform. Infinite Possibilities.* — *Create. Automate. Publish. Convert.* (*Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.*)
 
-## Kiến trúc hiện tại
-- **Frontend**: React 19, TypeScript 7, Vite 8, Tailwind CSS 4, PWA (`vite-plugin-pwa`).
-- **Backend**: Node.js 22 + Express 4 (`server.ts`, `/api/v13/*`) & Vercel Serverless entry (`api/index.ts`).
-- **Database / Auth**: Firebase Authentication & Cloud Firestore (client SDK + opt-in server-side `firebase-admin` ADC), `FileQueueRepository` atomic JSON persistence trên Node.js server.
-- **AI Engine**: Hỗ trợ `auto | gemini | local` với `@google/genai` và engine nội bộ.
+Nền tảng hợp nhất quản trị nội dung AI, Magic Upload & gói `campaign.socivi.zip`, OnePost (11 provider adapters), Flow Studio (Simple / Visual `@xyflow/react` / AI Mode — 30 nodes / 30 templates), Brand Brain, Campaign Autopilot, 8 AI Agents, 19 Universal Connect Adapters và 10 Business Ecosystem Contracts.
 
 ## Cài đặt & Chạy local
 ```bash
@@ -21,14 +17,14 @@ npm run typecheck
 npm run lint
 npm test
 npm run test:v13
+npm run test:mp02
+npm run test:socivi
 npm run test:integration
 npm run test:smoke
 npm run test:e2e
 npm run build
 ```
 
-## Tài liệu vận hành V1.3
-- `docs/V13_BASELINE_AUDIT.md`, `docs/V13_IMPLEMENTATION_PLAN.md`, `docs/V13_PROGRESS.md`
-- `docs/V13_ARCHITECTURE.md`, `docs/V13_FEATURE_MATRIX.md`, `docs/SOCIAL_PROVIDER_SETUP.md`
-- `docs/V13_TEST_REPORT.md`, `docs/V13_PRODUCTION_CHECKLIST.md`, `docs/V13_KNOWN_LIMITATIONS.md`
-- `docs/FIRESTORE_QUEUE_SETUP.md`, `docs/SCHEDULER_24_7_SETUP.md`, `docs/VERCEL_DEPLOYMENT.md`, `docs/ENVIRONMENT_VARIABLES.md`
+## Tài liệu SOCIVI V2.0
+- `docs/SOCIVI_ARCHITECTURE.md`, `docs/SOCIVI_FEATURE_MATRIX.md`, `docs/SOCIVI_CONTENT_PACKAGE_SPEC.md`, `docs/SOCIVI_TEST_REPORT.md`
+- `docs/SF_MP02_ARCHITECTURE.md`, `docs/SF_MP02_WORKFLOW_CATALOG.md`, `docs/VERCEL_DEPLOYMENT.md`, `docs/SCHEDULER_24_7_SETUP.md`, `docs/FIRESTORE_QUEUE_SETUP.md`

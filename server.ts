@@ -70,6 +70,8 @@ import {
   type MemberRole,
 } from "./server/memberAuth";
 import { v13Router } from "./server/routes/v13Routes";
+import { platformRouter } from "./server/routes/platformRoutes";
+import { sociviRouter } from "./server/routes/sociviRoutes";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -243,6 +245,8 @@ app.use("/api/automation", async (_req, _res, next) => {
   next();
 });
 app.use("/api/v13", v13Router);
+app.use("/api/platform", platformRouter);
+app.use("/api/socivi", sociviRouter);
 
 app.get("/api/health", async (_req, res) => {
   await ensureRuntimeInitialized();
@@ -250,7 +254,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "1.3.0-rc.1",
+    version: "2.0.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -278,7 +282,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "1.3.0-rc.1",
+    version: "2.0.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,

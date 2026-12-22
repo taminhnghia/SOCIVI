@@ -1,5 +1,30 @@
 # Changelog
 
+## V2.0.0-rc.1 — SOCIVI AI Social Automation OS (2026-12-21)
+
+### Added & Transformed
+- **Official SOCIVI Rebranding (`src/config/brand.ts`, `src/components/SociviLogo.tsx`, `public/icon.svg`, `index.html`, `vite.config.ts`)**: Flat design system (`#101C35`, `#2DD4BF`, `#6366F1`, `#F8FAFC`, zero gradients), PWA manifest, footers, and HTML metadata updated to **SOCIVI** (*One Platform. Infinite Possibilities.*). Legacy routes (`/api/platform`, `/api/v13`) remain backward-compatible.
+- **Magic Upload & Portable Content Package (`server/services/magicUploadService.ts`)**: Security-hardened ZIP/upload guards (path traversal, executable extensions, ZIP bomb ratio/size limits, SSRF URL check), DOCX safe XML extraction, VI/EN language detection, semantic duplicate check, multi-image content-code linking (tested with 150 items × 3 images = 450 links), and **`campaign.socivi.zip` v2.0** export/import with SHA-256 checksums and automatic secret stripping.
+- **Flow Studio AI Mode & 30 Templates (`server/workflows/aiFlowGenerator.ts`, `server/workflows/workflowTemplates.ts`)**: Bilingual VI/EN natural-language workflow generator emitting validated `draft` graphs with mandatory Human Review Gate (`n8nCompatible: false`). Expanded template catalog from 20 to **30** validated templates.
+- **Brand Brain, Campaign Autopilot, 8 AI Agents, 19 Universal Connect Adapters & 10 Ecosystem Contracts (`server/services/sociviOsServices.ts`)**: Scoped agent governance (`autonomousPublishAllowed: false`), forbidden-word compliance checker, multi-day campaign planner, SSRF-guarded integration hub, and feature-gated commercial SaaS plan blueprints (`billingEnabled: false`).
+- **ROAR Coffee Pilot V2.0 (`server/services/roarCoffeePilot.ts`)**: 9 content series, 8 content codes (`CJ`, `CWA`, `RWM`, `RCF`, `RB`, `RP`, `RL`, `J`), 3-image packs per item, 2 posts/day + 30s video demo inside isolated DEMO workspace `roar-coffee-pilot`.
+- **16-Section SOCIVI V2.0 OS UI & Landing Showcase (`src/features/socivi/*`)**: Mounted as lazy-loaded tab **`SOCIVI V2.0 OS`** in `OverviewView`, with Simple/Advanced mode toggle and flat public showcase (zero fabricated testimonials/metrics).
+- **Tests & Docs**: `tests/socivi-v2.test.ts` (6/6 PASS). Total automated tests: **52/52 PASS** (Emulator `BLOCKED` — no Java 11+).
+
+## V1.4.0-rc.1 — SF-MP02 AI Social Automation Platform (2026-12-21)
+
+### Added
+- **Unified Platform API (`/api/platform/*`)**: Workspace-scoped diagnostics, execution mode (`DEMO | SANDBOX | LIVE`), feature flags, Content Master Data, Bulk Import, Media Library, Brand Center, AI Content Factory, Visual Workflow Studio, Ecosystem Integrations, ROAR Coffee Pilot seeder, and short-batch scheduler tick.
+- **Durable Workspace Platform Store (`server/persistence/workspacePlatformStore.ts`)**: Atomic JSON persistence on Node.js servers with honest `memory-ephemeral` reporting on read-only serverless runtimes.
+- **Visual Workflow Studio (`src/features/platform/VisualWorkflowStudio.tsx`)**: Powered by `@xyflow/react` with `Controls`, `MiniMap`, `Background`, drag/click 30-node library (`server/workflows/nodeRegistry.ts`), safe JSON expression inspector (zero `eval`), validation, node testing, human approval resume/reject, cancel, DLQ inspection, JSON import/export, and 20 templates (`server/workflows/workflowTemplates.ts`). Explicitly marks `n8nCompatible: false`.
+- **Bulk Content Import Center (`server/services/bulkImportService.ts`, `src/features/platform/BulkImportCenter.tsx`)**: Supports XLSX, CSV, JSON, TXT, Markdown, and ZIP (`fflate`), content code detection (`CJ001`/`RWM001`/`RCF001`/`NX001`/`J001`/`RB001`), media filename matching, duplicate skipping, partial imports, rollback, and downloadable CSV template.
+- **Content Master Data (`src/features/platform/ContentMasterData.tsx`)**: 5 views (Table, Calendar, Kanban, Gallery, Timeline), bulk approve, search/filter, CSV/JSON export, version tracking.
+- **Media Library & Brand Center**: Folders/tags/aspect ratio/watermark presets/quota bar (`MediaLibraryView.tsx`), Brand DNA editor & 7/30/90/365-day planner (`BrandCenterFactory.tsx`).
+- **11 Social Provider Adapters & 8 Ecosystem Contracts**: Extended 6 core providers with Threads, X, Pinterest, Telegram, and WordPress (`server/integrations/social/extendedProviders.ts`); added 8 ecosystem contracts (`nexo_erp`, `nexo_one`, `vinaoffice`, `roar_coffee`, `ntrip`, `nestra`, `bizbox`, `vista24`) with SHA-256 hashed scoped API keys and HMAC webhook signing.
+- **ROAR Coffee Pilot (`server/services/roarCoffeePilot.ts`)**: Isolated `roar-coffee-pilot` DEMO workspace with all 8 content series and 6 sample items.
+- **13-Section Platform Shell (`src/features/platform/SocialFlowPlatformHub.tsx`)**: Lazy-loaded `SF-MP02 Platform` tab in `OverviewView`, preserving all existing screens and reusing `V13GrowthHubView`. Footer version badges synced to `v1.4.0-rc.1`.
+- **Tests & Docs**: `tests/sf-mp02.test.ts` (6/6 PASS). Total automated tests: **46/46 PASS** (Emulator `BLOCKED` — no Java 11+).
+
 ## V1.3.0-rc.1 — Social Commerce & AI Growth Engine (2026-12-20)
 
 ### Added

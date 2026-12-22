@@ -66,7 +66,19 @@ const V13GrowthHubView = lazy(() =>
   })),
 );
 
-type OverviewTab = "summary" | "growth-v13" | "tools" | "alerts";
+const SocialFlowPlatformHub = lazy(() =>
+  import("../features/platform/SocialFlowPlatformHub").then((m) => ({
+    default: m.SocialFlowPlatformHub,
+  })),
+);
+
+const SociviOsHub = lazy(() =>
+  import("../features/socivi/SociviOsHub").then((m) => ({
+    default: m.SociviOsHub,
+  })),
+);
+
+type OverviewTab = "summary" | "socivi-v2" | "sf-mp02" | "growth-v13" | "tools" | "alerts";
 
 function countDueReorders(): number {
   if (typeof window === "undefined") return 2;
@@ -288,6 +300,14 @@ export function OverviewView({
           {
             id: "summary" as const,
             label: lang === "vi" ? "Hiệu suất & Kênh" : "Performance & Channels",
+          },
+          {
+            id: "socivi-v2" as const,
+            label: lang === "vi" ? "SOCIVI V2.0 OS" : "SOCIVI V2.0 OS",
+          },
+          {
+            id: "sf-mp02" as const,
+            label: lang === "vi" ? "Nền tảng SF-MP02" : "SF-MP02 Platform",
           },
           {
             id: "growth-v13" as const,
@@ -904,6 +924,28 @@ export function OverviewView({
             )}
           </section>
         </div>
+      )}
+      {overviewTab === "socivi-v2" && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+              {lang === "vi" ? "Đang tải SOCIVI AI Social Automation OS..." : "Loading SOCIVI V2.0 OS..."}
+            </div>
+          }
+        >
+          <SociviOsHub lang={lang} />
+        </Suspense>
+      )}
+      {overviewTab === "sf-mp02" && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+              {lang === "vi" ? "Đang tải nền tảng SocialFlow SF-MP02..." : "Loading SocialFlow SF-MP02 Platform..."}
+            </div>
+          }
+        >
+          <SocialFlowPlatformHub lang={lang} />
+        </Suspense>
       )}
       {overviewTab === "growth-v13" && (
         <Suspense

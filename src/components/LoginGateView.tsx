@@ -714,9 +714,9 @@ export function LoginGateView({
 
         <footer className="px-5 sm:px-8 py-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <span>© {new Date().getFullYear()} SocialFlow</span>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-              v1.3.0-rc.1
+            <span>© {new Date().getFullYear()} SOCIVI</span>
+            <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
+              v2.0.0-rc.1
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">

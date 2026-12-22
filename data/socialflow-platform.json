@@ -1,0 +1,813 @@
+{
+  "schemaVersion": 1,
+  "savedAt": "2026-12-22T01:04:43.183Z",
+  "workspaces": {
+    "roar-coffee-pilot": {
+      "settings": {
+        "workspaceId": "roar-coffee-pilot",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-22T01:04:43.181Z"
+      },
+      "contentItems": [
+        {
+          "id": "roar_CJ001",
+          "contentCode": "CJ001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR Coffee Journey",
+          "pillar": "Origin",
+          "title": "Hành trình hạt Arabica Cầu Đất",
+          "captionVi": "Từ độ cao 1.500m đến tách cà phê buổi sáng đầy hương hoa.",
+          "captionEn": "From 1,500m highlands to your crisp morning pour-over.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for Hành trình hạt Arabica Cầu Đất, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for Hành trình hạt Arabica Cầu Đất",
+          "mediaFilenames": [
+            "CJ001.jpg"
+          ],
+          "matchedMediaIds": [
+            "roar_media_1"
+          ],
+          "targetChannels": [
+            "facebook_pages",
+            "instagram_professional"
+          ],
+          "scheduledAt": "2026-12-23T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR Coffee Journey"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "Hành trình hạt Arabica Cầu Đất"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "id": "roar_RWM001",
+          "contentCode": "RWM001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR World Menu",
+          "pillar": "World Menu",
+          "title": "Công thức Spanish Latte chuẩn quán",
+          "captionVi": "Cân bằng espresso đậm vị cùng sữa đặc béo dịu tại nhà.",
+          "captionEn": "Balance bold espresso with silky sweetened milk at home.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for Công thức Spanish Latte chuẩn quán, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for Công thức Spanish Latte chuẩn quán",
+          "mediaFilenames": [
+            "RWM001.jpg"
+          ],
+          "matchedMediaIds": [
+            "roar_media_2"
+          ],
+          "targetChannels": [
+            "instagram_professional",
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-24T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR World Menu"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "Công thức Spanish Latte chuẩn quán"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "id": "roar_RCF001",
+          "contentCode": "RCF001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR Coffee Fast",
+          "pillar": "Brewing Lab",
+          "title": "30 giây pha Cold Brew không đắng",
+          "captionVi": "Tỷ lệ 1:10 và 14 giờ ủ lạnh cho vị ngọt tự nhiên.",
+          "captionEn": "1:10 ratio and 14 hours cold steep for smooth sweetness.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for 30 giây pha Cold Brew không đắng, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for 30 giây pha Cold Brew không đắng",
+          "mediaFilenames": [
+            "RCF001.mp4"
+          ],
+          "matchedMediaIds": [
+            "roar_media_3"
+          ],
+          "targetChannels": [
+            "tiktok",
+            "youtube"
+          ],
+          "scheduledAt": "2026-12-25T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "pending_approval",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR Coffee Fast"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "30 giây pha Cold Brew không đắng"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "id": "roar_NX001",
+          "contentCode": "NX001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR Nutrition 360",
+          "pillar": "Nutrition",
+          "title": "Thời điểm uống cà phê hợp lý trong ngày",
+          "captionVi": "Tham khảo cách thưởng thức cà phê để giữ tinh thần tỉnh táo.",
+          "captionEn": "Practical timing tips for enjoying coffee comfortably.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for Thời điểm uống cà phê hợp lý trong ngày, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for Thời điểm uống cà phê hợp lý trong ngày",
+          "mediaFilenames": [
+            "NX001.jpg"
+          ],
+          "matchedMediaIds": [
+            "roar_media_4"
+          ],
+          "targetChannels": [
+            "facebook_pages",
+            "zalo_oa"
+          ],
+          "scheduledAt": "2026-12-26T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "pending_approval",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR Nutrition 360"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "Thời điểm uống cà phê hợp lý trong ngày"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "id": "roar_J001",
+          "contentCode": "J001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR Journal",
+          "pillar": "Culture",
+          "title": "Vì sao rang mộc giữ được hậu vị tự nhiên?",
+          "captionVi": "Không tẩm bơ phụ gia, để từng vùng trồng tự lên tiếng.",
+          "captionEn": "Pure roasting lets each origin speak for itself.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for Vì sao rang mộc giữ được hậu vị tự nhiên?, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for Vì sao rang mộc giữ được hậu vị tự nhiên?",
+          "mediaFilenames": [
+            "J001.jpg"
+          ],
+          "matchedMediaIds": [
+            "roar_media_5"
+          ],
+          "targetChannels": [
+            "linkedin_org",
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-27T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "pending_approval",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR Journal"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "Vì sao rang mộc giữ được hậu vị tự nhiên?"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "id": "roar_RB001",
+          "contentCode": "RB001",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "campaign": "ROAR Pilot Launch",
+          "series": "ROAR Coffee Lab",
+          "pillar": "Brewing Lab",
+          "title": "So sánh cỡ xay Espresso & Phin truyền thống",
+          "captionVi": "Điều chỉnh độ mịn đúng giúp chiết xuất tròn vị và ổn định.",
+          "captionEn": "Dial in grind size for balanced extraction in Espresso vs Phin.",
+          "otherLanguages": {},
+          "imagePrompt": "Specialty coffee photography for So sánh cỡ xay Espresso & Phin truyền thống, warm dark roast aesthetic",
+          "videoPrompt": "Vertical 15s coffee reel for So sánh cỡ xay Espresso & Phin truyền thống",
+          "mediaFilenames": [
+            "RB001.jpg"
+          ],
+          "matchedMediaIds": [
+            "roar_media_6"
+          ],
+          "targetChannels": [
+            "facebook_pages",
+            "youtube"
+          ],
+          "scheduledAt": "2026-12-28T01:04:43.182Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "pending_approval",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "roar-pilot",
+            "ROAR Coffee Lab"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-22T01:04:43.181Z",
+              "actor": "pilot_seed",
+              "note": "Seeded ROAR Coffee Pilot",
+              "snapshotTitle": "So sánh cỡ xay Espresso & Phin truyền thống"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.181Z",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [
+        {
+          "assetId": "roar_media_1",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "CJ001.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 1250000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "roar-pilot",
+            "CJ001"
+          ],
+          "url": "https://assets.example.invalid/roar/CJ001.jpg",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_CJ001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "assetId": "roar_media_2",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "RWM001.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 1250000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "roar-pilot",
+            "RWM001"
+          ],
+          "url": "https://assets.example.invalid/roar/RWM001.jpg",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_RWM001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "assetId": "roar_media_3",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "RCF001.mp4",
+          "mediaType": "video",
+          "mimeType": "video/mp4",
+          "sizeBytes": 8400000,
+          "aspectRatio": "9:16",
+          "tags": [
+            "roar-pilot",
+            "RCF001"
+          ],
+          "url": "https://assets.example.invalid/roar/RCF001.mp4",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_RCF001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "assetId": "roar_media_4",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "NX001.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 1250000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "roar-pilot",
+            "NX001"
+          ],
+          "url": "https://assets.example.invalid/roar/NX001.jpg",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_NX001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "assetId": "roar_media_5",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "J001.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 1250000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "roar-pilot",
+            "J001"
+          ],
+          "url": "https://assets.example.invalid/roar/J001.jpg",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_J001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        },
+        {
+          "assetId": "roar_media_6",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "folder": "ROAR-Pilot",
+          "filename": "RB001.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 1250000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "roar-pilot",
+            "RB001"
+          ],
+          "url": "https://assets.example.invalid/roar/RB001.jpg",
+          "watermarkPreset": "ROAR_CORNER_LIGHT",
+          "version": 1,
+          "usedByContentIds": [
+            "roar_RB001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-22T01:04:43.181Z"
+        }
+      ],
+      "brands": [
+        {
+          "brandId": "roar-coffee",
+          "workspaceId": "roar-coffee-pilot",
+          "name": "ROAR Coffee",
+          "tagline": "Khơi Bản Lĩnh. Đậm Chất Riêng.",
+          "toneOfVoice": "Am hiểu chuyên sâu, gần gũi, truyền cảm hứng, trung thực về nguồn gốc.",
+          "cipColors": [
+            "#1C1917",
+            "#D97706",
+            "#F59E0B",
+            "#FEF3C7"
+          ],
+          "forbiddenWords": [
+            "chữa bệnh",
+            "cam kết 100% không bao giờ",
+            "rẻ nhất Việt Nam"
+          ],
+          "contentPillars": [
+            "Origin",
+            "Brewing Lab",
+            "World Menu",
+            "Nutrition",
+            "Culture"
+          ],
+          "defaultHashtags": [
+            "#ROARCoffee",
+            "#CaPheRangMoc",
+            "#SpecialtyCoffeeVN"
+          ],
+          "productKnowledge": "Chuyên cà phê đặc sản Việt Nam rang mộc mỗi tuần (Arabica Cầu Đất, Robusta Buôn Ma Thuột).",
+          "defaultPromptPrefix": "Viết theo giọng văn chuyên gia cà phê bản lĩnh, súc tích, không phóng đại.",
+          "updatedAt": "2026-12-22T01:04:43.181Z"
+        }
+      ],
+      "workflows": [
+        {
+          "workflowId": "wf_tpl-excel-bulk-publish_mxy04ey6",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "name": "Đăng hàng loạt từ Excel",
+          "description": "Read XLSX rows, validate media filenames, and fan out to channels.",
+          "category": "Import",
+          "version": 1,
+          "status": "draft",
+          "triggerType": "manual",
+          "nodes": [
+            {
+              "id": "n1",
+              "type": "manual_trigger",
+              "label": "Start Batch",
+              "position": {
+                "x": 50,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n2",
+              "type": "excel_reader",
+              "label": "Parse XLSX",
+              "position": {
+                "x": 280,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n3",
+              "type": "loop",
+              "label": "Batch Loop",
+              "position": {
+                "x": 520,
+                "y": 120
+              },
+              "config": {
+                "maxItems": 25
+              }
+            },
+            {
+              "id": "n4",
+              "type": "social_publisher",
+              "label": "Publish",
+              "position": {
+                "x": 760,
+                "y": 120
+              },
+              "config": {}
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_1",
+              "source": "n1",
+              "target": "n2"
+            },
+            {
+              "id": "e_2",
+              "source": "n2",
+              "target": "n3"
+            },
+            {
+              "id": "e_3",
+              "source": "n3",
+              "target": "n4"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.182Z",
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "workflowId": "wf_tpl-bilingual-content_mxy04ey6",
+          "workspaceId": "roar-coffee-pilot",
+          "brandId": "roar-coffee",
+          "name": "Tạo nội dung song ngữ VI/EN",
+          "description": "Generate Vietnamese & English captions with prompt templates and Gemini AI.",
+          "category": "AI Factory",
+          "version": 1,
+          "status": "draft",
+          "triggerType": "manual",
+          "nodes": [
+            {
+              "id": "n1",
+              "type": "manual_trigger",
+              "label": "Brief Input",
+              "position": {
+                "x": 50,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n2",
+              "type": "prompt_template",
+              "label": "Brand Prompt",
+              "position": {
+                "x": 280,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n3",
+              "type": "caption_generator",
+              "label": "VI/EN Caption",
+              "position": {
+                "x": 520,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n4",
+              "type": "translation",
+              "label": "Verify EN",
+              "position": {
+                "x": 760,
+                "y": 120
+              },
+              "config": {}
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_1",
+              "source": "n1",
+              "target": "n2"
+            },
+            {
+              "id": "e_2",
+              "source": "n2",
+              "target": "n3"
+            },
+            {
+              "id": "e_3",
+              "source": "n3",
+              "target": "n4"
+            }
+          ],
+          "createdAt": "2026-12-22T01:04:43.182Z",
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        }
+      ],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [
+        {
+          "integrationId": "eco_roar-coffee-pilot_nexo_erp",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "nexo_erp",
+          "displayName": "NEXO ERP",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:read",
+            "orders:write",
+            "webhooks:receive"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_nexo_one",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "nexo_one",
+          "displayName": "NEXO One",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "crm:read",
+            "crm:write",
+            "analytics:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_vinaoffice",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "vinaoffice",
+          "displayName": "VinaOffice",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "approvals:read",
+            "approvals:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_roar_coffee",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "roar_coffee",
+          "displayName": "ROAR Coffee",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "media:read",
+            "catalog:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_ntrip",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "ntrip",
+          "displayName": "NTrip & NTrip Pro",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "leads:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_nestra",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "nestra",
+          "displayName": "NESTRA & NESTRA Pro",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "crm:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_bizbox",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "bizbox",
+          "displayName": "BizBox",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "analytics:read",
+            "tasks:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        },
+        {
+          "integrationId": "eco_roar-coffee-pilot_vista24",
+          "workspaceId": "roar-coffee-pilot",
+          "systemKey": "vista24",
+          "displayName": "Vista24",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:read",
+            "webhooks:send"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-22T01:04:43.182Z"
+        }
+      ],
+      "auditLogs": [
+        {
+          "id": "aud_1797901483182_9qeb",
+          "at": "2026-12-22T01:04:43.182Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee Pilot workspace initialized in DEMO mode."
+        }
+      ]
+    }
+  }
+}

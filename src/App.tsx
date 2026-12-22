@@ -3657,17 +3657,17 @@ export default function App() {
           <footer className="mt-10 pt-5 pb-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-semibold text-slate-700 dark:text-slate-200">
-                {brandConfig.enabled ? brandConfig.brandName : "SocialFlow"}
+                {brandConfig.enabled ? brandConfig.brandName : "SOCIVI"}
               </span>
-              <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                v1.3.0-rc.1
+              <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
+                v2.0.0-rc.1
               </span>
               <span>·</span>
               <span>
                 © {new Date().getFullYear()}{" "}
                 {brandConfig.enabled && brandConfig.hidePoweredBySocialFlow
                   ? brandConfig.brandName
-                  : "SocialFlow SaaS"}
+                  : "SOCIVI AI Social Automation OS"}
               </span>
               <span className="hidden sm:inline">·</span>
               <span className="hidden sm:inline font-mono text-[11px]">Ctrl + K</span>
