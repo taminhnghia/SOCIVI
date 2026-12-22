@@ -33,8 +33,8 @@ import {
   Link2,
   LogIn,
   LogOut,
+  Menu,
   Moon,
-  MoreHorizontal,
   Palette,
   Plus,
   RotateCcw,
@@ -54,6 +54,7 @@ import {
 } from "lucide-react";
 import { AccountAuthModal } from "./components/AccountAuthModal";
 import { CommandPaletteModal } from "./components/CommandPaletteModal";
+import { LangToggle } from "./components/LangToggle";
 import { LoginGateView } from "./components/LoginGateView";
 import { MobileQuickFab } from "./components/MobileQuickFab";
 import { OfflineIndicator } from "./components/OfflineIndicator";
@@ -2357,13 +2358,7 @@ export default function App() {
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setLang((prev) => (prev === "vi" ? "en" : "vi"))}
-                className="px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-              >
-                {lang === "vi" ? "VI" : "EN"}
-              </button>
+              <LangToggle lang={lang} onChange={setLang} size="sm" />
               <button
                 type="button"
                 onClick={() => {
@@ -2591,18 +2586,18 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
-        <div className="h-14 px-4 flex items-center border-b border-slate-200">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200/80 shadow-[1px_0_0_rgba(16,28,53,0.02)] z-30">
+        <div className="h-14 px-4 flex items-center border-b border-slate-200/80">
           <button
             type="button"
             onClick={() => setActiveNav("overview")}
-            className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap group"
+            className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-[#101C35] whitespace-nowrap group"
           >
             <img
               src={brandConfig.enabled ? brandConfig.logoUrl : STUDIO_ASSETS.logo}
               alt={`${brandConfig.enabled ? brandConfig.brandName : t.brand} Logo`}
               referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-lg object-cover shrink-0 shadow-xs ring-1 ring-blue-600/15 group-hover:scale-[1.03] transition-transform"
+              className="w-8 h-8 rounded-lg object-cover shrink-0 shadow-xs ring-1 ring-slate-200 group-hover:scale-[1.03] transition-transform"
             />
             <span className="truncate">{brandConfig.enabled ? brandConfig.brandName : t.brand}</span>
           </button>
@@ -2627,14 +2622,14 @@ export default function App() {
                       if (item.id === "admin-cms") setCmsInitialTab("trial-approvals");
                       setActiveNav(item.id);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
                       active
-                        ? "bg-blue-50 text-blue-700"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        ? "bg-[#F1F5F9] text-[#101C35] font-semibold"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-[#101C35]"
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${active ? "text-blue-600" : "text-slate-400"}`}
+                      className={`w-4 h-4 shrink-0 ${active ? "text-[#0D9488]" : "text-slate-400"}`}
                     />
                     <span className="truncate">{item.label}</span>
                   </button>
@@ -2712,15 +2707,8 @@ export default function App() {
               {lang === "vi" ? "Đổi" : "Switch"}
             </span>
           </button>
-          <div className="flex items-center justify-between gap-2 px-2">
-            <button
-              type="button"
-              onClick={() => setLang((prev) => (prev === "vi" ? "en" : "vi"))}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{lang === "vi" ? "Tiếng Việt" : "English"}</span>
-            </button>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <LangToggle lang={lang} onChange={setLang} size="sm" />
             <button
               type="button"
               onClick={() => setOfflineMode((v) => !v)}
@@ -2798,27 +2786,29 @@ export default function App() {
           />
           <div className="relative bg-white rounded-t-3xl z-10 border-t border-slate-200 max-h-[86dvh] pb-safe flex flex-col shadow-2xl">
             <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto my-3 shrink-0" />
-            <div className="px-5 pb-3 flex items-center justify-between border-b border-slate-100">
+            <div className="px-5 pb-3 flex items-center justify-between gap-2 border-b border-slate-100">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={brandConfig.enabled ? brandConfig.logoUrl : STUDIO_ASSETS.logo}
                   alt={`${brandConfig.enabled ? brandConfig.brandName : t.brand} Logo`}
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-blue-600/15"
+                  className="w-7 h-7 rounded-lg object-cover shrink-0 ring-1 ring-slate-200"
                 />
-                <span className="text-base font-bold text-slate-900 truncate">
-                  {brandConfig.enabled ? brandConfig.brandName : t.brand} ·{" "}
-                  {lang === "vi" ? "Điều hướng" : "Navigation"}
+                <span className="text-base font-bold text-[#101C35] truncate">
+                  {brandConfig.enabled ? brandConfig.brandName : t.brand}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-900"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <LangToggle lang={lang} onChange={setLang} size="sm" />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-[#101C35] hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
             <nav className="flex-1 p-3 space-y-3 overflow-y-auto">
               {navGroups.map((group) => (
@@ -3003,38 +2993,48 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Clean Single-Row Top Bar: Airy Mobile (Logo + Title + 3 Touch Icons) & Focused Desktop */}
-        <header className="sticky top-0 z-20 h-[52px] lg:h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Clean Single-Row Luminous Top Bar: Mobile (Menu + Logo + Title + VI/EN + Icons) & Executive Desktop */}
+        <header className="sticky top-0 z-20 h-[56px] lg:h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_0_rgba(16,28,53,0.03)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label={lang === "vi" ? "Mở menu điều hướng" : "Open navigation menu"}
+              className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#101C35] transition-colors shrink-0"
+            >
+              <Menu className="w-[18px] h-[18px]" />
+            </button>
             <button
               type="button"
               onClick={() => setActiveNav("overview")}
-              className="lg:hidden shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="lg:hidden shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]"
               aria-label="SOCIVI Home"
             >
               <img
                 src={brandConfig.enabled ? brandConfig.logoUrl : STUDIO_ASSETS.logo}
                 alt={brandConfig.enabled ? brandConfig.brandName : t.brand}
                 referrerPolicy="no-referrer"
-                className="w-7 h-7 rounded-lg object-cover ring-1 ring-blue-600/15"
+                className="w-7 h-7 rounded-lg object-cover ring-1 ring-slate-200"
               />
             </button>
             <div className="text-sm font-medium text-slate-500 truncate">
               <span className="hidden lg:inline text-slate-400">
                 {brandConfig.enabled ? brandConfig.brandName : t.brand} /{" "}
               </span>
-              <span className="text-slate-900 font-semibold text-[15px] lg:text-sm">
+              <span className="text-[#101C35] font-semibold text-[15px] lg:text-sm">
                 {t.nav[activeNav]}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <LangToggle lang={lang} onChange={setLang} size="sm" />
+
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
               aria-label={lang === "vi" ? "Tìm nhanh (Ctrl+K)" : "Quick Search (Ctrl+K)"}
-              className="min-h-[42px] min-w-[42px] lg:min-h-[36px] lg:min-w-0 inline-flex items-center justify-center gap-2 lg:px-3 text-xs text-slate-600 hover:text-slate-900 lg:bg-slate-100 hover:bg-slate-100 lg:hover:bg-slate-200/80 lg:border lg:border-slate-200 rounded-xl lg:rounded-lg transition-colors whitespace-nowrap"
+              className="min-h-[40px] min-w-[40px] lg:min-h-[36px] lg:min-w-0 inline-flex items-center justify-center gap-2 lg:px-3 text-xs text-slate-600 hover:text-[#101C35] lg:bg-slate-50 hover:bg-slate-100 lg:border lg:border-slate-200 rounded-xl lg:rounded-lg transition-colors whitespace-nowrap"
             >
               <Search className="w-[18px] h-[18px] lg:w-3.5 lg:h-3.5 text-slate-600 lg:text-slate-500" />
               <span className="hidden lg:inline">
@@ -3334,9 +3334,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveNav("automation")}
-                className="hidden lg:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="hidden lg:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 text-xs font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-[#2DD4BF]" />
                 <span>{t.actions.newCampaign}</span>
               </button>
             )}
@@ -3736,12 +3736,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Fixed Mobile Bottom Tab Bar (Safe-Area Aware, Thumb-Zone Ergonomic) */}
+      {/* Fixed Mobile Bottom Tab Bar (Bright Luminous, Safe-Area Aware, Thumb-Zone Ergonomic) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(16,28,53,0.05)] pb-safe"
       >
-        <div className="h-[56px] flex items-center justify-around px-1">
+        <div className="h-[58px] flex items-center justify-around px-1">
           {mobilePrimaryTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeNav === tab.id;
@@ -3752,17 +3752,17 @@ export default function App() {
                 onTouchStart={() => prefetchSection(tab.id)}
                 onClick={() => setActiveNav(tab.id)}
                 className={`relative flex-1 min-h-[48px] h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? "text-blue-600" : "text-slate-500"
+                  active ? "text-[#101C35]" : "text-slate-500 hover:text-[#101C35]"
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-blue-600"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#0D9488]"
                   />
                 )}
-                <Icon className="w-[20px] h-[20px]" />
-                <span className="text-[11px] font-medium tracking-tight leading-none whitespace-nowrap">
+                <Icon className={`w-[20px] h-[20px] ${active ? "text-[#0D9488]" : ""}`} />
+                <span className={`text-[10px] tracking-tight leading-none whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>
                   {tab.shortLabel}
                 </span>
               </button>
@@ -3773,19 +3773,19 @@ export default function App() {
             onClick={() => setMobileMenuOpen(true)}
             className={`relative flex-1 min-h-[48px] h-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
               ["automation", "connections", "analytics", "security-cloud", "admin-cms", "wiki-guide"].includes(activeNav)
-                ? "text-blue-600"
-                : "text-slate-500"
+                ? "text-[#101C35]"
+                : "text-slate-500 hover:text-[#101C35]"
             }`}
           >
             {["automation", "connections", "analytics", "security-cloud", "admin-cms", "wiki-guide"].includes(activeNav) && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-blue-600"
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#0D9488]"
               />
             )}
-            <MoreHorizontal className="w-[20px] h-[20px]" />
-            <span className="text-[11px] font-medium tracking-tight leading-none whitespace-nowrap">
-              {lang === "vi" ? "Thêm" : "More"}
+            <Menu className={`w-[20px] h-[20px] ${["automation", "connections", "analytics", "security-cloud", "admin-cms", "wiki-guide"].includes(activeNav) ? "text-[#0D9488]" : ""}`} />
+            <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
+              {lang === "vi" ? "Menu" : "Menu"}
             </span>
           </button>
         </div>

@@ -10,8 +10,10 @@ import {
   Copy,
   Cpu,
   Globe,
+  Home,
   Layers,
   LogIn,
+  Menu,
   Palette,
   QrCode,
   Repeat,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Tag,
   Tv,
   Users,
   Workflow,
@@ -30,6 +33,7 @@ const brandAvatarImg = "/icon.svg";
 import founderRoarImg from "../assets/images/founder_roar_avatar_1796985525363.jpg";
 import heroAutomationImg from "../assets/images/hero_automation_suite_1796980953343.jpg";
 import bentoStudioImg from "../assets/images/bento_content_studio_1796980955959.jpg";
+import { LangToggle } from "./LangToggle";
 import type { Language } from "../types/app";
 import { sendHotLeadAlert } from "../utils/hotLeadAlerts";
 
@@ -647,6 +651,7 @@ export function SaaSLandingView({
     useState<(typeof HERO_ENGINE_PREVIEWS)[number]["id"]>("flow");
   const [moduleFilter, setModuleFilter] = useState<ModuleCategory>("all");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Interactive ROI Calculator State
   const [calcPages, setCalcPages] = useState<number>(6);
@@ -834,20 +839,20 @@ export function SaaSLandingView({
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 selection:bg-blue-100 selection:text-blue-900">
-      {/* 1. STRICT 3-ZONE EXECUTIVE TOP BAR WITH BESPOKE LOGO AVATAR (h-14) */}
-      <header className="sticky top-0 z-40 h-14 bg-[#090D16]/95 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+    <div className="min-h-screen bg-white text-[#101C35] selection:bg-teal-100 selection:text-[#101C35]">
+      {/* 1. BRIGHT LUMINOUS EXECUTIVE TOP BAR WITH VI/EN & MOBILE MENU */}
+      <header className="sticky top-0 z-40 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_0_rgba(16,28,53,0.03)]">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4 md:gap-8">
           {/* Zone 1: Brand Logo Avatar + Single-line Wordmark */}
           <a
             href="#top"
-            className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 text-base font-extrabold tracking-tight text-[#101C35] whitespace-nowrap shrink-0"
           >
             <img
               src={brandAvatarImg}
               alt="SOCIVI Logo"
               referrerPolicy="no-referrer"
-              className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
+              className="w-7 h-7 rounded-lg object-cover ring-1 ring-slate-200 shrink-0"
             />
             <span>SOCIVI</span>
           </a>
@@ -864,129 +869,263 @@ export function SaaSLandingView({
               <a
                 key={item.href}
                 href={item.href}
-                className="text-xs font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-slate-600 hover:text-[#101C35] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
               >
                 {lang === "vi" ? item.vi : item.en}
               </a>
             ))}
           </nav>
 
-          {/* Zone 3: 1 primary CTA */}
-          <div className="shrink-0">
+          {/* Zone 3: VI/EN Toggle + Primary CTA + Mobile Hamburger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <LangToggle
+              lang={lang}
+              onChange={(next) => {
+                if (next !== lang) onToggleLang();
+              }}
+              size="sm"
+            />
+
             {isSignedIn && onBackToApp ? (
               <button
                 type="button"
                 onClick={onBackToApp}
-                className="min-h-[36px] px-4 py-1.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex min-h-[36px] px-4 py-1.5 text-xs font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <span>{lang === "vi" ? "Vào ứng dụng" : "Open App"}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#2DD4BF]" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="min-h-[36px] px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex min-h-[36px] px-4 py-1.5 text-xs font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5 text-[#2DD4BF]" />
                 <span>{lang === "vi" ? "Đăng nhập" : "Sign In"}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((v) => !v)}
+              aria-label={mobileNavOpen ? (lang === "vi" ? "Đóng menu" : "Close menu") : (lang === "vi" ? "Mở menu" : "Open menu")}
+              aria-expanded={mobileNavOpen}
+              className="md:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#101C35] transition-colors shrink-0"
+            >
+              {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
           </div>
         </div>
       </header>
 
-      {/* 2. HIGH-DENSITY EXECUTIVE DARK HERO */}
-      <section id="top" className="bg-[#090D16] text-white pt-6 pb-8 sm:pt-9 sm:pb-10 border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      {/* Mobile Slide-Down Navigation Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex flex-col">
+          <div
+            className="fixed inset-0 bg-[#101C35]/25 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <div className="relative z-10 bg-white border-b border-slate-200 shadow-2xl rounded-b-3xl overflow-hidden max-h-[88dvh] flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-100 shrink-0">
+              <div className="inline-flex items-center gap-2.5 text-base font-extrabold tracking-tight text-[#101C35]">
+                <img
+                  src={brandAvatarImg}
+                  alt="SOCIVI Logo"
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-lg object-cover ring-1 ring-slate-200 shrink-0"
+                />
+                <span>SOCIVI</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <LangToggle
+                  lang={lang}
+                  onChange={(next) => {
+                    if (next !== lang) onToggleLang();
+                  }}
+                  size="sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label={lang === "vi" ? "Đóng menu" : "Close menu"}
+                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-[#101C35] hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <nav aria-label="Mobile menu" className="p-3 space-y-1 overflow-y-auto">
+              {[
+                { href: "#engines", vi: "3 Lõi Công Nghệ", en: "3 Core Engines", descVi: "Workflow · AI 1→6 · Publish Hub", descEn: "Workflow · AI 1→6 · Publish Hub" },
+                { href: "#ecosystem", vi: "12 Phân hệ & 75+ Tính năng", en: "12 Suites & 75+ Features", descVi: "Tự động hóa, thiết kế & CRM", descEn: "Automation, studios & CRM" },
+                { href: "#portals", vi: "8 Cổng Công Khai & QR", en: "8 Public QR Portals", descVi: "Duyệt bài, Flash Sale, Đánh giá", descEn: "Approvals, Flash Sale & Reviews" },
+                { href: "#roi", vi: "So sánh & Tính ROI", en: "Compare & ROI Calculator", descVi: "Ước tính chi phí tiết kiệm tháng", descEn: "Estimate monthly savings" },
+                { href: "#pricing", vi: "Bảng giá & VietQR", en: "Pricing & VietQR", descVi: "Dùng thử 14 ngày miễn phí", descEn: "14-day free trial included" },
+                { href: "#partner", vi: "Đối tác & White-Label", en: "Partner & White-Label", descVi: "Hoa hồng 25–30% định kỳ", descEn: "25–30% recurring commission" },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileNavOpen(false)}
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl hover:bg-slate-50 active:bg-slate-100 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#101C35]">
+                      {lang === "vi" ? item.vi : item.en}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">
+                      {lang === "vi" ? item.descVi : item.descEn}
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </a>
+              ))}
+            </nav>
+
+            <div className="p-4 bg-[#F8FAFC] border-t border-slate-100 grid grid-cols-2 gap-2.5 shrink-0">
+              {onOpenWiki && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onOpenWiki();
+                  }}
+                  className="min-h-[44px] px-3 text-xs font-semibold text-[#101C35] bg-white border border-slate-200 rounded-xl hover:bg-slate-50"
+                >
+                  {lang === "vi" ? "Tài liệu Wiki" : "Wiki Guide"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  if (isSignedIn && onBackToApp) onBackToApp();
+                  else onOpenLogin();
+                }}
+                className={`${onOpenWiki ? "" : "col-span-2"} min-h-[44px] px-3 text-xs font-semibold text-[#101C35] bg-white border border-slate-200 rounded-xl hover:bg-slate-50 inline-flex items-center justify-center gap-1.5`}
+              >
+                <LogIn className="w-3.5 h-3.5 text-[#0D9488]" />
+                <span>
+                  {isSignedIn && onBackToApp
+                    ? lang === "vi"
+                      ? "Vào ứng dụng"
+                      : "Open App"
+                    : lang === "vi"
+                      ? "Đăng nhập"
+                      : "Sign In"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  onStartFreeTrial("Dùng thử 14 ngày Full 75+ tính năng");
+                }}
+                className="col-span-2 min-h-[46px] px-4 text-sm font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <span>{lang === "vi" ? "Dùng thử miễn phí 14 ngày" : "Start 14-Day Free Trial"}</span>
+                <ArrowRight className="w-4 h-4 text-[#2DD4BF]" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. BRIGHT, AIRY & LUXURIOUS EXECUTIVE HERO */}
+      <section id="top" className="bg-[#F8FAFC] text-[#101C35] pt-7 pb-9 sm:pt-11 sm:pb-12 border-b border-slate-200/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
             {/* Left 7 cols */}
-            <div className="lg:col-span-7 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5 text-xs font-medium text-amber-400 tracking-wide">
+            <div className="lg:col-span-7 flex flex-col justify-between gap-5">
+              <div className="space-y-3.5">
+                <div className="flex items-center gap-2.5 text-xs font-medium text-slate-600">
                   <img
                     src={brandAvatarImg}
                     alt="SOCIVI Brand Emblem"
                     referrerPolicy="no-referrer"
-                    className="w-5 h-5 rounded object-cover ring-1 ring-white/20 shrink-0"
+                    className="w-5 h-5 rounded-md object-cover ring-1 ring-slate-200 shrink-0"
                   />
                   <span>
                     {lang === "vi"
-                      ? "Workflow Cron & Webhook · Publish Hub & Kho Media · AI 1→6 + Voice · Tồn Kho SKU · 8 Cổng Công Khai"
-                      : "Workflow Cron & Webhooks · Publish & Media Library · AI 1→6 · SKU Stock · 8 Public Portals"}
+                      ? "Workflow Cron & Webhook · Publish Hub & Kho Media · AI 1→6 + Voice · 8 Cổng QR"
+                      : "Workflow Cron & Webhooks · Publish & Media Library · AI 1→6 · 8 QR Portals"}
                   </span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.12] text-white [text-wrap:balance]">
+                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.12] text-[#101C35] [text-wrap:balance]">
                   {lang === "vi"
                     ? "Một hệ điều hành duy nhất thay trọn bộ 7 phần mềm Marketing, Tự động hóa, Kho & Bán hàng."
                     : "One unified operating system replacing 7 separate automation, publishing, inventory & CRM tools."}
                 </h1>
 
-                <p className="text-sm sm:text-[15px] text-slate-300 leading-relaxed max-w-2xl">
+                <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-2xl">
                   {lang === "vi"
                     ? "Hợp nhất 12 phân hệ với hơn 75 tính năng vận hành thật: Kéo thả Workflow Canvas (Cron GMT+7 & Inbound Webhook), đăng 6 kênh + Kho Ảnh Media tự nén, bóc tin URL/RSS thành 6 định dạng kèm giọng đọc Việt–Anh, quản lý tồn kho SKU, chốt đơn VietQR và 8 cổng công khai (?promo=, ?review=, ?approval=...)."
                     : "12 functional suites, 75+ live tools & 8 public portals in one workspace: Workflow Canvas with GMT+7 Cron & Inbound Webhooks, 6-channel Publish Hub + Media Compressor, URL/RSS AI atomization, SKU Inventory, Reviews, Flash Sales & VietQR CRM."}
                 </p>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => onStartFreeTrial("Dùng thử 14 ngày Full 75+ tính năng")}
-                    className="min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                    className="min-h-[46px] px-5 py-2.5 text-sm font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
                   >
                     <span>
                       {lang === "vi" ? "Dùng thử miễn phí 14 ngày" : "Start 14-Day Free Trial"}
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 text-[#2DD4BF]" />
                   </button>
                   <a
                     href="#ecosystem"
-                    className="min-h-[44px] px-4 py-2.5 text-sm font-medium text-slate-200 hover:text-white bg-white/5 hover:bg-white/10 border border-white/15 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="min-h-[46px] px-4 py-2.5 text-sm font-medium text-[#101C35] bg-white hover:bg-slate-50 border border-slate-200 rounded-xl inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap"
                   >
-                    <span>{lang === "vi" ? "Xem đủ 12 phân hệ & 75+ tính năng" : "Explore All 75+ Features"}</span>
+                    <span>{lang === "vi" ? "Khám phá 75+ tính năng" : "Explore All 75+ Features"}</span>
                   </a>
                   {onOpenWiki && (
                     <button
                       type="button"
                       onClick={onOpenWiki}
-                      className="min-h-[44px] px-3 text-xs font-medium text-slate-400 hover:text-white underline underline-offset-4 transition-colors whitespace-nowrap"
+                      className="min-h-[46px] px-3 text-xs font-medium text-slate-600 hover:text-[#101C35] underline underline-offset-4 transition-colors whitespace-nowrap"
                     >
                       {lang === "vi" ? "Tài liệu Wiki" : "Wiki Guide"}
                     </button>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                  <span>Không cần thẻ tín dụng</span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <span>{lang === "vi" ? "Không cần thẻ tín dụng" : "No credit card required"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Tặng 40 Credits dùng thử + 8 Cổng công khai</span>
+                  <span>{lang === "vi" ? "Tặng 40 Credits dùng thử + 8 Cổng công khai" : "40 trial credits + 8 public portals"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Hỗ trợ cài đặt 1-1 qua Zalo / VietQR</span>
+                  <span>{lang === "vi" ? "Hỗ trợ cài đặt 1-1 qua Zalo / VietQR" : "1-1 onboarding via Zalo / VietQR"}</span>
                 </div>
               </div>
             </div>
 
-            {/* Right 5 cols: Editorial Photo + Interactive 4-Engine Preview Deck */}
-            <div className="lg:col-span-5 flex flex-col justify-between bg-[#111827] border border-white/10 rounded-xl overflow-hidden">
-              <div className="relative h-36 sm:h-40 w-full bg-slate-900 overflow-hidden">
+            {/* Right 5 cols: Crisp Light Editorial Card + Interactive 4-Engine Preview Deck */}
+            <div className="lg:col-span-5 flex flex-col justify-between bg-white border border-slate-200/90 rounded-2xl shadow-lg shadow-slate-900/[0.04] overflow-hidden">
+              <div className="relative h-36 sm:h-40 w-full bg-slate-100 overflow-hidden">
                 <img
                   src={heroAutomationImg}
-                  alt="Không gian điều hành tự động hóa SocialFlow"
+                  alt="Không gian điều hành tự động hóa SOCIVI"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#111827] via-[#111827]/40 to-transparent" />
-                <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-white">Bản xem nhanh 4 cụm lõi vận hành</span>
-                  <span className="font-mono text-amber-400 tabular-nums">{activePreview.metric}</span>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                <div className="absolute bottom-2.5 left-4 right-4 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-white">
+                    {lang === "vi" ? "Bản xem nhanh 4 cụm lõi vận hành" : "Interactive 4-Engine Preview"}
+                  </span>
+                  <span className="font-mono font-semibold text-[#2DD4BF] tabular-nums">{activePreview.metric}</span>
                 </div>
               </div>
 
-              <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-white/5 rounded-lg">
+              <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl">
                   {HERO_ENGINE_PREVIEWS.map((tab) => {
                     const active = tab.id === activePreview.id;
                     return (
@@ -994,10 +1133,10 @@ export function SaaSLandingView({
                         key={tab.id}
                         type="button"
                         onClick={() => setActivePreviewId(tab.id)}
-                        className={`px-2 py-1.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate ${
+                        className={`px-2 py-1.5 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap truncate ${
                           active
-                            ? "bg-blue-600 text-white"
-                            : "text-slate-300 hover:text-white hover:bg-white/5"
+                            ? "bg-white text-[#101C35] shadow-xs"
+                            : "text-slate-600 hover:text-[#101C35]"
                         }`}
                       >
                         {lang === "vi" ? tab.labelVi : tab.labelEn}
@@ -1006,17 +1145,17 @@ export function SaaSLandingView({
                   })}
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-white">
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-[#101C35]">
                     {lang === "vi" ? activePreview.titleVi : activePreview.titleEn}
                   </div>
-                  <div className="divide-y divide-white/10 border border-white/10 rounded-lg bg-[#090D16]/70">
+                  <div className="divide-y divide-slate-200/80 border border-slate-200/80 rounded-xl bg-[#F8FAFC]">
                     {activePreview.steps.map((s) => (
-                      <div key={s.stage} className="px-3 py-1.5 flex items-start gap-2.5 text-xs">
-                        <span className="font-mono text-[11px] font-semibold text-blue-400 w-16 shrink-0">
+                      <div key={s.stage} className="px-3.5 py-2 flex items-start gap-2.5 text-xs">
+                        <span className="font-mono text-[11px] font-semibold text-[#0D9488] w-16 shrink-0">
                           {s.stage}
                         </span>
-                        <span className="text-slate-300 leading-snug">{s.detail}</span>
+                        <span className="text-slate-600 leading-snug">{s.detail}</span>
                       </div>
                     ))}
                   </div>
@@ -1025,8 +1164,8 @@ export function SaaSLandingView({
             </div>
           </div>
 
-          {/* Compact 4-Column Quantitative Proof Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-white/10">
+          {/* Crisp 4-Column Quantitative Proof Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-slate-200/80">
             {[
               {
                 num: "75+",
@@ -1049,11 +1188,11 @@ export function SaaSLandingView({
                 labelEn: "Less daily operations time",
               },
             ].map((stat) => (
-              <div key={stat.num} className="px-3.5 py-2 rounded-lg bg-white/[0.03] border border-white/10">
-                <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-white">
+              <div key={stat.num} className="px-4 py-3 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#101C35]">
                   {stat.num}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-slate-500 mt-0.5">
                   {lang === "vi" ? stat.labelVi : stat.labelEn}
                 </div>
               </div>
@@ -1085,33 +1224,33 @@ export function SaaSLandingView({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Engine 1: Visual Workflow Canvas */}
-            <div className="lg:col-span-7 bg-[#0D1320] text-white rounded-xl border border-slate-800 p-5 flex flex-col justify-between gap-4">
+            <div className="lg:col-span-7 bg-white text-[#101C35] rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-                  <span className="font-semibold text-amber-400 inline-flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="font-semibold text-[#0D9488] inline-flex items-center gap-1.5">
                     <Workflow className="w-4 h-4" />
                     <span>01. Visual Workflow Canvas</span>
                   </span>
-                  <span className="font-mono">Drag & Drop X/Y · Cron GMT+7 · Inbound Webhook</span>
+                  <span className="font-mono">Drag &amp; Drop X/Y · Cron GMT+7 · Inbound Webhook</span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold leading-snug">
+                <h3 className="text-lg sm:text-xl font-bold leading-snug text-[#101C35]">
                   Tự kéo thả luồng IF/Switch/Merge, chạy ngầm theo Lịch Cron GMT+7 & mở Link Webhook nhận JSON trực tiếp.
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   Tự động hóa trọn vòng đời: biểu mẫu Flash Sale, chuyển khoản ngân hàng hoặc lịch sáng 07:30 kích hoạt luồng rẽ nhánh TRUE/FALSE, ghi log trên máy chủ, gọi Credential Vault và tự retry khi lỗi mạng.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-100">
                 {[
                   { step: "Canvas X/Y", desc: "Kéo thả tự do & Bezier" },
                   { step: "Cron GMT+7", desc: "Chạy ngầm theo giờ/phút" },
                   { step: "Inbound URL", desc: "Nhận JSON & xác thực Secret" },
                   { step: "Retry & Vault", desc: "Lịch sử HTTP & Két khóa" },
                 ].map((node) => (
-                  <div key={node.step} className="p-2.5 rounded-lg bg-white/5 border border-white/10">
-                    <div className="text-[11px] font-mono font-semibold text-blue-400">{node.step}</div>
-                    <div className="text-xs text-slate-200 mt-0.5 leading-snug">{node.desc}</div>
+                  <div key={node.step} className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80">
+                    <div className="text-[11px] font-mono font-semibold text-[#6366F1]">{node.step}</div>
+                    <div className="text-xs text-slate-700 mt-0.5 leading-snug">{node.desc}</div>
                   </div>
                 ))}
               </div>
@@ -1364,20 +1503,22 @@ export function SaaSLandingView({
             </div>
           </div>
 
-          {/* Right 5 cols: Live Interactive ROI Calculator */}
-          <div className="lg:col-span-5 bg-[#090D16] text-white rounded-xl p-5 flex flex-col justify-between gap-4">
+          {/* Right 5 cols: Bright Architectural Live Interactive ROI Calculator */}
+          <div className="lg:col-span-5 bg-[#F8FAFC] text-[#101C35] border border-slate-200/90 rounded-2xl shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-xs font-semibold text-amber-400">
-                Ước tính ROI hoàn vốn theo quy mô của bạn
+              <div className="text-xs font-semibold text-[#0D9488]">
+                {lang === "vi" ? "Ước tính ROI hoàn vốn theo quy mô của bạn" : "Estimate your monthly ROI"}
               </div>
-              <h3 className="text-lg font-bold">Kéo thanh trượt để tính tiền tiết kiệm mỗi tháng</h3>
+              <h3 className="text-lg font-bold text-[#101C35]">
+                {lang === "vi" ? "Kéo thanh trượt để tính tiền tiết kiệm mỗi tháng" : "Drag sliders to calculate monthly savings"}
+              </h3>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5 text-xs">
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-slate-300">Số Fanpage / Kênh đang quản lý</span>
-                  <span className="font-mono font-bold text-white tabular-nums">{calcPages} kênh</span>
+                  <span className="text-slate-600">Số Fanpage / Kênh đang quản lý</span>
+                  <span className="font-mono font-bold text-[#101C35] tabular-nums">{calcPages} kênh</span>
                 </div>
                 <input
                   type="range"
@@ -1386,14 +1527,14 @@ export function SaaSLandingView({
                   value={calcPages}
                   onChange={(e) => setCalcPages(Number(e.target.value))}
                   aria-label="Số Fanpage đang quản lý"
-                  className="w-full accent-blue-500"
+                  className="w-full accent-[#0D9488]"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-slate-300">Nhân sự Content / Thiết kế / Trực page</span>
-                  <span className="font-mono font-bold text-white tabular-nums">{calcStaff} người</span>
+                  <span className="text-slate-600">Nhân sự Content / Thiết kế / Trực page</span>
+                  <span className="font-mono font-bold text-[#101C35] tabular-nums">{calcStaff} người</span>
                 </div>
                 <input
                   type="range"
@@ -1402,14 +1543,14 @@ export function SaaSLandingView({
                   value={calcStaff}
                   onChange={(e) => setCalcStaff(Number(e.target.value))}
                   aria-label="Số nhân sự Marketing"
-                  className="w-full accent-blue-500"
+                  className="w-full accent-[#0D9488]"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-slate-300">Ngân sách Ads & Chi phí tool mỗi tháng</span>
-                  <span className="font-mono font-bold text-white tabular-nums">
+                  <span className="text-slate-600">Ngân sách Ads & Chi phí tool mỗi tháng</span>
+                  <span className="font-mono font-bold text-[#101C35] tabular-nums">
                     {calcAdsMillion} triệu đ
                   </span>
                 </div>
@@ -1421,34 +1562,34 @@ export function SaaSLandingView({
                   value={calcAdsMillion}
                   onChange={(e) => setCalcAdsMillion(Number(e.target.value))}
                   aria-label="Ngân sách quảng cáo tháng"
-                  className="w-full accent-blue-500"
+                  className="w-full accent-[#0D9488]"
                 />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-white/5 border border-white/10 space-y-2">
+            <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-xs space-y-2.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs text-slate-300">Tổng tiết kiệm dự kiến / tháng</span>
-                <span className="text-xl font-bold font-mono tabular-nums text-emerald-400">
+                <span className="text-xs text-slate-600">Tổng tiết kiệm dự kiến / tháng</span>
+                <span className="text-xl font-bold font-mono tabular-nums text-[#0D9488]">
                   {formatVnd(roiCalc.totalMonthlySavedVnd)}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-[11px]">
+              <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 text-[11px]">
                 <div>
-                  <div className="text-slate-400">Giờ công tiết kiệm</div>
-                  <div className="font-mono font-bold text-white tabular-nums">
+                  <div className="text-slate-500">Giờ công tiết kiệm</div>
+                  <div className="font-mono font-bold text-[#101C35] tabular-nums">
                     {roiCalc.staffHoursSavedMonthly}h/th
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-400">Hoàn vốn sau</div>
-                  <div className="font-mono font-bold text-amber-400 tabular-nums">
+                  <div className="text-slate-500">Hoàn vốn sau</div>
+                  <div className="font-mono font-bold text-[#6366F1] tabular-nums">
                     ~{roiCalc.paybackDays} ngày
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-400">Hiệu suất ROI</div>
-                  <div className="font-mono font-bold text-emerald-400 tabular-nums">
+                  <div className="text-slate-500">Hiệu suất ROI</div>
+                  <div className="font-mono font-bold text-[#0D9488] tabular-nums">
                     {roiCalc.roiMultiple}x
                   </div>
                 </div>
@@ -1500,35 +1641,35 @@ export function SaaSLandingView({
               return (
                 <div
                   key={tier.id}
-                  className={`rounded-xl p-5 flex flex-col justify-between gap-4 border ${
+                  className={`rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 border ${
                     tier.recommended
-                      ? "bg-[#090D16] text-white border-blue-500/70"
-                      : "bg-white text-slate-900 border-slate-200"
+                      ? "bg-white text-[#101C35] border-[#0D9488] ring-1 ring-[#0D9488]/25 shadow-lg shadow-slate-900/[0.06]"
+                      : "bg-[#F8FAFC] text-[#101C35] border-slate-200/90"
                   }`}
                 >
                   <div className="space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-base font-bold">{tier.name}</h3>
-                        <p className={`text-xs mt-0.5 ${tier.recommended ? "text-slate-400" : "text-slate-500"}`}>
+                        <h3 className="text-base font-bold text-[#101C35]">{tier.name}</h3>
+                        <p className="text-xs mt-0.5 text-slate-500">
                           {lang === "vi" ? tier.audienceVi : tier.audienceEn}
                         </p>
                       </div>
                       {tier.recommended && (
-                        <span className="text-[11px] font-semibold text-amber-400 whitespace-nowrap">
-                          Khuyên dùng
+                        <span className="text-[11px] font-semibold text-[#0D9488] whitespace-nowrap">
+                          {lang === "vi" ? "Khuyên dùng" : "Popular"}
                         </span>
                       )}
                     </div>
 
-                    <div className="pb-3 border-b border-current/10">
+                    <div className="pb-3 border-b border-slate-200/80">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-bold font-mono tabular-nums">{formatVnd(monthly)}</span>
-                        <span className={`text-xs ${tier.recommended ? "text-slate-400" : "text-slate-500"}`}>
+                        <span className="text-3xl font-bold font-mono tabular-nums text-[#101C35]">{formatVnd(monthly)}</span>
+                        <span className="text-xs text-slate-500">
                           /tháng
                         </span>
                       </div>
-                      <div className={`text-[11px] mt-1 font-mono tabular-nums ${tier.recommended ? "text-slate-400" : "text-slate-500"}`}>
+                      <div className="text-[11px] mt-1 font-mono tabular-nums text-slate-500">
                         {billingCycle === "annual"
                           ? `Thanh toán năm: ${formatVnd(totalDue)}`
                           : "Gia hạn linh hoạt từng tháng"}
@@ -1540,10 +1681,10 @@ export function SaaSLandingView({
                         <li key={idx} className="flex items-start gap-2 leading-snug">
                           <Check
                             className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                              tier.recommended ? "text-emerald-400" : "text-blue-600"
+                              tier.recommended ? "text-[#0D9488]" : "text-[#6366F1]"
                             }`}
                           />
-                          <span className={tier.recommended ? "text-slate-200" : "text-slate-700"}>
+                          <span className="text-slate-700">
                             {feat}
                           </span>
                         </li>
@@ -1558,13 +1699,13 @@ export function SaaSLandingView({
                       setCheckoutSubmitted(false);
                       setCheckoutError(null);
                     }}
-                    className={`w-full min-h-[42px] px-4 text-xs sm:text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    className={`w-full min-h-[44px] px-4 text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors ${
                       tier.recommended
-                        ? "bg-blue-600 hover:bg-blue-500 text-white"
-                        : "bg-slate-900 hover:bg-slate-800 text-white"
+                        ? "bg-[#101C35] hover:bg-slate-800 text-white"
+                        : "bg-white hover:bg-slate-100 text-[#101C35] border border-slate-300"
                     }`}
                   >
-                    <QrCode className="w-4 h-4" />
+                    <QrCode className={`w-4 h-4 ${tier.recommended ? "text-[#2DD4BF]" : "text-[#101C35]"}`} />
                     <span>Đăng ký {tier.name} qua VietQR</span>
                   </button>
                 </div>
@@ -1697,37 +1838,37 @@ export function SaaSLandingView({
         </div>
       </section>
 
-      {/* 9. COMPACT DARK PARTNER / WHITE-LABEL CONVERSION BAND */}
-      <section id="partner" className="py-7 sm:py-10 bg-[#090D16] text-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-6 space-y-3">
-            <div className="text-xs font-semibold text-amber-400">
-              Chương trình Đối tác Agency & White-Label
+      {/* 9. BRIGHT EXECUTIVE PARTNER / WHITE-LABEL CONVERSION BAND */}
+      <section id="partner" className="py-9 sm:py-12 bg-[#F8FAFC] text-[#101C35] border-t border-slate-200/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+          <div className="lg:col-span-6 space-y-3.5">
+            <div className="text-xs font-semibold text-[#0D9488]">
+              Chương trình Đối tác Agency &amp; White-Label
             </div>
-            <h2 className="text-xl sm:text-3xl font-bold tracking-tight leading-snug [text-wrap:balance]">
-              Nhận hoa hồng 25–30% trọn đời hoặc triển khai trọn bộ 12 phân hệ, 75+ tính năng & 8 cổng công khai dưới thương hiệu riêng.
+            <h2 className="text-xl sm:text-3xl font-bold tracking-tight leading-snug text-[#101C35] [text-wrap:balance]">
+              Nhận hoa hồng 25–30% trọn đời hoặc triển khai trọn bộ 12 phân hệ, 75+ tính năng &amp; 8 cổng công khai dưới thương hiệu riêng.
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Dành cho Agency Marketing, công ty phần mềm, chuyên gia setup F&B/Bán lẻ và cộng tác viên triển khai hệ thống tự động hóa cho doanh nghiệp.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Dành cho Agency Marketing, công ty phần mềm, chuyên gia setup F&amp;B/Bán lẻ và cộng tác viên triển khai hệ thống tự động hóa cho doanh nghiệp.
             </p>
-            <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/10 text-xs">
+            <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-200/80 text-xs">
               <div>
-                <div className="font-mono text-base font-bold text-amber-400">25–30%</div>
-                <div className="text-slate-400">Hoa hồng định kỳ</div>
+                <div className="font-mono text-base font-bold text-[#0D9488]">25–30%</div>
+                <div className="text-slate-500">Hoa hồng định kỳ</div>
               </div>
               <div>
-                <div className="font-mono text-base font-bold text-white">White-Label</div>
-                <div className="text-slate-400">Logo & Domain riêng</div>
+                <div className="font-mono text-base font-bold text-[#101C35]">White-Label</div>
+                <div className="text-slate-500">Logo &amp; Domain riêng</div>
               </div>
               <div>
-                <div className="font-mono text-base font-bold text-emerald-400">24 giờ</div>
-                <div className="text-slate-400">Bàn giao bộ Demo</div>
+                <div className="font-mono text-base font-bold text-[#6366F1]">24 giờ</div>
+                <div className="text-slate-500">Bàn giao bộ Demo</div>
               </div>
             </div>
           </div>
 
           <div className="lg:col-span-6">
-            <div className="bg-white text-slate-900 rounded-xl p-5">
+            <div className="bg-white text-[#101C35] border border-slate-200/90 shadow-md shadow-slate-900/[0.04] rounded-2xl p-5 sm:p-6">
               {partnerSubmitted ? (
                 <div className="py-4 text-center space-y-2">
                   <CheckCircle2 className="w-9 h-9 text-emerald-600 mx-auto" />
@@ -1808,67 +1949,110 @@ export function SaaSLandingView({
         </div>
       </section>
 
-      {/* 10. QUIET 1-ROW EXECUTIVE FOOTER WITH BRAND LOGO AVATAR */}
-      <footer className="py-5 bg-[#060911] text-slate-400 border-t border-white/10">
+      {/* 10. QUIET AIRY LIGHT FOOTER */}
+      <footer className="pt-6 pb-20 md:pb-6 bg-white text-slate-600 border-t border-slate-200/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
             <img
               src={brandAvatarImg}
               alt="SOCIVI"
               referrerPolicy="no-referrer"
-              className="w-6 h-6 rounded-md object-cover ring-1 ring-white/15 shrink-0"
+              className="w-6 h-6 rounded-md object-cover ring-1 ring-slate-200 shrink-0"
             />
-            <span className="font-semibold text-white">SOCIVI</span>
-            <span className="rounded bg-[#2DD4BF]/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
+            <span className="font-bold text-[#101C35]">SOCIVI</span>
+            <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
               v2.0.0-rc.1
             </span>
             <span aria-hidden="true">·</span>
             <span>© {new Date().getFullYear()} AI Social Automation OS · One Platform. Infinite Possibilities.</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             {onOpenWiki && (
-              <button type="button" onClick={onOpenWiki} className="hover:text-white transition-colors">
-                Wiki Hướng dẫn
+              <button type="button" onClick={onOpenWiki} className="hover:text-[#101C35] transition-colors">
+                {lang === "vi" ? "Wiki Hướng dẫn" : "Wiki Guide"}
               </button>
             )}
-            <a href="?privacy=1" className="hover:text-white transition-colors">
-              Bảo mật
+            <a href="?privacy=1" className="hover:text-[#101C35] transition-colors">
+              {lang === "vi" ? "Bảo mật" : "Privacy"}
             </a>
-            <a href="?terms=1" className="hover:text-white transition-colors">
-              Điều khoản
+            <a href="?terms=1" className="hover:text-[#101C35] transition-colors">
+              {lang === "vi" ? "Điều khoản" : "Terms"}
             </a>
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="inline-flex items-center gap-1 hover:text-white transition-colors font-medium"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{lang === "vi" ? "Tiếng Việt" : "English"}</span>
-            </button>
+            <LangToggle
+              lang={lang}
+              onChange={(next) => {
+                if (next !== lang) onToggleLang();
+              }}
+              size="sm"
+            />
           </div>
         </div>
       </footer>
 
+      {/* Fixed Mobile Bottom Navigation Bar (Landing Page) */}
+      <nav
+        aria-label={lang === "vi" ? "Điều hướng nhanh trên di động" : "Mobile quick navigation"}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pb-safe shadow-[0_-4px_20px_rgba(16,28,53,0.05)]"
+      >
+        <div className="h-[56px] grid grid-cols-4 items-center px-1">
+          <a
+            href="#top"
+            className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-[#101C35] active:scale-[0.97] transition-transform"
+          >
+            <Home className="w-[18px] h-[18px] text-[#0D9488]" />
+            <span className="text-[10px] font-semibold whitespace-nowrap">
+              {lang === "vi" ? "Trang chủ" : "Home"}
+            </span>
+          </a>
+          <a
+            href="#ecosystem"
+            className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-[#101C35] active:scale-[0.97] transition-transform"
+          >
+            <Layers className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium whitespace-nowrap">
+              {lang === "vi" ? "Tính năng" : "Features"}
+            </span>
+          </a>
+          <a
+            href="#pricing"
+            className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-[#101C35] active:scale-[0.97] transition-transform"
+          >
+            <Tag className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium whitespace-nowrap">
+              {lang === "vi" ? "Bảng giá" : "Pricing"}
+            </span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-[#101C35] active:scale-[0.97] transition-transform"
+          >
+            <Menu className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium whitespace-nowrap">Menu</span>
+          </button>
+        </div>
+      </nav>
+
       {/* VIETQR CHECKOUT MODAL */}
       {checkoutPlan && checkoutPricing && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#101C35]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
-            <div className="px-5 py-3.5 bg-[#090D16] text-white flex items-center justify-between gap-3">
+            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-slate-200 text-[#101C35] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <img
                   src={brandAvatarImg}
                   alt="SOCIVI Checkout"
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
+                  className="w-8 h-8 rounded-lg object-cover ring-1 ring-slate-200 shrink-0"
                 />
                 <div>
-                  <div className="text-xs text-amber-400 font-semibold">
+                  <div className="text-xs text-[#0D9488] font-semibold">
                     Kích hoạt gói {checkoutPlan.name} qua VietQR
                   </div>
-                  <div className="text-sm font-bold font-mono tabular-nums">
+                  <div className="text-sm font-bold font-mono tabular-nums text-[#101C35]">
                     {formatVnd(checkoutPricing.totalDue)}{" "}
-                    <span className="text-xs font-normal text-slate-400">
+                    <span className="text-xs font-normal text-slate-500">
                       ({billingCycle === "annual" ? "Chu kỳ 12 tháng · Giảm 20%" : "Chu kỳ 1 tháng"})
                     </span>
                   </div>
@@ -1878,7 +2062,7 @@ export function SaaSLandingView({
                 type="button"
                 onClick={() => setCheckoutPlan(null)}
                 aria-label="Đóng"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                className="p-2 rounded-xl text-slate-500 hover:text-[#101C35] hover:bg-slate-200/70 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>

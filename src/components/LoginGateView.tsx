@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Globe,
   KeyRound,
   LogIn,
   Moon,
@@ -14,6 +13,7 @@ import {
   Sun,
   UserPlus,
 } from "lucide-react";
+import { LangToggle } from "./LangToggle";
 import { STUDIO_ASSETS } from "../data/seedData";
 import type { Language } from "../types/app";
 import {
@@ -192,16 +192,16 @@ export function LoginGateView({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
-      {/* Left Brand Showcase Panel (Desktop) */}
-      <aside className="hidden lg:flex lg:w-[46%] xl:w-[44%] bg-slate-950 text-white p-10 xl:p-14 flex-col justify-between relative overflow-hidden">
+    <div className="min-h-screen bg-white text-[#101C35] flex flex-col lg:flex-row">
+      {/* Left Brand Showcase Panel (Bright Luminous Desktop) */}
+      <aside className="hidden lg:flex lg:w-[46%] xl:w-[44%] bg-[#F8FAFC] border-r border-slate-200/90 text-[#101C35] p-10 xl:p-14 flex-col justify-between relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 -right-28 w-96 h-96 rounded-full bg-blue-600/20 blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full border border-[#2DD4BF]/35"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-amber-500/15 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full border border-[#6366F1]/25"
         />
 
         <div className="relative z-10 flex items-center gap-3">
@@ -209,33 +209,33 @@ export function LoginGateView({
             src={STUDIO_ASSETS.logo}
             alt="SOCIVI Logo"
             referrerPolicy="no-referrer"
-            className="w-10 h-10 rounded-xl object-cover shadow-md ring-1 ring-white/20"
+            className="w-10 h-10 rounded-xl object-cover shadow-xs ring-1 ring-slate-200"
           />
-          <span className="text-xl font-bold tracking-tight">SOCIVI</span>
+          <span className="text-xl font-extrabold tracking-tight text-[#101C35]">SOCIVI</span>
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
           <div className="space-y-3">
-            <p className="text-xs font-medium tracking-wide text-blue-300">
+            <p className="text-xs font-semibold tracking-wide text-[#0D9488]">
               {lang === "vi"
-                ? "Nền tảng vận hành đa kênh · ROAR COFFEE®"
-                : "Multi-Channel Growth Suite · ROAR COFFEE®"}
+                ? "AI Social Automation OS · One Platform"
+                : "AI Social Automation OS · One Platform"}
             </p>
-            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-white">
+            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-[#101C35]">
               {lang === "vi"
                 ? "Tự động hóa nội dung, chăm sóc khách và tăng trưởng đa mạng xã hội."
                 : "Automate content, customer care, and multi-channel organic growth."}
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {lang === "vi"
                 ? "Quản lý tập trung Fanpage, lịch đăng bài 7 ngày, CRM đơn hàng B2B/B2C và động cơ AI nội bộ 0đ trong một không gian duy nhất."
                 : "Centralize fanpages, 7-day schedules, B2B/B2C CRM orders, and zero-cost local automation in one calm workspace."}
             </p>
           </div>
 
-          <div className="pt-4 border-t border-white/10 space-y-3 text-sm text-slate-300">
+          <div className="pt-5 border-t border-slate-200/80 space-y-3 text-sm text-slate-700">
             <div className="flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#0D9488] mt-0.5 shrink-0" />
               <span>
                 {lang === "vi"
                   ? "Phân quyền 5 vai trò (Admin · Quản lý · Editor · Xưởng rang · Xem báo cáo)"
@@ -243,7 +243,7 @@ export function LoginGateView({
               </span>
             </div>
             <div className="flex items-start gap-3">
-              <Sparkles className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+              <Sparkles className="w-4 h-4 text-[#6366F1] mt-0.5 shrink-0" />
               <span>
                 {lang === "vi"
                   ? "Chạy toàn trình 1 chạm: Tạo bài · Kéo view chéo · Tìm & chăm sóc khách"
@@ -253,16 +253,16 @@ export function LoginGateView({
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center gap-3 pt-6 border-t border-white/10">
+        <div className="relative z-10 flex items-center gap-3 pt-6 border-t border-slate-200/80">
           <img
             src={STUDIO_ASSETS.avatar}
-            alt="SocialFlow Founder"
+            alt="SOCIVI Workspace"
             referrerPolicy="no-referrer"
-            className="w-10 h-10 rounded-full object-cover ring-2 ring-white/20 shrink-0"
+            className="w-10 h-10 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
           />
           <div className="min-w-0 text-xs">
-            <div className="font-semibold text-white truncate">ROAR COFFEE® Workspace</div>
-            <div className="text-slate-400 truncate">roarcoffee.vn · Cloud &amp; Offline Sync</div>
+            <div className="font-semibold text-[#101C35] truncate">SOCIVI Workspace</div>
+            <div className="text-slate-500 truncate">socivi.vercel.app · Cloud &amp; Offline Sync</div>
           </div>
         </div>
       </aside>
@@ -294,19 +294,18 @@ export function LoginGateView({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="min-h-[40px] px-3 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-xl inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{lang === "vi" ? "VI" : "EN"}</span>
-            </button>
+            <LangToggle
+              lang={lang}
+              onChange={(next) => {
+                if (next !== lang) onToggleLang();
+              }}
+              size="sm"
+            />
             <button
               type="button"
               onClick={onToggleDarkMode}
               aria-label="Toggle dark mode"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-xl transition-colors"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-600 hover:text-[#101C35] bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
             >
               {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
