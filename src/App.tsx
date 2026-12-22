@@ -2348,12 +2348,12 @@ export default function App() {
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={STUDIO_ASSETS.logo}
-                alt="SocialFlow"
+                alt="SOCIVI"
                 referrerPolicy="no-referrer"
                 className="w-7 h-7 rounded-lg object-cover shrink-0"
               />
               <span className="text-sm font-bold tracking-tight truncate">
-                SocialFlow · {lang === "vi" ? "Hướng dẫn Wiki" : "Wiki Guide"}
+                SOCIVI · {lang === "vi" ? "Hướng dẫn Wiki" : "Wiki Guide"}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -3010,7 +3010,7 @@ export default function App() {
               type="button"
               onClick={() => setActiveNav("overview")}
               className="lg:hidden shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-              aria-label="SocialFlow Home"
+              aria-label="SOCIVI Home"
             >
               <img
                 src={brandConfig.enabled ? brandConfig.logoUrl : STUDIO_ASSETS.logo}

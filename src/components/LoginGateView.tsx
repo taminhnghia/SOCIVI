@@ -207,11 +207,11 @@ export function LoginGateView({
         <div className="relative z-10 flex items-center gap-3">
           <img
             src={STUDIO_ASSETS.logo}
-            alt="SocialFlow Logo"
+            alt="SOCIVI Logo"
             referrerPolicy="no-referrer"
             className="w-10 h-10 rounded-xl object-cover shadow-md ring-1 ring-white/20"
           />
-          <span className="text-xl font-bold tracking-tight">SocialFlow</span>
+          <span className="text-xl font-bold tracking-tight">SOCIVI</span>
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
@@ -275,11 +275,11 @@ export function LoginGateView({
             <div className="flex items-center gap-2.5 lg:hidden">
               <img
                 src={STUDIO_ASSETS.logo}
-                alt="SocialFlow Logo"
+                alt="SOCIVI Logo"
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 rounded-lg object-cover ring-1 ring-blue-600/15"
               />
-              <span className="text-base font-bold tracking-tight text-slate-900">SocialFlow</span>
+              <span className="text-base font-bold tracking-tight text-slate-900">SOCIVI</span>
             </div>
             {onBackToLanding && (
               <button

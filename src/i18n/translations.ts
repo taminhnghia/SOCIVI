@@ -100,7 +100,7 @@ export const TRANSLATIONS: Record<
   }
 > = {
   vi: {
-    brand: "SocialFlow",
+    brand: "SOCIVI",
     nav: {
       overview: "Tổng quan",
       automation: "Kịch bản tự động",
@@ -207,7 +207,7 @@ export const TRANSLATIONS: Record<
     },
   },
   en: {
-    brand: "SocialFlow",
+    brand: "SOCIVI",
     nav: {
       overview: "Overview",
       automation: "Auto-Scenarios",

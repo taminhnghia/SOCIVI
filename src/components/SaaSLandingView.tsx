@@ -26,7 +26,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import brandAvatarImg from "../assets/images/socialflow_brand_avatar_1796985526686.jpg";
+const brandAvatarImg = "/icon.svg";
 import founderRoarImg from "../assets/images/founder_roar_avatar_1796985525363.jpg";
 import heroAutomationImg from "../assets/images/hero_automation_suite_1796980953343.jpg";
 import bentoStudioImg from "../assets/images/bento_content_studio_1796980955959.jpg";
@@ -845,11 +845,11 @@ export function SaaSLandingView({
           >
             <img
               src={brandAvatarImg}
-              alt="SocialFlow Logo"
+              alt="SOCIVI Logo"
               referrerPolicy="no-referrer"
               className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
             />
-            <span>SocialFlow</span>
+            <span>SOCIVI</span>
           </a>
 
           {/* Zone 2: 5 concise single-line navigation links */}
@@ -906,7 +906,7 @@ export function SaaSLandingView({
                 <div className="flex items-center gap-2.5 text-xs font-medium text-amber-400 tracking-wide">
                   <img
                     src={brandAvatarImg}
-                    alt="SocialFlow Brand Emblem"
+                    alt="SOCIVI Brand Emblem"
                     referrerPolicy="no-referrer"
                     className="w-5 h-5 rounded object-cover ring-1 ring-white/20 shrink-0"
                   />
@@ -1814,7 +1814,7 @@ export function SaaSLandingView({
           <div className="flex items-center gap-2.5">
             <img
               src={brandAvatarImg}
-              alt="SocialFlow"
+              alt="SOCIVI"
               referrerPolicy="no-referrer"
               className="w-6 h-6 rounded-md object-cover ring-1 ring-white/15 shrink-0"
             />
@@ -1858,7 +1858,7 @@ export function SaaSLandingView({
               <div className="flex items-center gap-2.5">
                 <img
                   src={brandAvatarImg}
-                  alt="SocialFlow Checkout"
+                  alt="SOCIVI Checkout"
                   referrerPolicy="no-referrer"
                   className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
                 />

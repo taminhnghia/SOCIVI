@@ -13,8 +13,8 @@ import type {
 } from "../types/app";
 
 export const STUDIO_ASSETS = {
-  logo: "/src/assets/images/socialflow_brand_logo_1796612964980.jpg",
-  avatar: "/src/assets/images/socialflow_brand_avatar_1796612965824.jpg",
+  logo: "/icon.svg",
+  avatar: "/icon.svg",
   saigonCoffee: "/src/assets/images/saigon_morning_coffee_street_1796309524433.jpg",
   hanoiAlley: "/src/assets/images/hanoi_evening_alley_lifestyle_1796309524319.jpg",
   creatorDesk: "/src/assets/images/modern_creator_workspace_desk_1796309524851.jpg",
