@@ -228,6 +228,7 @@ import {
   auth,
   clearGoogleAccessToken,
   db,
+  formatFirebaseAuthError,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
@@ -1323,7 +1324,7 @@ export default function App() {
         "success",
       );
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Đăng nhập Google thất bại.");
+      setAuthError(formatFirebaseAuthError(err, lang));
     }
   };
 

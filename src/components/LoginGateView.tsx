@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { LangToggle } from "./LangToggle";
 import { STUDIO_ASSETS } from "../data/seedData";
+import { formatFirebaseAuthError } from "../firebase";
 import type { Language } from "../types/app";
 import {
   claimInitialAdminAccount,
@@ -179,13 +180,7 @@ export function LoginGateView({
     try {
       await onGoogleLogin();
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : lang === "vi"
-            ? "Không thể kết nối Google ID lúc này."
-            : "Unable to sign in with Google ID right now.",
-      );
+      setErrorMsg(formatFirebaseAuthError(err, lang));
     } finally {
       setGoogleBusy(false);
     }
@@ -715,7 +710,7 @@ export function LoginGateView({
           <div className="flex items-center gap-2">
             <span>© {new Date().getFullYear()} SOCIVI</span>
             <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
-              v2.0.0-rc.1
+              v2.1.0-rc.1
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
