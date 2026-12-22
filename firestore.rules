@@ -1,0 +1,533 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'taminhnghia.vn@gmail.com' ||
+        request.auth.token.email == 'taminhnghia.com@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'twoFactorEnabled', 'language', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'twoFactorEnabled', 'language', 'personaName', 'personaTone', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'manager', 'editor', 'viewer']
+        && data.twoFactorEnabled is bool
+        && data.language in ['vi', 'en']
+        && (!('personaName' in data) || (data.personaName is string && data.personaName.size() <= 120))
+        && (!('personaTone' in data) || (data.personaTone is string && data.personaTone.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'backupFrequency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'backupFrequency', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && data.backupFrequency in ['hourly', 'daily', 'weekly']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFanpage(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'platform', 'handle', 'followers', 'dailyViews', 'engagementRate', 'safetyScore', 'crossShareEnabled', 'autoInteractEnabled', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'platform', 'handle', 'followers', 'dailyViews', 'engagementRate', 'safetyScore', 'crossShareEnabled', 'autoInteractEnabled', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.platform in ['facebook', 'tiktok', 'instagram', 'youtube', 'threads', 'group']
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 100
+        && data.followers is number && data.followers >= 0 && data.followers <= 100000000
+        && data.dailyViews is number && data.dailyViews >= 0 && data.dailyViews <= 100000000
+        && data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100
+        && data.safetyScore is number && data.safetyScore >= 0 && data.safetyScore <= 100
+        && data.crossShareEnabled is bool
+        && data.autoInteractEnabled is bool
+        && data.status in ['active', 'warmup', 'paused']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScheduledPost(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'content', 'contentType', 'platform', 'targetPage', 'scheduledAt', 'status', 'estimatedReach', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'content', 'contentType', 'platform', 'targetPage', 'scheduledAt', 'crossSharePages', 'status', 'estimatedReach', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 5000
+        && data.contentType in ['post', 'short_video', 'image_series', 'group_post']
+        && data.platform in ['facebook', 'tiktok', 'instagram', 'youtube', 'threads', 'group']
+        && data.targetPage is string && data.targetPage.size() >= 1 && data.targetPage.size() <= 140
+        && data.scheduledAt is string && data.scheduledAt.size() >= 1 && data.scheduledAt.size() <= 64
+        && (!('crossSharePages' in data) || (data.crossSharePages is list && data.crossSharePages.size() <= 10 && (data.crossSharePages.size() == 0 || (data.crossSharePages[0] is string && data.crossSharePages[0].size() <= 140))))
+        && data.status in ['draft', 'pending_approval', 'scheduled', 'published']
+        && data.estimatedReach is number && data.estimatedReach >= 0 && data.estimatedReach <= 100000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'phone', 'city', 'interest', 'friendStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'phone', 'city', 'interest', 'sourceGroup', 'friendStatus', 'lastInteractionSummary', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 32
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 140
+        && (!('sourceGroup' in data) || (data.sourceGroup is string && data.sourceGroup.size() <= 140))
+        && data.friendStatus in ['discovered', 'requested', 'connected', 'nurturing']
+        && (!('lastInteractionSummary' in data) || (data.lastInteractionSummary is string && data.lastInteractionSummary.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['ownerId', 'label', 'pagesCount', 'postsCount', 'contactsCount', 'mode', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'label', 'pagesCount', 'postsCount', 'contactsCount', 'mode', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && data.pagesCount is number && data.pagesCount >= 0 && data.pagesCount <= 10000
+        && data.postsCount is number && data.postsCount >= 0 && data.postsCount <= 100000
+        && data.contactsCount is number && data.contactsCount >= 0 && data.contactsCount <= 1000000
+        && data.mode in ['auto', 'manual']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'actorName', 'action', 'category', 'details', 'createdAt'])
+        && data.keys().hasOnly(['actorId', 'actorName', 'action', 'category', 'details', 'createdAt'])
+        && isValidId(data.actorId)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 200
+        && data.category in ['cms', 'security', 'automation', 'feedback']
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceVault(data) {
+      return data.keys().hasAll(['uid', 'schemaVersion', 'updatedAtMs', 'payloadJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'schemaVersion', 'updatedAtMs', 'payloadJson', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 100
+        && data.updatedAtMs is number && data.updatedAtMs >= 0 && data.updatedAtMs <= 9999999999999
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 650000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSaaSSubscription(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'status', 'plan', 'billingCycle', 'autoRenew', 'paymentStatus', 'licenseKey', 'startedAtMs', 'expiresAtMs', 'lastPaymentAtMs', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'status', 'plan', 'billingCycle', 'autoRenew', 'paymentStatus', 'licenseKey', 'startedAtMs', 'expiresAtMs', 'lastPaymentAtMs', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.status in ['pending_approval', 'trial_7d', 'active', 'expired', 'suspended_unpaid']
+        && data.plan in ['pending', 'trial_7d', 'starter', 'pro', 'agency']
+        && data.billingCycle in ['trial', 'monthly', 'annual']
+        && data.autoRenew is bool
+        && data.paymentStatus in ['none', 'pending_payment', 'paid', 'overdue']
+        && data.licenseKey is string && data.licenseKey.size() <= 64
+        && data.startedAtMs is number && data.startedAtMs >= 0 && data.startedAtMs <= 9999999999999
+        && data.expiresAtMs is number && data.expiresAtMs >= 0 && data.expiresAtMs <= 9999999999999
+        && data.lastPaymentAtMs is number && data.lastPaymentAtMs >= 0 && data.lastPaymentAtMs <= 9999999999999
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSaaSNotification(data) {
+      return data.keys().hasAll(['recipientType', 'recipientUid', 'actorUid', 'actorEmail', 'eventType', 'title', 'message', 'severity', 'read', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['recipientType', 'recipientUid', 'actorUid', 'actorEmail', 'eventType', 'title', 'message', 'severity', 'read', 'createdAtMs', 'createdAt'])
+        && data.recipientType in ['admin', 'user']
+        && isValidId(data.recipientUid)
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 200
+        && data.eventType in ['user_registered', 'trial_requested', 'trial_approved', 'payment_submitted', 'package_activated', 'package_renewed', 'expiring_soon', 'access_cutoff']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.severity in ['info', 'success', 'warning']
+        && data.read is bool
+        && data.createdAtMs is number && data.createdAtMs >= 0 && data.createdAtMs <= 9999999999999
+        && data.createdAt is timestamp;
+    }
+
+    // Admins Registry
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if false;
+      allow write: if isAdmin() && isValidId(adminId);
+    }
+
+    // Users Collection (PII isolated to /private subcollection)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'viewer'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'twoFactorEnabled', 'language', 'personaName', 'personaTone', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII Subcollection
+      match /private/{docId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(docId) && (request.auth.uid == userId || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(userId) && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && request.auth.uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              request.auth.uid == userId
+              && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'backupFrequency', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // Fanpages Collection
+    match /fanpages/{fanpageId} {
+      allow get: if isVerified() && isValidId(fanpageId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(fanpageId)
+        && isValidFanpage(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(fanpageId)
+        && isValidFanpage(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'crossShareEnabled', 'autoInteractEnabled', 'status', 'followers', 'dailyViews', 'engagementRate', 'safetyScore', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(fanpageId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Scheduled Posts Collection (with Terminal State Locking on 'published')
+    match /scheduledPosts/{postId} {
+      allow get: if isVerified() && isValidId(postId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(postId)
+        && isValidScheduledPost(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(postId)
+        && isValidScheduledPost(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerId)
+            && existing().status != 'published'
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'scheduledAt', 'crossSharePages', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isVerified() && isValidId(postId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Contacts Collection (PII Owner-Isolated)
+    match /contacts/{contactId} {
+      allow get: if isVerified() && isValidId(contactId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(contactId)
+        && isValidContact(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(contactId)
+        && isValidContact(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['friendStatus', 'lastInteractionSummary', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(contactId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Backups Collection (Immutable Snapshots)
+    match /backups/{backupId} {
+      allow get: if isVerified() && isValidId(backupId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(backupId)
+        && isValidBackup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(backupId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Audit Logs Collection (Append-only)
+    match /auditLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (existing().actorId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && existing().actorId == request.auth.uid;
+      allow create: if isVerified() && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Owner-Isolated Production Workspace Vault (Zero-loss persistence across Vercel redeploys & devices)
+    match /workspaceVaults/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId)
+        && isValidWorkspaceVault(incoming())
+        && request.auth.uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isValidWorkspaceVault(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['schemaVersion', 'updatedAtMs', 'payloadJson', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // SaaS Subscription Lifecycle (Admin Trial Approval, Paid Tiers, Auto-Renew & Unpaid Cutoff)
+    match /saasSubscriptions/{subId} {
+      allow get: if isVerified() && isValidId(subId) && (request.auth.uid == subId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(subId)
+        && isValidSaaSSubscription(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid == subId
+            && incoming().uid == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().status == 'pending_approval'
+            && incoming().plan == 'pending'
+            && incoming().billingCycle == 'trial'
+            && incoming().autoRenew == false
+            && incoming().paymentStatus == 'none'
+            && incoming().licenseKey == ''
+            && incoming().expiresAtMs == 0
+          )
+        );
+      allow update: if isVerified() && isValidId(subId)
+        && isValidSaaSSubscription(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid == subId
+            && incoming().email == existing().email
+            && incoming().status == existing().status
+            && incoming().plan == existing().plan
+            && incoming().billingCycle == existing().billingCycle
+            && incoming().autoRenew == existing().autoRenew
+            && incoming().licenseKey == existing().licenseKey
+            && incoming().startedAtMs == existing().startedAtMs
+            && incoming().expiresAtMs == existing().expiresAtMs
+            && incoming().lastPaymentAtMs == existing().lastPaymentAtMs
+            && incoming().paymentStatus == 'pending_payment'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(subId);
+    }
+
+    // Real-time Lifecycle Notifications for Admin & Users
+    match /saasNotifications/{notifId} {
+      allow get: if isVerified() && isValidId(notifId)
+        && (isAdmin() || (existing().recipientType == 'user' && existing().recipientUid == request.auth.uid));
+      allow list: if isVerified() && (
+        (isAdmin() && existing().recipientType == 'admin') ||
+        (existing().recipientType == 'user' && existing().recipientUid == request.auth.uid)
+      );
+      allow create: if isVerified() && isValidId(notifId)
+        && isValidSaaSNotification(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().actorUid == request.auth.uid
+            && incoming().actorEmail == request.auth.token.email
+            && incoming().read == false
+            && incoming().eventType in ['user_registered', 'trial_requested', 'payment_submitted', 'expiring_soon']
+            && (
+              (incoming().recipientType == 'admin' && incoming().recipientUid == 'admin') ||
+              (incoming().recipientType == 'user' && incoming().recipientUid == request.auth.uid)
+            )
+          )
+        );
+      allow update: if isVerified() && isValidId(notifId)
+        && isValidSaaSNotification(incoming())
+        && incoming().recipientType == existing().recipientType
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().actorUid == existing().actorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read == true
+        && (
+          (isAdmin() && existing().recipientType == 'admin') ||
+          (existing().recipientType == 'user' && existing().recipientUid == request.auth.uid)
+        );
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    // V1.2 Multi-Tenant Workspaces & Automation Queue Hardening
+    function isValidAutomationJob(data, workspaceId) {
+      return data.keys().hasAll(['jobId', 'workspaceId', 'ownerId', 'type', 'provider', 'status', 'executionMode', 'retryCount', 'maxAttempts', 'idempotencyKey', 'correlationId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['jobId', 'workspaceId', 'ownerId', 'type', 'provider', 'title', 'scheduledAt', 'status', 'executionMode', 'retryCount', 'maxAttempts', 'nextRetryAt', 'leaseUntil', 'workerId', 'idempotencyKey', 'correlationId', 'externalPostId', 'externalPostUrl', 'lastError', 'createdAt', 'updatedAt'])
+        && isValidId(data.jobId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.type in ['social_post', 'routine', 'webhook']
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 48
+        && data.status in ['draft', 'pending_approval', 'scheduled', 'queued', 'processing', 'dispatched', 'confirmation_pending', 'published', 'simulated', 'configuration_required', 'retry_wait', 'failed', 'cancelled']
+        && data.executionMode in ['demo', 'live']
+        && data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 20
+        && data.maxAttempts is number && data.maxAttempts >= 1 && data.maxAttempts <= 20
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 160
+        && data.correlationId is string && data.correlationId.size() >= 1 && data.correlationId.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAutomationLog(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'level', 'module', 'action', 'result', 'message', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'level', 'module', 'action', 'correlationId', 'durationMs', 'result', 'errorCode', 'message', 'createdAt'])
+        && data.workspaceId == workspaceId
+        && data.level in ['debug', 'info', 'warn', 'error']
+        && data.module is string && data.module.size() >= 1 && data.module.size() <= 60
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.result in ['ok', 'error', 'simulated', 'skipped', 'pending']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAutomationSetting(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'ownerId', 'executionMode', 'timezone', 'cronEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'ownerId', 'executionMode', 'timezone', 'cronEnabled', 'outboundWebhookUrl', 'shippingWebhookUrl', 'updatedAt'])
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.executionMode in ['demo', 'live']
+        && data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64
+        && data.cronEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isVerified() && isValidId(workspaceId) && (request.auth.uid == workspaceId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isVerified() && isValidId(workspaceId) && (request.auth.uid == workspaceId || isAdmin());
+      allow delete: if isAdmin() && isValidId(workspaceId);
+
+      match /automationJobs/{jobId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(jobId) && (request.auth.uid == workspaceId || existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isVerified() && isValidId(workspaceId) && (request.auth.uid == workspaceId || existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(jobId)
+          && isValidAutomationJob(incoming(), workspaceId)
+          && (incoming().ownerId == request.auth.uid || isAdmin())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(workspaceId) && isValidId(jobId)
+          && isValidAutomationJob(incoming(), workspaceId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isOwner(existing().ownerId) && existing().status != 'published'));
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(jobId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /automationLogs/{logId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(logId) && (request.auth.uid == workspaceId || isAdmin());
+        allow list: if isVerified() && isValidId(workspaceId) && (request.auth.uid == workspaceId || isAdmin());
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(logId)
+          && isValidAutomationLog(incoming(), workspaceId)
+          && (request.auth.uid == workspaceId || isAdmin())
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /automationSettings/{settingId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(settingId) && (request.auth.uid == workspaceId || isAdmin());
+        allow list: if false;
+        allow create, update: if isVerified() && isValidId(workspaceId) && isValidId(settingId)
+          && isValidAutomationSetting(incoming(), workspaceId)
+          && (incoming().ownerId == request.auth.uid || isAdmin())
+          && incoming().updatedAt == request.time;
+        allow delete: if isAdmin() && isValidId(workspaceId) && isValidId(settingId);
+      }
+    }
+  }
+}

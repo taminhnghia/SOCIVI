@@ -1,0 +1,6 @@
+{
+  "name": "SocialFlow — Tự Động Hóa & Tăng Trưởng Đa Mạng Xã Hội",
+  "description": "Nền tảng AI tự động sáng tạo nội dung, lập lịch đăng bài đa nền tảng, quản lý đa fanpage kéo view chéo, kết bạn tự động và phân tích tăng trưởng bền vững.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,58 @@
+{
+  "name": "socialflow",
+  "private": true,
+  "version": "1.3.0-rc.1",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "tsx server.ts",
+    "start": "tsx server.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "npx eslint firestore.rules && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "NODE_ENV=test tsx --test tests/v12.test.ts",
+    "test:v13": "NODE_ENV=test tsx --test tests/v13.test.ts",
+    "test:integration": "NODE_ENV=test tsx --test tests/integration/firestoreQueue.integration.test.ts",
+    "test:emulator": "tsx --test tests/emulator/firestoreQueue.emulator.test.ts",
+    "test:smoke": "tsx --test tests/smoke/serverSmoke.test.ts",
+    "test:e2e": "tsx --test tests/e2e/v13.e2e.test.ts"
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@google/genai": "^3.7.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/qrcode": "^1.5.6",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.16.0",
+    "express": "^4.21.2",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.7.0",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-is": "^19.3.1",
+    "recharts": "^3.11.3",
+    "vite": "^8.3.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

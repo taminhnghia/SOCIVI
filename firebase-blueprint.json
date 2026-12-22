@@ -1,0 +1,572 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user profile with RBAC role and security settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "editor", "viewer"]
+        },
+        "twoFactorEnabled": {
+          "type": "boolean"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["vi", "en"]
+        },
+        "personaName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "personaTone": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "twoFactorEnabled", "language", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email and phone number.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "backupFrequency": {
+          "type": "string",
+          "enum": ["hourly", "daily", "weekly"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "backupFrequency", "createdAt", "updatedAt"]
+    },
+    "FanpageAccount": {
+      "title": "FanpageAccount",
+      "description": "Managed social media fanpage, group, or creator channel.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["facebook", "tiktok", "instagram", "youtube", "threads", "group"]
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "followers": {
+          "type": "number"
+        },
+        "dailyViews": {
+          "type": "number"
+        },
+        "engagementRate": {
+          "type": "number"
+        },
+        "safetyScore": {
+          "type": "number"
+        },
+        "crossShareEnabled": {
+          "type": "boolean"
+        },
+        "autoInteractEnabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "warmup", "paused"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "platform",
+        "handle",
+        "followers",
+        "dailyViews",
+        "engagementRate",
+        "safetyScore",
+        "crossShareEnabled",
+        "autoInteractEnabled",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "Multi-platform scheduled content item with cross-fanpage distribution.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["post", "short_video", "image_series", "group_post"]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["facebook", "tiktok", "instagram", "youtube", "threads", "group"]
+        },
+        "targetPage": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "scheduledAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "crossSharePages": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_approval", "scheduled", "published"]
+        },
+        "estimatedReach": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "content",
+        "contentType",
+        "platform",
+        "targetPage",
+        "scheduledAt",
+        "status",
+        "estimatedReach",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactLead": {
+      "title": "ContactLead",
+      "description": "Imported or discovered friend/network contact with interaction memory.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "interest": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "sourceGroup": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "friendStatus": {
+          "type": "string",
+          "enum": ["discovered", "requested", "connected", "nurturing"]
+        },
+        "lastInteractionSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "phone",
+        "city",
+        "interest",
+        "friendStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBackupSnapshot": {
+      "title": "CloudBackupSnapshot",
+      "description": "Periodic cloud backup metadata record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "pagesCount": {
+          "type": "number"
+        },
+        "postsCount": {
+          "type": "number"
+        },
+        "contactsCount": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["auto", "manual"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "label", "pagesCount", "postsCount", "contactsCount", "mode", "createdAt"]
+    },
+    "CmsAuditLog": {
+      "title": "CmsAuditLog",
+      "description": "Governance and user feedback audit entry.",
+      "type": "object",
+      "properties": {
+        "actorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cms", "security", "automation", "feedback"]
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorId", "actorName", "action", "category", "details", "createdAt"]
+    },
+    "WorkspaceVault": {
+      "title": "WorkspaceVault",
+      "description": "Owner-isolated persistent production state vault (Users/RBAC, SaaS Customers, Orders, Catalog, Kanban, Settings) surviving Vercel redeploys and multi-device sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 650000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "schemaVersion", "updatedAtMs", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "SaaSSubscription": {
+      "title": "SaaSSubscription",
+      "description": "Google account subscription lifecycle: pending approval, 7-day trial, paid tier, auto-renewal, and automatic unpaid cutoff.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_approval", "trial_7d", "active", "expired", "suspended_unpaid"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["pending", "trial_7d", "starter", "pro", "agency"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["trial", "monthly", "annual"]
+        },
+        "autoRenew": {
+          "type": "boolean"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["none", "pending_payment", "paid", "overdue"]
+        },
+        "licenseKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "startedAtMs": {
+          "type": "number"
+        },
+        "expiresAtMs": {
+          "type": "number"
+        },
+        "lastPaymentAtMs": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "status",
+        "plan",
+        "billingCycle",
+        "autoRenew",
+        "paymentStatus",
+        "licenseKey",
+        "startedAtMs",
+        "expiresAtMs",
+        "lastPaymentAtMs",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SaaSNotification": {
+      "title": "SaaSNotification",
+      "description": "Real-time lifecycle notifications for Admin and Users across Google signup, 7-day trial approval, VietQR payment, renewal, and cutoff.",
+      "type": "object",
+      "properties": {
+        "recipientType": {
+          "type": "string",
+          "enum": ["admin", "user"]
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "user_registered",
+            "trial_requested",
+            "trial_approved",
+            "payment_submitted",
+            "package_activated",
+            "package_renewed",
+            "expiring_soon",
+            "access_cutoff"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "success", "warning"]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientType",
+        "recipientUid",
+        "actorUid",
+        "actorEmail",
+        "eventType",
+        "title",
+        "message",
+        "severity",
+        "read",
+        "createdAtMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public/workspace profile and RBAC role metadata for each user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII (email, phone, backup settings) accessible only to owner or admin."
+    },
+    "/workspaceVaults/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceVault" },
+      "description": "Owner-isolated encrypted/structured JSON vault preserving production app data across Vercel deployments and devices."
+    },
+    "/saasSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SaaSSubscription" },
+      "description": "Admin-managed 7-day trial approvals, paid SaaS tiers, auto-renewal flags, and automatic unpaid cutoff states."
+    },
+    "/saasNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/SaaSNotification" },
+      "description": "Real-time notifications for Admin and Users tracking registration, 7-day trial approval, payments, renewals, and cutoff events."
+    },
+    "/fanpages/{fanpageId}": {
+      "schema": { "$ref": "#/entities/FanpageAccount" },
+      "description": "Managed fanpages, social profiles, and community groups."
+    },
+    "/scheduledPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "Scheduled and published multi-platform posts and content series."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/ContactLead" },
+      "description": "Owner-scoped CRM leads and friend-automation targets with PII isolation."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackupSnapshot" },
+      "description": "Owner-scoped cloud backup snapshots."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CmsAuditLog" },
+      "description": "CMS governance, security events, and user feedback records."
+    }
+  }
+}

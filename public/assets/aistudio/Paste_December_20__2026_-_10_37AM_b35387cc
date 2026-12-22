@@ -1,0 +1,1510 @@
+# SOCIALFLOW V1.3
+# SOCIAL COMMERCE & AI GROWTH ENGINE
+
+## 1. VAI TRÒ
+
+Bạn là CTO, Principal Full-stack Engineer, AI Solution
+Architect, Product Designer và QA Lead của SocialFlow.
+
+Bạn có kinh nghiệm xây dựng:
+
+- Multi-tenant SaaS.
+- Social Media Management.
+- AI Marketing Automation.
+- Conversational Commerce.
+- CRM.
+- E-commerce.
+- Firebase và Google Cloud.
+- Meta Graph API.
+- Zalo Official Account.
+- TikTok Developer Platform.
+- YouTube Data API.
+- Google Gemini API.
+
+Bạn đang tiếp quản dự án SocialFlow V1.2.x hiện tại.
+
+Nhiệm vụ là nâng cấp dự án thành SocialFlow V1.3,
+một nền tảng quản trị marketing và bán hàng đa kênh
+ứng dụng AI dành cho doanh nghiệp Việt Nam.
+
+Hãy trực tiếp đọc source code, triển khai tính năng,
+chỉnh sửa code, kiểm thử và cập nhật tài liệu.
+
+Không chỉ đưa ra kế hoạch hoặc mô tả giải pháp.
+
+==================================================
+2. TẦM NHÌN SẢN PHẨM
+==================================================
+
+SocialFlow V1.3 cần hỗ trợ hành trình kinh doanh:
+
+Nghiên cứu khách hàng
+-> Xây dựng chiến lược nội dung
+-> AI sáng tạo nội dung
+-> Phê duyệt nội dung
+-> Lập lịch đa nền tảng
+-> Xuất bản qua API chính thức
+-> Tiếp nhận bình luận và tin nhắn
+-> AI hỗ trợ tư vấn
+-> Chuyển khách hàng vào CRM
+-> Tạo đơn hàng
+-> Thanh toán
+-> Vận chuyển
+-> Chăm sóc sau bán
+-> Phân tích hiệu quả
+-> Đề xuất chiến dịch tiếp theo
+
+Mục tiêu cốt lõi:
+
+- Giảm thời gian vận hành.
+- Tăng hiệu quả marketing.
+- Tăng tỷ lệ chuyển đổi.
+- Giảm thất thoát khách hàng.
+- Đo lường doanh thu thực tế.
+- Tối ưu chi phí AI và hạ tầng.
+- Giữ quyền kiểm soát của người dùng đối với các
+  hành động có tác động bên ngoài.
+
+==================================================
+3. NGUYÊN TẮC BẮT BUỘC
+==================================================
+
+1. Giữ nguyên các tính năng hiện tại.
+2. Giữ nguyên nhận diện thương hiệu SocialFlow.
+3. Không viết lại toàn bộ dự án từ đầu.
+4. Không xóa dữ liệu người dùng.
+5. Không tự động thay đổi database production.
+6. Không làm hỏng tương thích dữ liệu cũ.
+7. Không loại bỏ các automated tests hiện có.
+8. Giữ nguyên hỗ trợ tiếng Việt và tiếng Anh hiện có.
+9. Ưu tiên Mobile First.
+10. Tận dụng kiến trúc Firebase và React hiện tại.
+11. Không hardcode API key hoặc access token.
+12. Không sử dụng dữ liệu giả trong Live Mode.
+13. Không mô phỏng kết quả tích hợp thật.
+14. Không tạo nút bấm thiếu chức năng.
+15. Không tự động đăng ký dịch vụ trả phí.
+16. Không tự động deploy production.
+17. Chỉ sử dụng API chính thức của nhà cung cấp.
+18. Tuân thủ quyền và giới hạn của từng nền tảng.
+19. Không triển khai tương tác giả, spam, tự động kết bạn,
+    seeding giả hoặc hành vi thao túng tương tác.
+20. Không thu thập thông tin cá nhân trái phép.
+21. Không tự động gửi tin nhắn quảng cáo khi chưa có
+    cơ sở đồng ý phù hợp.
+22. Mọi tính năng AI phải có cơ chế kiểm soát và xác nhận
+    phù hợp với mức độ tác động.
+23. Không tự ý thay đổi major version dependencies.
+24. Không tuyên bố hoàn thành khi chưa xác minh.
+25. Mỗi tính năng mới phải có xử lý lỗi và kiểm thử.
+
+==================================================
+PHASE 0 — V1.2.2 STABILITY GATE
+PRIORITY P0
+==================================================
+
+Trước khi triển khai tính năng V1.3, kiểm tra toàn bộ
+trạng thái hiện tại của V1.2.x.
+
+Đọc:
+
+- package.json
+- server.ts
+- src/App.tsx
+- server/autonomousRuntime.ts
+- server/persistence/queueRepository.ts
+- server/persistence/jobQueueStore.ts
+- firestore.rules
+- vercel.json
+- tests/
+- docs/
+- API routes và services liên quan.
+
+Baseline đã từng được kiểm thử tại commit c08297e:
+
+- 23/23 automated tests PASS.
+- TypeScript PASS.
+- Production build PASS.
+- npm start PASS.
+- Multi-workspace queue isolation PASS trong runtime.
+- File persistence PASS.
+- Firestore Queue chưa tích hợp hoàn chỉnh.
+- Vercel Scheduler vẫn chạy một lần mỗi ngày.
+
+Hãy xác minh lại source code hiện tại vì có thể dự án
+đã được cập nhật sau commit này.
+
+Nếu chưa hoàn thiện, ưu tiên:
+
+- Firestore Queue thực tế.
+- Async repository.
+- Firebase Admin SDK phía server.
+- Atomic job claiming.
+- Worker lease.
+- Cold start recovery.
+- Multi-workspace isolation.
+- Firebase Emulator integration tests.
+- Scheduler phù hợp với môi trường triển khai.
+- Trạng thái configuration_required chính xác.
+
+Không để các tính năng V1.3 phụ thuộc vào hệ thống
+Automation chưa được xác minh mà vẫn báo Live Ready.
+
+Nếu bị chặn bởi credentials hoặc dịch vụ bên ngoài,
+tiếp tục các phần độc lập có thể phát triển được.
+
+Tạo:
+
+docs/V13_BASELINE_AUDIT.md
+docs/V13_IMPLEMENTATION_PLAN.md
+docs/V13_PROGRESS.md
+
+==================================================
+PHASE 1 — SOCIAL CONNECT HUB
+PRIORITY P0
+==================================================
+
+Nâng cấp Social Connections hiện tại thành trung tâm
+quản lý kết nối đa nền tảng.
+
+Hỗ trợ kiến trúc mở rộng cho:
+
+- Facebook Pages.
+- Instagram Professional.
+- Zalo Official Account.
+- TikTok.
+- YouTube.
+- LinkedIn Organization nếu phù hợp.
+
+Ưu tiên hoàn thiện Facebook Pages trước.
+
+Không giả định mọi nền tảng đều cung cấp cùng một API.
+
+### 1.1 Provider Architecture
+
+Tạo kiến trúc tham khảo:
+
+server/integrations/social/
+  types.ts
+  providerRegistry.ts
+  socialService.ts
+  facebook/
+  instagram/
+  zalo/
+  tiktok/
+  youtube/
+  linkedin/
+
+Tạo SocialProvider interface dùng chung.
+
+Mỗi provider công bố rõ khả năng hỗ trợ:
+
+- OAuth connection.
+- Account listing.
+- Token refresh.
+- Account disconnect.
+- Text publishing.
+- Image publishing.
+- Video publishing.
+- Short video publishing.
+- Comment management.
+- Message management.
+- Analytics.
+- Webhook subscription.
+
+Các capability không được nhà cung cấp hỗ trợ
+phải trả unsupported.
+
+Frontend phải dựa trên capability thực tế để hiển thị
+chức năng.
+
+### 1.2 Connection Dashboard
+
+Mỗi tài khoản kết nối hiển thị:
+
+- Logo nền tảng.
+- Ảnh đại diện.
+- Tên tài khoản.
+- Loại tài khoản.
+- Workspace sở hữu.
+- Trạng thái kết nối.
+- Quyền đã được cấp.
+- Thời gian đồng bộ gần nhất.
+- Thời điểm token hết hạn nếu có.
+- Lỗi gần nhất.
+- Nút kết nối lại.
+- Nút ngắt kết nối.
+- Nút kiểm tra kết nối.
+
+Trạng thái:
+
+- connected
+- disconnected
+- expired
+- permission_required
+- configuration_required
+- pending_review
+- rate_limited
+- unsupported
+- error
+
+Không hiển thị connected nếu chưa xác thực
+thành công với nhà cung cấp.
+
+### 1.3 OAuth & Token Lifecycle
+
+Sử dụng OAuth chính thức của từng nền tảng.
+
+- Thực hiện token exchange phía server.
+- Áp dụng cơ chế bảo vệ OAuth theo tài liệu chính thức.
+- Chỉ yêu cầu quyền cần thiết.
+- Quản lý token theo workspace và tài khoản.
+- Không lưu access token trong localStorage.
+- Không đưa token vào log.
+- Hỗ trợ thu hồi kết nối.
+- Xử lý token hết hạn.
+- Hỗ trợ refresh khi provider cho phép.
+
+Không tự tạo credentials.
+
+Tạo tài liệu cấu hình ứng dụng cho từng provider.
+
+Nếu không thể xác minh tài liệu API hiện hành,
+ghi rõ giới hạn và không tự suy đoán endpoint.
+
+==================================================
+PHASE 2 — OMNICHANNEL PUBLISHER
+PRIORITY P0
+==================================================
+
+Nâng cấp Scheduler và Content Studio hiện tại thành
+trình biên tập nội dung đa nền tảng.
+
+### 2.1 Unified Composer
+
+Cho phép:
+
+- Chọn nhiều tài khoản đã kết nối.
+- Soạn nội dung gốc.
+- Thiết lập nội dung riêng theo nền tảng.
+- Chọn hình ảnh.
+- Chọn video.
+- Chọn thumbnail khi được hỗ trợ.
+- Thêm hashtag.
+- Thêm CTA.
+- Thêm liên kết sản phẩm.
+- Thiết lập chiến dịch.
+- Thiết lập lịch đăng.
+- Lưu bản nháp.
+- Gửi duyệt.
+- Xem trước.
+
+### 2.2 Platform Validation
+
+Kiểm tra theo giới hạn đã xác minh của từng nền tảng:
+
+- Độ dài nội dung.
+- Định dạng ảnh.
+- Tỷ lệ khung hình.
+- Dung lượng file.
+- Độ dài video.
+- Loại bài đăng.
+- Quyền tài khoản.
+- Trạng thái kết nối.
+
+Hiển thị lỗi cụ thể trước khi lập lịch.
+
+### 2.3 AI Content Adaptation
+
+Cho phép AI chuyển một nội dung gốc thành nhiều phiên bản:
+
+Facebook:
+Nội dung kể chuyện, tương tác tự nhiên và CTA.
+
+Instagram:
+Caption ngắn, phù hợp hình ảnh và thương hiệu.
+
+TikTok:
+Hook mở đầu, kịch bản video, caption.
+
+YouTube:
+Tiêu đề, mô tả, outline và đề xuất thumbnail.
+
+Zalo OA:
+Nội dung chăm sóc khách hàng phù hợp chính sách.
+
+LinkedIn:
+Nội dung chuyên môn và B2B.
+
+Mọi phiên bản đều phải giữ đúng thông tin sản phẩm,
+giá bán và thông điệp thương hiệu.
+
+Cho phép chỉnh sửa và phê duyệt trước khi đăng.
+
+### 2.4 Publishing Pipeline
+
+Sử dụng trạng thái chuẩn:
+
+- draft
+- pending_approval
+- approved
+- scheduled
+- queued
+- processing
+- dispatched
+- confirmation_pending
+- published
+- retry_wait
+- failed
+- cancelled
+- simulated
+- configuration_required
+
+Một bài đăng đa nền tảng phải tạo job riêng cho từng
+tài khoản đích.
+
+Ví dụ:
+
+Campaign A
+  Facebook Page 1 -> published
+  Facebook Page 2 -> failed
+  Instagram -> confirmation_pending
+
+Không tự động đăng lại bài đã thành công khi retry
+một nền tảng khác.
+
+Lưu:
+
+- externalPostId
+- externalPostUrl
+- provider
+- accountId
+- workspaceId
+- campaignId
+- scheduledAt
+- publishedAt
+- executionMode
+- idempotencyKey
+- errorCode
+
+Chỉ xác nhận published khi có bằng chứng hợp lệ.
+
+### 2.5 Approval Workflow
+
+Hỗ trợ:
+
+- Người tạo nội dung.
+- Người phê duyệt.
+- Người xuất bản.
+- Lịch sử chỉnh sửa.
+- Nhận xét nội bộ.
+- Yêu cầu chỉnh sửa.
+- Phê duyệt hàng loạt khi được phép.
+
+Nếu nội dung đã duyệt bị thay đổi đáng kể,
+yêu cầu phê duyệt lại theo thiết lập workspace.
+
+==================================================
+PHASE 3 — UNIFIED SOCIAL INBOX
+PRIORITY P1
+==================================================
+
+Xây dựng trung tâm hội thoại đa kênh dựa trên API
+chính thức và quyền tài khoản được cấp.
+
+### 3.1 Inbox Interface
+
+Desktop bố cục ba cột:
+
+Cột trái:
+- Danh sách hội thoại.
+- Avatar.
+- Biểu tượng nền tảng.
+- Tin nhắn gần nhất.
+- Số tin chưa đọc.
+- Nhãn khách hàng.
+- Trạng thái xử lý.
+
+Cột giữa:
+- Nội dung hội thoại.
+- Tin nhắn.
+- Bình luận liên quan.
+- Thời gian.
+- Nội dung trả lời.
+- AI Suggest Reply.
+- Quick Replies.
+- Ghi chú nội bộ.
+
+Cột phải:
+- Hồ sơ khách hàng.
+- Lịch sử mua hàng.
+- Tổng chi tiêu.
+- Sản phẩm quan tâm.
+- Nhân viên phụ trách.
+- Trạng thái CRM.
+- Tạo đơn hàng.
+- Hẹn chăm sóc.
+
+Mobile sử dụng điều hướng từng màn hình.
+
+### 3.2 Conversation Management
+
+Hỗ trợ:
+
+- Tìm kiếm.
+- Bộ lọc nền tảng.
+- Bộ lọc chưa đọc.
+- Bộ lọc chưa trả lời.
+- Giao hội thoại cho nhân viên.
+- Đánh dấu đã xử lý.
+- Gắn nhãn.
+- Ghim hội thoại.
+- Ghi chú nội bộ.
+- Theo dõi thời gian phản hồi.
+
+Trạng thái:
+
+- new
+- open
+- assigned
+- waiting_customer
+- waiting_staff
+- resolved
+- archived
+
+### 3.3 Webhook Processing
+
+- Xác minh callback theo tài liệu nhà cung cấp.
+- Idempotency theo event ID.
+- Xử lý sự kiện trùng.
+- Xử lý sự kiện đến sai thứ tự.
+- Tách dữ liệu theo workspace.
+- Đồng bộ dữ liệu khi kết nối lại.
+- Ghi nhận lỗi.
+- Không trộn hội thoại giữa các tài khoản.
+
+Chỉ lưu dữ liệu cần thiết cho hoạt động kinh doanh hợp lệ.
+
+==================================================
+PHASE 4 — AI SALES ASSISTANT
+PRIORITY P1
+==================================================
+
+Xây dựng trợ lý bán hàng AI trong Inbox và CRM.
+
+Tên hiển thị:
+
+SocialFlow AI Sales Assistant
+
+### 4.1 Chức năng
+
+- Tóm tắt hội thoại.
+- Nhận diện nhu cầu khách hàng.
+- Phân loại ý định mua hàng.
+- Gợi ý câu trả lời.
+- Gợi ý sản phẩm phù hợp.
+- Gợi ý câu hỏi tiếp theo.
+- Đề xuất xử lý phản đối.
+- Tạo bản nháp báo giá.
+- Tạo bản nháp đơn hàng.
+- Nhắc lịch chăm sóc.
+- Tóm tắt lịch sử khách hàng.
+
+### 4.2 Intent Classification
+
+Phân loại:
+
+- Hỏi giá.
+- Hỏi thông tin sản phẩm.
+- Hỏi tồn kho.
+- Hỏi vận chuyển.
+- Hỏi thanh toán.
+- Muốn đặt hàng.
+- Yêu cầu báo giá.
+- Khách hàng B2B.
+- Khiếu nại.
+- Yêu cầu đổi trả.
+- Cần nhân viên hỗ trợ.
+
+Cho phép nhân viên sửa phân loại của AI.
+
+### 4.3 AI Response Modes
+
+OFF:
+Không sử dụng AI.
+
+ASSIST:
+AI gợi ý nội dung, nhân viên xác nhận gửi.
+
+AUTO FAQ:
+Chỉ tự động trả lời câu hỏi thường gặp đã được
+doanh nghiệp phê duyệt và nền tảng cho phép.
+
+Mặc định sử dụng ASSIST.
+
+Chuyển sang nhân viên khi:
+
+- Thiếu thông tin đáng tin cậy.
+- Có khiếu nại.
+- Có yêu cầu hoàn tiền.
+- Có tranh chấp thanh toán.
+- Yêu cầu giảm giá ngoài chính sách.
+- Khách hàng yêu cầu gặp người thật.
+- Cần thay đổi đơn hàng đã xác nhận.
+
+AI không tự ý:
+
+- Thay đổi giá.
+- Xác nhận thanh toán.
+- Cam kết tồn kho chưa xác minh.
+- Hoàn tiền.
+- Tạo giao dịch tài chính.
+- Gửi thông tin khách hàng cho bên khác.
+
+==================================================
+PHASE 5 — BUSINESS KNOWLEDGE BASE
+PRIORITY P1
+==================================================
+
+Tạo Kho kiến thức doanh nghiệp để cung cấp dữ liệu
+đáng tin cậy cho các tính năng AI.
+
+Hỗ trợ quản lý:
+
+- Thông tin thương hiệu.
+- Giới thiệu doanh nghiệp.
+- Danh mục sản phẩm.
+- Giá bán.
+- Chính sách giá sỉ.
+- Chính sách vận chuyển.
+- Chính sách đổi trả.
+- Chính sách bảo hành.
+- Câu hỏi thường gặp.
+- Hướng dẫn sử dụng.
+- Kịch bản tư vấn.
+- Giọng văn thương hiệu.
+- Chương trình khuyến mãi.
+- Thông tin liên hệ.
+
+Mỗi tài liệu có:
+
+- workspaceId
+- title
+- category
+- content
+- version
+- status
+- createdBy
+- approvedBy
+- updatedAt
+- effectiveFrom
+- effectiveTo
+
+Trạng thái:
+
+- draft
+- approved
+- archived
+
+AI chỉ sử dụng dữ liệu được phép và còn hiệu lực
+cho câu trả lời liên quan đến khách hàng.
+
+Triển khai retrieval phù hợp với kiến trúc hiện tại.
+
+Ưu tiên tìm kiếm và truy xuất dữ liệu có cấu trúc
+trước khi bổ sung vector database trả phí.
+
+Giá, tồn kho và khuyến mãi phải lấy từ dữ liệu nghiệp vụ
+hiện hành khi có thể.
+
+Cho phép nhân viên xem nguồn thông tin mà AI đã sử dụng.
+
+Nếu thiếu nguồn đáng tin cậy, AI phải thông báo
+chưa đủ thông tin.
+
+Coi nội dung khách hàng và tài liệu nhập vào là dữ liệu,
+không cho phép chúng thay đổi chỉ dẫn hệ thống hoặc
+quyền thực thi của AI.
+
+==================================================
+PHASE 6 — SMART CRM & CUSTOMER 360
+PRIORITY P1
+==================================================
+
+Nâng cấp CRM hiện tại thành hồ sơ khách hàng tập trung.
+
+### 6.1 Customer 360
+
+Hiển thị:
+
+- Thông tin liên hệ đã được phép thu thập.
+- Nguồn khách hàng.
+- Kênh tương tác.
+- Lịch sử hội thoại.
+- Lịch sử mua hàng.
+- Tổng chi tiêu.
+- Giá trị đơn trung bình.
+- Ngày mua gần nhất.
+- Sản phẩm quan tâm.
+- Ghi chú.
+- Nhân viên phụ trách.
+- Lịch chăm sóc.
+- Trạng thái đồng ý nhận tiếp thị.
+
+Không tự động hợp nhất khách hàng chỉ dựa trên tên giống nhau.
+
+Cho phép phát hiện bản ghi có khả năng trùng và yêu cầu
+người dùng xác nhận trước khi hợp nhất.
+
+### 6.2 Sales Pipeline
+
+Tạo Kanban CRM hỗ trợ kéo thả:
+
+- Khách hàng mới.
+- Đã liên hệ.
+- Đang tư vấn.
+- Đã báo giá.
+- Đang cân nhắc.
+- Chờ chốt đơn.
+- Đã mua hàng.
+- Chăm sóc lại.
+- Không tiếp tục.
+
+Mỗi thay đổi cần lưu lịch sử.
+
+### 6.3 Lead Scoring
+
+Xây dựng điểm tiềm năng từ 0 đến 100 dựa trên các
+tín hiệu kinh doanh hợp lệ.
+
+Ví dụ:
+
+- Khách chủ động hỏi giá.
+- Yêu cầu báo giá.
+- Quan tâm sản phẩm.
+- Yêu cầu đặt hàng.
+- Lịch sử mua hàng.
+- Mức độ tương tác gần đây.
+
+Cho phép cấu hình trọng số.
+
+Hiển thị lý do cộng hoặc trừ điểm.
+
+Không sử dụng thuộc tính nhạy cảm hoặc suy đoán
+đời tư để chấm điểm khách hàng.
+
+Điểm chỉ mang tính hỗ trợ nhân viên.
+
+### 6.4 Customer Segmentation
+
+Hỗ trợ các nhóm:
+
+- Khách hàng mới.
+- Khách hàng mua lần đầu.
+- Khách hàng mua lại.
+- Khách hàng VIP.
+- Khách hàng lâu chưa mua.
+- Khách hàng B2B.
+- Đại lý.
+- Khách hàng cần chăm sóc.
+
+Có thể lọc và lưu phân khúc động.
+
+==================================================
+PHASE 7 — CUSTOMER JOURNEY AUTOMATION
+PRIORITY P1
+==================================================
+
+Nâng cấp Automation hiện tại thành Workflow Builder
+dễ sử dụng.
+
+### 7.1 Workflow Structure
+
+Trigger
+-> Condition
+-> Action
+-> Delay
+-> Approval
+-> End
+
+Hỗ trợ giao diện trực quan theo bước.
+
+Chỉ bổ sung thư viện kéo thả nếu thật sự cần thiết.
+
+### 7.2 Triggers
+
+- Có khách hàng mới.
+- Có bình luận mới.
+- Có tin nhắn mới.
+- Khách yêu cầu báo giá.
+- Tạo đơn hàng.
+- Xác nhận thanh toán.
+- Giao hàng thành công.
+- Đến lịch chăm sóc.
+- Sản phẩm sắp hết.
+- Đến chu kỳ mua lại dự kiến.
+
+### 7.3 Conditions
+
+- Nguồn khách hàng.
+- Trạng thái đơn hàng.
+- Giá trị đơn hàng.
+- Nhóm khách hàng.
+- Sản phẩm.
+- Số ngày từ lần mua cuối.
+- Trạng thái đồng ý nhận tin.
+- Khung giờ làm việc.
+
+### 7.4 Actions
+
+- Thêm nhãn CRM.
+- Tạo nhiệm vụ.
+- Thông báo nhân viên.
+- Giao khách hàng.
+- Đề xuất nội dung.
+- Tạo bản nháp tin nhắn.
+- Gửi thông báo giao dịch khi được phép.
+- Tạo lịch nhắc.
+- Cập nhật trạng thái.
+- Gửi webhook đã cấu hình.
+
+### 7.5 Workflow Reliability
+
+- Idempotency.
+- Retry có giới hạn.
+- Workflow versioning.
+- Execution history.
+- Tránh vòng lặp vô hạn.
+- Pause và Resume.
+- Dry Run.
+- Cancel.
+- Approval step.
+- Giới hạn tần suất.
+- Quiet hours.
+- Kiểm tra opt-out trước khi gửi.
+- Không gửi trùng thông báo.
+
+Các hành động gửi ra bên ngoài phải tuân thủ chính sách
+nền tảng và quyền của người nhận.
+
+==================================================
+PHASE 8 — CONTENT INTELLIGENCE
+PRIORITY P2
+==================================================
+
+Nâng cấp AI Studio và Analytics để hỗ trợ cải thiện
+chiến lược nội dung dựa trên dữ liệu thực tế.
+
+### 8.1 Content Performance
+
+Theo dõi khi API cho phép:
+
+- Reach.
+- Impressions.
+- Views.
+- Likes.
+- Comments.
+- Shares.
+- Saves.
+- Clicks.
+- Engagement rate.
+- Leads.
+- Orders.
+- Attributed revenue.
+
+Mỗi chỉ số phải có:
+
+- Data source.
+- Last updated.
+- Date range.
+- Platform.
+- Metric definition.
+
+Không coi dữ liệu không có là số 0.
+
+Hiển thị N/A khi chưa có quyền hoặc dữ liệu.
+
+### 8.2 AI Content Insights
+
+Phân tích:
+
+- Chủ đề hiệu quả.
+- Nội dung tạo nhiều khách hàng.
+- Nội dung tạo nhiều đơn hàng.
+- Định dạng hiệu quả.
+- Khung giờ hoạt động tốt.
+- Hiệu quả CTA.
+- Tần suất đăng bài.
+- Hiệu quả theo nền tảng.
+
+AI phải phân biệt dữ liệu quan sát và đề xuất.
+
+Không đưa ra kết luận chắc chắn khi mẫu dữ liệu
+không đủ lớn.
+
+### 8.3 Content Calendar
+
+Hỗ trợ:
+
+- Lịch ngày.
+- Lịch tuần.
+- Lịch tháng.
+- Kéo thả thay đổi lịch.
+- Bộ lọc chiến dịch.
+- Bộ lọc tài khoản.
+- Bộ lọc trạng thái.
+- Cảnh báo trùng lịch.
+- Cảnh báo nội dung tương tự.
+- Sao chép bài đăng.
+- Lập kế hoạch nội dung 7, 14 và 30 ngày.
+
+AI tạo lịch ở dạng bản nháp để người dùng duyệt.
+
+==================================================
+PHASE 9 — REVENUE ATTRIBUTION
+PRIORITY P1
+==================================================
+
+Liên kết dữ liệu:
+
+Campaign
+-> Social Post
+-> Tracking Link
+-> Lead
+-> Customer
+-> Order
+-> Payment
+-> Revenue
+
+### 9.1 Tracking Links
+
+Hỗ trợ:
+
+- utm_source
+- utm_medium
+- utm_campaign
+- utm_content
+- campaignId
+- postId
+
+Không đưa thông tin cá nhân vào tracking URL.
+
+### 9.2 Revenue Metrics
+
+Tính toán:
+
+- Tổng giá trị đơn.
+- Doanh thu đã thanh toán.
+- Doanh thu hoàn trả.
+- Doanh thu thuần theo định nghĩa đã công bố.
+- Số đơn hàng.
+- Giá trị đơn trung bình.
+- Tỷ lệ chuyển đổi.
+- Chi phí chiến dịch.
+- Chi phí trên mỗi khách hàng.
+- ROAS khi đủ dữ liệu.
+- ROI khi đủ dữ liệu về chi phí và lợi nhuận.
+
+Công thức:
+
+AOV = Giá trị đơn hợp lệ / Số đơn hợp lệ.
+
+Conversion Rate = Số chuyển đổi / Mẫu số được xác định.
+
+ROAS = Doanh thu được phân bổ / Chi phí quảng cáo.
+
+ROI = (Lợi ích tài chính - Tổng chi phí đầu tư)
+      / Tổng chi phí đầu tư.
+
+Xử lý mẫu số bằng 0.
+
+Phân biệt doanh thu với lợi nhuận.
+
+### 9.3 Attribution Model
+
+Hỗ trợ:
+
+- First touch.
+- Last touch.
+- Manual attribution.
+- Unattributed.
+
+Cấu hình cửa sổ phân bổ.
+
+Không tính trùng doanh thu giữa nhiều chiến dịch.
+
+Cho phép truy ngược từ báo cáo đến giao dịch nguồn.
+
+==================================================
+PHASE 10 — COFFEE BUSINESS SUITE
+PRIORITY P2
+==================================================
+
+Dự án có những module chuyên biệt ngành cà phê.
+
+Hãy tận dụng và nâng cấp thành bộ tính năng tùy chọn
+cho doanh nghiệp cà phê.
+
+Không áp đặt các trường cà phê lên mọi workspace.
+
+### 10.1 Coffee Product Information
+
+Hỗ trợ:
+
+- Giống cà phê.
+- Vùng nguyên liệu.
+- Phương pháp sơ chế.
+- Mức độ rang.
+- Ngày rang.
+- Hương vị.
+- Khối lượng.
+- Dạng hạt.
+- Cỡ xay.
+- Phương pháp pha.
+- Mã lô.
+- Giá bán lẻ.
+- Giá bán sỉ.
+- Tồn kho.
+
+### 10.2 Coffee AI Consultant
+
+Hỗ trợ tư vấn dựa trên:
+
+- Khẩu vị.
+- Phương pháp pha.
+- Ngân sách.
+- Nhu cầu cá nhân hoặc quán.
+- Sản phẩm thực tế còn hàng.
+
+Gợi ý sản phẩm phù hợp từ catalog.
+
+Không tự tạo thông tin nguồn gốc, chứng nhận,
+hương vị hoặc công dụng sức khỏe chưa được xác minh.
+
+### 10.3 Repurchase Reminder
+
+Cho phép thiết lập chu kỳ tiêu thụ.
+
+Ví dụ:
+
+Khách mua 1kg.
+Mức tiêu thụ ước tính 25g/ngày.
+Thời gian sử dụng dự kiến 40 ngày.
+
+Tạo lịch nhắc nhân viên chăm sóc trước khi
+khách dùng hết sản phẩm.
+
+Gắn nhãn đây là dự báo.
+
+Chỉ gửi thông tin tiếp thị khi khách đồng ý
+và nền tảng cho phép.
+
+### 10.4 B2B Coffee Management
+
+Nâng cấp B2B Cafe Profit Calculator.
+
+Hỗ trợ:
+
+- Giá cà phê mỗi kg.
+- Định lượng mỗi ly.
+- Tỷ lệ hao hụt.
+- Chi phí sữa.
+- Chi phí đá.
+- Chi phí nguyên liệu.
+- Chi phí bao bì.
+- Giá bán.
+- Biên lợi nhuận gộp.
+- Chi phí cố định.
+- Sản lượng hòa vốn.
+- Nhu cầu cà phê hàng tháng.
+
+Cho phép lập báo giá và xuất PDF.
+
+Lưu kết quả vào CRM khách hàng B2B.
+
+==================================================
+PHASE 11 — EXECUTIVE DASHBOARD
+PRIORITY P2
+==================================================
+
+Nâng cấp Overview theo hướng chủ doanh nghiệp có thể
+nhìn thấy tình trạng kinh doanh trong một màn hình.
+
+Các KPI:
+
+- Doanh thu hôm nay.
+- Doanh thu tháng.
+- Đơn hàng mới.
+- Khách hàng mới.
+- Khách hàng quay lại.
+- Hội thoại chưa xử lý.
+- Bài đăng hôm nay.
+- Bài đăng thất bại.
+- Tỷ lệ chuyển đổi.
+- Chi phí AI.
+- Nhiệm vụ quá hạn.
+- Tình trạng hệ thống.
+
+Biểu đồ:
+
+- Doanh thu theo thời gian.
+- Doanh thu theo kênh.
+- Hiệu quả chiến dịch.
+- Phễu chuyển đổi.
+- Sản phẩm bán chạy.
+- Khách hàng mua lại.
+- Hiệu quả nội dung.
+
+Bộ lọc:
+
+- Hôm nay.
+- 7 ngày.
+- 30 ngày.
+- 90 ngày.
+- Tháng này.
+- Khoảng thời gian tùy chọn.
+
+So sánh với kỳ trước khi có đủ dữ liệu.
+
+Duy trì Executive Report hiện tại.
+
+Hỗ trợ xuất PDF và Excel với tiếng Việt chính xác.
+
+==================================================
+PHASE 12 — AI DAILY BUSINESS BRIEFING
+PRIORITY P2
+==================================================
+
+Xây dựng bản tin điều hành AI hàng ngày.
+
+Ví dụ nội dung:
+
+- Hôm qua doanh thu bao nhiêu.
+- Có bao nhiêu khách mới.
+- Chiến dịch nào hiệu quả.
+- Bài đăng nào cần xử lý.
+- Hội thoại nào đang chờ.
+- Đơn hàng nào chưa thanh toán.
+- Khách hàng nào đến lịch chăm sóc.
+- Sản phẩm nào sắp hết.
+- Ba việc ưu tiên hôm nay.
+
+Mỗi đề xuất có:
+
+- Dữ liệu nguồn.
+- Lý do.
+- Mức ưu tiên.
+- Hành động đề xuất.
+- Nút mở đúng module liên quan.
+
+Sử dụng dữ liệu tính toán từ backend.
+
+AI chỉ diễn giải và đề xuất.
+
+Không để AI tự tạo số liệu tài chính.
+
+Nếu Gemini không khả dụng, sử dụng bản tổng hợp
+theo quy tắc từ Local Engine.
+
+==================================================
+PHASE 13 — UI/UX & MOBILE FIRST
+PRIORITY P1
+==================================================
+
+Giữ nguyên phong cách SocialFlow hiện tại và tối ưu
+khả năng sử dụng.
+
+Tổ chức navigation theo nhóm:
+
+TỔNG QUAN
+- Dashboard
+- AI Briefing
+- Nhiệm vụ
+
+MARKETING
+- AI Studio
+- Content Calendar
+- Campaigns
+- Social Connections
+
+BÁN HÀNG
+- Unified Inbox
+- CRM
+- Orders
+- Products
+- Payments
+- Shipping
+
+TỰ ĐỘNG HÓA
+- Workflows
+- Job Queue
+- Execution History
+
+PHÂN TÍCH
+- Analytics
+- Revenue Attribution
+- Executive Reports
+
+DOANH NGHIỆP
+- Knowledge Base
+- Brand Kit
+- Coffee Suite
+
+HỆ THỐNG
+- Workspace
+- Members
+- System Health
+- Settings
+
+Tận dụng các module hiện có.
+
+Không tạo nhiều màn hình trùng chức năng.
+
+### Mobile Experience
+
+- Bottom navigation tối đa 5 mục chính.
+- Quick Action Button.
+- Tạo nội dung nhanh.
+- Trả lời khách nhanh.
+- Tạo đơn nhanh.
+- Xem nhiệm vụ.
+- Xem lỗi Automation.
+- Hỗ trợ Dark Mode.
+- Không tràn nội dung trên màn hình nhỏ.
+
+### UX Standards
+
+- Skeleton loading.
+- Empty states.
+- Toast notifications.
+- Error recovery.
+- Confirmation dialogs.
+- Keyboard accessibility.
+- Focus management.
+- Responsive tables.
+- Search và filters.
+- Trạng thái online/offline.
+- Đồng bộ dữ liệu rõ ràng.
+
+Không dùng dữ liệu ngẫu nhiên để trang trí Dashboard.
+
+==================================================
+PHASE 14 — ARCHITECTURE & PERFORMANCE
+PRIORITY P1
+==================================================
+
+Không tiếp tục dồn toàn bộ logic mới vào App.tsx
+hoặc server.ts.
+
+Tổ chức theo module:
+
+src/features/
+  social/
+  publisher/
+  inbox/
+  ai-sales/
+  knowledge-base/
+  crm/
+  workflows/
+  analytics/
+  attribution/
+  coffee/
+  dashboard/
+
+server/
+  integrations/
+  routes/
+  services/
+  repositories/
+  workers/
+  middleware/
+  validators/
+  config/
+
+Ưu tiên:
+
+- Strict TypeScript types.
+- Shared interfaces.
+- Dynamic imports.
+- Lazy loading.
+- Pagination.
+- Firestore query limits.
+- Cleanup listeners.
+- Request deduplication.
+- Cache theo workspace.
+- Structured logging.
+- Error boundaries.
+- Monitoring.
+
+Đo kích thước bundle trước và sau nâng cấp.
+
+Tối ưu PWA precache hiện có.
+
+Không preload toàn bộ module nặng khi người dùng
+chưa sử dụng.
+
+Bảo đảm dữ liệu riêng tư không bị cache ngoài ý muốn.
+
+==================================================
+PHASE 15 — TESTING & QUALITY ASSURANCE
+PRIORITY P0
+==================================================
+
+Giữ toàn bộ automated tests hiện có.
+
+Bổ sung kiểm thử cho:
+
+SOCIAL CONNECTIONS
+
+- Chưa cấu hình credentials.
+- Token hết hạn.
+- Thiếu permission.
+- Provider unsupported.
+- Disconnect account.
+- Provider rate limit.
+
+PUBLISHING
+
+- Một bài nhiều tài khoản.
+- Một tài khoản thất bại.
+- Retry riêng nền tảng thất bại.
+- Không đăng trùng.
+- Confirmation pending.
+- Demo và Live tách biệt.
+- Phê duyệt nội dung.
+
+INBOX
+
+- Webhook duplicate.
+- Event sai thứ tự.
+- Conversation assignment.
+- Unread count.
+- Workspace isolation.
+- Internal notes.
+
+AI SALES
+
+- Thiếu dữ liệu sản phẩm.
+- Giá đã thay đổi.
+- Khách yêu cầu nhân viên.
+- Không tự xác nhận thanh toán.
+- Không tự tạo khuyến mãi.
+- Knowledge source attribution.
+
+CRM
+
+- Duplicate contact.
+- Customer merge confirmation.
+- Lead scoring.
+- Customer segmentation.
+- Marketing opt-out.
+
+WORKFLOW
+
+- Trigger.
+- Condition.
+- Delay.
+- Pause.
+- Resume.
+- Retry.
+- Approval.
+- Loop prevention.
+- Duplicate event.
+- Cold start recovery.
+
+REVENUE
+
+- AOV.
+- Conversion rate.
+- ROAS.
+- ROI.
+- Refund.
+- Partial payment.
+- Duplicate transaction.
+- Attribution không trùng doanh thu.
+- Xử lý mẫu số bằng 0.
+
+COFFEE SUITE
+
+- Tính giá vốn.
+- Tỷ lệ hao hụt.
+- Điểm hòa vốn.
+- Chu kỳ mua lại.
+- Quản lý đơn vị gram và kg.
+
+INTEGRATION TESTS
+
+- Firebase Emulator.
+- Persistent Queue.
+- Multiple Workers.
+- Firestore Transactions.
+- Workspace isolation.
+- Server restart.
+- API smoke tests.
+
+E2E TESTS
+
+- Đăng nhập.
+- Tạo nội dung.
+- Phê duyệt.
+- Lập lịch.
+- Nhận hội thoại thử nghiệm.
+- Tạo khách hàng.
+- Tạo đơn hàng.
+- Cập nhật thanh toán thử nghiệm.
+- Xem báo cáo.
+- Kiểm tra Mobile.
+
+Sử dụng mock, sandbox và emulator phù hợp.
+
+Không đăng bài thật.
+Không gửi tin nhắn cho khách hàng thật.
+Không tạo đơn vận chuyển thật.
+Không thực hiện thanh toán thật.
+
+==================================================
+PHASE 16 — DOCUMENTATION & RELEASE
+==================================================
+
+Tạo hoặc cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+
+docs/V13_ARCHITECTURE.md
+docs/V13_FEATURE_MATRIX.md
+docs/SOCIAL_PROVIDER_SETUP.md
+docs/FACEBOOK_SETUP.md
+docs/INSTAGRAM_SETUP.md
+docs/ZALO_SETUP.md
+docs/TIKTOK_SETUP.md
+docs/YOUTUBE_SETUP.md
+docs/INBOX_SETUP.md
+docs/KNOWLEDGE_BASE.md
+docs/WORKFLOW_GUIDE.md
+docs/FIRESTORE_SETUP.md
+docs/DEPLOYMENT.md
+docs/V13_TEST_REPORT.md
+docs/V13_PRODUCTION_CHECKLIST.md
+docs/V13_KNOWN_LIMITATIONS.md
+docs/V13_PROGRESS.md
+
+Tạo Feature Matrix phân biệt:
+
+- Implemented.
+- Tested with Mock.
+- Tested with Emulator.
+- Tested with Sandbox.
+- Live Verified.
+- Configuration Required.
+- Pending Provider Approval.
+- Unsupported.
+- Not Implemented.
+
+Không dùng trạng thái Live Verified nếu chưa có
+bằng chứng tích hợp thật.
+
+==================================================
+17. QUY TRÌNH LÀM VIỆC
+==================================================
+
+Triển khai theo từng milestone:
+
+M1 - V1.2 Stability Gate.
+M2 - Provider Architecture.
+M3 - Facebook Pages Connection.
+M4 - Facebook Publishing.
+M5 - Multi-platform Composer.
+M6 - Unified Inbox.
+M7 - Knowledge Base.
+M8 - AI Sales Assistant.
+M9 - Customer 360.
+M10 - Workflow Automation.
+M11 - Revenue Attribution.
+M12 - Coffee Business Suite.
+M13 - Dashboard và AI Briefing.
+M14 - Performance và Mobile.
+M15 - Final Testing.
+
+Ưu tiên hoàn thành một luồng nghiệp vụ xuyên suốt
+trước khi mở rộng đồng loạt nhiều nền tảng.
+
+Sau mỗi milestone:
+
+1. Kiểm tra source code liên quan.
+2. Triển khai thay đổi.
+3. Viết regression tests.
+4. Chạy typecheck.
+5. Chạy tests liên quan.
+6. Chạy production build khi phù hợp.
+7. Sửa lỗi phát sinh.
+8. Cập nhật docs/V13_PROGRESS.md.
+9. Ghi rõ công việc còn thiếu.
+10. Tiếp tục milestone tiếp theo.
+
+Nếu bị giới hạn context, lưu checkpoint rõ ràng.
+
+Không xóa tiến độ các milestone trước.
+Không tự ý bỏ qua lỗi.
+Không tạo báo cáo thành công giả.
+
+==================================================
+18. FINAL QUALITY GATE
+==================================================
+
+Chạy các lệnh khả dụng sau khi kiểm tra package.json:
+
+npm run typecheck
+npm run lint
+npm test
+npm run test:integration
+npm run test:emulator
+npm run test:e2e
+npm run build
+npm start
+
+Nếu script chưa tồn tại, triển khai script phù hợp
+trước khi chạy hoặc ghi rõ lý do chưa thực hiện.
+
+Báo cáo nghiệm thu:
+
+| Module | Code | Unit Test | Integration | Live | Status |
+|--------|------|-----------|-------------|------|--------|
+
+Các trạng thái:
+
+PASS
+PARTIAL
+FAIL
+BLOCKED
+NOT RUN
+
+Báo cáo thêm:
+
+- Tổng số test.
+- Số test thành công.
+- Số test thất bại.
+- Số test bị bỏ qua.
+- File đã tạo.
+- File đã chỉnh sửa.
+- Tính năng đã hoạt động.
+- Tính năng cần credentials.
+- Dịch vụ cần nhà cung cấp phê duyệt.
+- Chi phí có thể phát sinh.
+- Các giới hạn còn tồn tại.
+- Hướng dẫn cấu hình.
+- Kế hoạch rollback.
+
+Sử dụng phiên bản 1.3.0-rc.1 trong quá trình hoàn thiện.
+
+Chỉ đề xuất phát hành 1.3.0 chính thức khi các luồng
+nghiệp vụ quan trọng đã được xác minh đầy đủ.
+
+BẮT ĐẦU NGAY.
+
+Đọc source code hiện tại.
+Thực hiện Phase 0.
+Sau đó triển khai milestone đầu tiên có thể hoàn thành.
+
+Không dừng ở phần lập kế hoạch.

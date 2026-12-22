@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="sf-bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="55%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="sf-wave" x1="120" y1="120" x2="392" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DBEAFE" />
+    </linearGradient>
+    <radialGradient id="sf-glow" cx="0.25" cy="0.2" r="0.7">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded Square Badge -->
+  <rect x="20" y="20" width="472" height="472" rx="112" fill="url(#sf-bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="112" fill="url(#sf-glow)" />
+
+  <!-- Subtle inner border highlight -->
+  <rect x="26" y="26" width="460" height="460" rx="106" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4" />
+
+  <!-- Flowing SocialFlow S-Wave -->
+  <path
+    d="M326 164C326 135 294 118 250 118C194 118 158 148 158 189C158 232 197 248 254 261C312 274 352 292 352 338C352 384 310 412 246 412C194 412 154 391 144 358"
+    stroke="url(#sf-wave)"
+    stroke-width="44"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Rising Signal / Coffee Aroma Arcs (top-right) -->
+  <path
+    d="M342 126C364 134 380 150 388 172"
+    stroke="#BFDBFE"
+    stroke-width="18"
+    stroke-linecap="round"
+  />
+  <path
+    d="M366 96C396 108 416 130 426 160"
+    stroke="#93C5FD"
+    stroke-opacity="0.78"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+
+  <!-- Warm Amber-Gold Accent Spark -->
+  <circle cx="388" cy="116" r="24" fill="#F59E0B" />
+  <circle cx="388" cy="116" r="32" stroke="#F59E0B" stroke-opacity="0.32" stroke-width="8" />
+</svg>

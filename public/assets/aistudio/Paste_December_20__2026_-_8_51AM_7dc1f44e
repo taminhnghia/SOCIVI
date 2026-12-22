@@ -1,0 +1,1165 @@
+# SOCIALFLOW V1.2 — PRODUCTION HARDENING & ARCHITECTURE UPGRADE
+
+## 1. VAI TRÒ
+
+Bạn là Principal Software Engineer, Solution Architect, DevOps
+Engineer và QA Lead có kinh nghiệm phát triển các nền tảng SaaS
+đa người dùng, AI Marketing Automation, CRM và E-commerce.
+
+Bạn đang tiếp quản source code hiện tại của SocialFlow V1.1.
+
+Nhiệm vụ của bạn là nâng cấp dự án thành SocialFlow V1.2,
+tập trung vào độ ổn định, tính chính xác, khả năng mở rộng,
+bảo mật, khả năng bảo trì và khả năng vận hành thực tế.
+
+Hãy trực tiếp đọc, phân tích, chỉnh sửa và kiểm thử source code.
+
+Không dừng lại ở việc đưa ra lời khuyên hoặc kế hoạch.
+Hãy triển khai các thay đổi vào dự án hiện tại.
+
+## 2. BỐI CẢNH DỰ ÁN
+
+SocialFlow là nền tảng quản trị kinh doanh tích hợp:
+
+- AI Content Studio
+- Social Media Management
+- Multi-channel Scheduler
+- Marketing Automation
+- Network CRM
+- Customer Management
+- Analytics Dashboard
+- Brand Kit
+- Mini Catalog
+- Self Order Portal
+- Order Tracking
+- Mini Cashbook
+- Shipping Management
+- Payment Reconciliation
+- Admin CMS
+- Coffee Experience
+- B2B Coffee Calculator
+- Executive Reports
+- PWA và Mobile Experience
+
+Công nghệ hiện tại dự kiến gồm:
+
+- React 19
+- TypeScript
+- Vite
+- Tailwind CSS
+- Node.js
+- Express
+- Firebase Authentication
+- Cloud Firestore
+- Google Gemini API
+- Local Engine
+- Vercel
+- PWA
+
+Hãy kiểm tra source code thực tế để xác nhận trước khi chỉnh sửa.
+
+## 3. NGUYÊN TẮC BẮT BUỘC
+
+1. Giữ nguyên các tính năng hiện có.
+2. Giữ nguyên nhận diện thương hiệu SocialFlow.
+3. Giữ nguyên giao diện hiện tại khi không cần thay đổi.
+4. Giữ nguyên khả năng responsive trên Mobile và Desktop.
+5. Giữ nguyên hỗ trợ tiếng Việt.
+6. Bảo toàn dữ liệu người dùng.
+7. Không xóa dữ liệu Firestore.
+8. Không tự ý reset database hoặc thay đổi dữ liệu production.
+9. Không viết lại toàn bộ ứng dụng từ đầu.
+10. Refactor từng module theo từng giai đoạn.
+11. Bảo đảm tương thích ngược với dữ liệu cũ.
+12. Không hardcode API key, token hoặc thông tin bí mật.
+13. Không sử dụng dữ liệu giả để báo cáo kết quả thật.
+14. Không tạo chức năng chỉ có giao diện nhưng thiếu xử lý.
+15. Không sử dụng setTimeout để giả lập thành công.
+16. Không tự ý nâng cấp major version của dependencies.
+17. Ưu tiên tận dụng Firebase và hạ tầng hiện tại.
+18. Hạn chế phát sinh chi phí vận hành không cần thiết.
+19. Không tự động kích hoạt dịch vụ trả phí.
+20. Không tự động deploy production.
+21. Không tuyên bố hoàn thành khi chưa có bằng chứng kiểm thử.
+22. Không tự ý xóa code khi chưa xác định được mục đích.
+23. Chỉ sử dụng API chính thức cho các nền tảng bên ngoài.
+24. Không thay đổi hành vi nghiệp vụ ngoài phạm vi cần thiết.
+
+Nếu phát hiện chức năng chưa hoàn chỉnh, hãy hoàn thiện logic
+hoặc hiển thị rõ trạng thái chưa được cấu hình.
+
+Nếu cần API key hoặc cấu hình bên ngoài chưa được cung cấp,
+hãy xây dựng phần tích hợp, validation, hướng dẫn cấu hình
+và trạng thái chưa kết nối.
+
+Không tự tạo kết quả thành công giả.
+
+============================================================
+PHASE 0 — AUDIT VÀ THIẾT LẬP BASELINE
+============================================================
+
+Trước khi chỉnh sửa:
+
+- Đọc cấu trúc thư mục hiện tại.
+- Đọc package.json và lockfile.
+- Đọc App.tsx.
+- Đọc server.ts.
+- Đọc server/autonomousRuntime.ts.
+- Đọc server/localEngine.ts nếu tồn tại.
+- Đọc Firebase configuration.
+- Đọc firestore.rules.
+- Đọc vercel.json.
+- Đọc vite.config.ts.
+- Đọc các API routes, services, hooks và components liên quan.
+- Kiểm tra cấu hình TypeScript.
+- Kiểm tra cấu hình PWA.
+
+Xác định:
+
+- Các module đang hoạt động thực tế.
+- Các module đang sử dụng dữ liệu demo.
+- Các chức năng đang mô phỏng.
+- Các chức năng phụ thuộc cấu hình bên ngoài.
+- Các điểm lưu dữ liệu trong bộ nhớ tạm.
+- Các đoạn logic trùng lặp.
+- Các dependencies không cần thiết.
+- Các tác vụ nền.
+- Các luồng có nguy cơ mất dữ liệu.
+- Những phần cần cải thiện khả năng bảo trì.
+
+Chạy baseline nếu môi trường hỗ trợ:
+
+npm run typecheck
+npm run build
+
+Ghi nhận các lỗi có sẵn trước khi chỉnh sửa để phân biệt
+với lỗi phát sinh trong quá trình nâng cấp.
+
+Tạo các tài liệu:
+
+docs/PROJECT_AUDIT.md
+docs/UPGRADE_PLAN.md
+docs/IMPLEMENTATION_STATUS.md
+
+Sau khi hoàn thành audit, tiếp tục triển khai Phase 1.
+
+============================================================
+PHASE 1 — TRUE AUTOMATION ENGINE
+PRIORITY: P0
+============================================================
+
+Mục tiêu là bảo đảm hệ thống phản ánh chính xác kết quả
+của mọi tác vụ tự động.
+
+Kiểm tra toàn bộ logic trong:
+
+server/autonomousRuntime.ts
+server.ts
+Scheduler
+Automation
+Social Connections
+Analytics
+Executive Reports
+
+Đặc biệt kiểm tra dispatchSingleJob và các hàm liên quan.
+
+Hiện tại cần xác minh và xử lý trường hợp không có outbound
+webhook nhưng tác vụ vẫn được ghi nhận là đã xuất bản.
+
+### 1.1 Xây dựng trạng thái tác vụ chuẩn
+
+Sử dụng TypeScript union type hoặc enum cho các trạng thái:
+
+- draft
+- scheduled
+- queued
+- processing
+- dispatched
+- published
+- simulated
+- retry_wait
+- failed
+- cancelled
+- configuration_required
+- confirmation_pending
+
+Định nghĩa rõ các chuyển trạng thái hợp lệ.
+
+Không được tự động chuyển sang published khi chỉ mới gửi
+yêu cầu đến webhook.
+
+### 1.2 Quy tắc xác nhận
+
+- Chưa cấu hình kết nối phải trả configuration_required.
+- Chạy thử phải trả simulated.
+- Đã gửi yêu cầu phải trả dispatched.
+- Chưa nhận xác nhận cuối phải trả confirmation_pending.
+- Chỉ published khi nhận được xác nhận hợp lệ từ nền tảng.
+- Khi thất bại phải ghi nhận lý do.
+- Khi xác nhận không rõ ràng phải tránh gửi lặp lại tùy tiện.
+
+Lưu thông tin phù hợp:
+
+- jobId
+- workspaceId
+- provider
+- externalPostId
+- externalPostUrl
+- scheduledAt
+- dispatchedAt
+- publishedAt
+- confirmedAt
+- lastError
+- retryCount
+- executionMode
+- correlationId
+
+### 1.3 Đồng bộ Dashboard
+
+Dashboard và báo cáo phải phân biệt:
+
+- Bài đã lên lịch.
+- Bài đang xử lý.
+- Bài đã gửi yêu cầu.
+- Bài đã xuất bản thật.
+- Bài chạy mô phỏng.
+- Bài thất bại.
+- Bài cần cấu hình.
+
+Không đưa simulated hoặc dispatched vào chỉ số published.
+
+### 1.4 Chế độ hoạt động
+
+Hỗ trợ hai chế độ rõ ràng:
+
+DEMO MODE
+LIVE MODE
+
+Demo Mode:
+
+- Cho phép trải nghiệm.
+- Hiển thị nhãn mô phỏng rõ ràng.
+- Không tác động tới tài khoản thật.
+- Không trộn dữ liệu demo vào báo cáo thật.
+
+Live Mode:
+
+- Yêu cầu kết nối hợp lệ.
+- Thực thi thông qua tích hợp thật.
+- Xác nhận kết quả.
+- Có nhật ký đầy đủ.
+
+Bảo đảm người dùng biết chính xác hệ thống đang hoạt động
+ở chế độ nào.
+
+============================================================
+PHASE 2 — PERSISTENT JOB QUEUE & SCHEDULER
+PRIORITY: P0
+============================================================
+
+Thay thế việc sử dụng biến state trong bộ nhớ làm nguồn dữ
+liệu chính của hàng đợi bằng cơ chế lưu trữ bền vững.
+
+Ưu tiên Cloud Firestore nếu phù hợp với kiến trúc hiện tại.
+
+### 2.1 Persistent Queue
+
+Thiết kế cấu trúc dữ liệu phù hợp với workspace hiện tại.
+
+Ví dụ:
+
+workspaces/{workspaceId}/automationJobs/{jobId}
+workspaces/{workspaceId}/automationLogs/{logId}
+workspaces/{workspaceId}/automationSettings/{settingId}
+
+Đây là cấu trúc tham khảo.
+
+Không phá vỡ đường dẫn dữ liệu hiện có nếu có phương án
+tương thích tốt hơn.
+
+Mỗi job cần có:
+
+- id
+- workspaceId
+- ownerId
+- type
+- status
+- payload
+- scheduledAt
+- createdAt
+- updatedAt
+- startedAt
+- completedAt
+- attempts
+- maxAttempts
+- nextRetryAt
+- leaseUntil
+- workerId
+- idempotencyKey
+- lastError
+- externalReference
+
+### 2.2 Chống xử lý trùng lặp
+
+Triển khai:
+
+- Firestore transactions.
+- Atomic job claiming.
+- Worker lease.
+- Lease expiration.
+- Idempotency.
+- Duplicate event handling.
+- Recovery mechanism.
+
+Một job không được hai worker đồng thời nhận xử lý.
+
+Khi worker bị gián đoạn, job phải có khả năng được khôi phục.
+
+Đối với thao tác có tác động bên ngoài, sử dụng idempotency
+của nhà cung cấp nếu được hỗ trợ.
+
+Nếu chưa xác định được lần gửi trước đã thành công hay chưa,
+thực hiện đối soát trước khi thử lại.
+
+### 2.3 Retry Engine
+
+Triển khai exponential backoff có jitter và giới hạn.
+
+Ví dụ:
+
+Lần 1: khoảng 1 phút.
+Lần 2: khoảng 3 phút.
+Lần 3: khoảng 10 phút.
+Lần 4: khoảng 30 phút.
+
+Phân biệt lỗi:
+
+- Temporary error.
+- Permanent error.
+- Rate limited.
+- Configuration error.
+- Authentication error.
+- Network timeout.
+- Unknown delivery outcome.
+
+Tôn trọng Retry-After khi nhà cung cấp trả về.
+
+Không retry vô hạn.
+
+Sau khi vượt số lần thử, chuyển job sang failed và cho phép
+người dùng xem nguyên nhân, xử lý hoặc thử lại thủ công.
+
+### 2.4 Scheduler phù hợp Vercel
+
+Kiểm tra vercel.json và cơ chế Cron hiện tại.
+
+Lịch Cron mỗi ngày một lần không đáp ứng nhu cầu đăng bài
+theo từng khung giờ trong ngày.
+
+Thiết kế scheduler hỗ trợ:
+
+- Node.js long-running server.
+- Vercel serverless.
+- External scheduler khi cần thiết.
+
+Không phụ thuộc vào setInterval trong môi trường serverless.
+
+Xác định giới hạn thực tế của gói Vercel đang sử dụng.
+
+Nếu gói hiện tại không hỗ trợ tần suất cần thiết:
+
+- Xây dựng endpoint xử lý job an toàn.
+- Hỗ trợ scheduler bên ngoài.
+- Cung cấp hướng dẫn cấu hình.
+- Không tự động kích hoạt dịch vụ trả phí.
+- Hiển thị rõ tần suất thực tế có thể đạt được.
+
+Bảo đảm worker có giới hạn thời gian và số lượng job mỗi lượt
+phù hợp với môi trường triển khai.
+
+### 2.5 Timezone
+
+- Lưu timestamp theo UTC.
+- Hiển thị mặc định theo Asia/Ho_Chi_Minh.
+- Hỗ trợ timezone theo workspace.
+- Xử lý đúng lịch qua ngày, tháng và năm.
+- Không đăng lặp sau khi refresh trình duyệt.
+
+============================================================
+PHASE 3 — AUTHENTICATION & DATA ISOLATION
+PRIORITY: P0
+============================================================
+
+Hoàn thiện cơ chế bảo vệ dữ liệu ứng dụng bằng các phương pháp
+phòng thủ và tính năng chính thức của Firebase.
+
+### 3.1 Authentication
+
+- Sử dụng Firebase Authentication.
+- Xác minh Firebase ID Token tại backend cho API cần đăng nhập.
+- Xử lý phiên hết hạn.
+- Tách API công khai và API nội bộ.
+- Không tin tưởng thông tin quyền do frontend tự khai báo.
+
+### 3.2 Role-Based Access Control
+
+Chuẩn hóa các vai trò theo nghiệp vụ hiện có:
+
+- Super Admin
+- Workspace Owner
+- Manager
+- Editor
+- Staff
+- Viewer
+
+Áp dụng nguyên tắc quyền tối thiểu.
+
+Giữ khả năng tương thích với tài khoản quản trị hiện tại.
+
+Ưu tiên Firebase Custom Claims hoặc dữ liệu phân quyền được
+quản lý bởi backend.
+
+Không tự động thay đổi quyền tài khoản production.
+
+### 3.3 Multi-tenant Architecture
+
+Bảo đảm mỗi tài nguyên nghiệp vụ thuộc đúng workspace.
+
+Áp dụng cho:
+
+- CRM customers
+- Posts
+- Campaigns
+- Automation jobs
+- Orders
+- Products
+- Payments
+- Shipping
+- Reports
+- AI usage
+- Brand Kit
+
+Backend phải xác nhận quyền thành viên workspace trước khi
+thực hiện các thao tác nội bộ.
+
+Các portal công khai chỉ được phép hiển thị những thông tin
+được chỉ định cho mục đích công khai.
+
+### 3.4 Firestore Rules
+
+- Giữ nguyên nguyên tắc default deny.
+- Kiểm tra schema dữ liệu.
+- Kiểm tra quyền sở hữu.
+- Kiểm tra quyền thành viên workspace.
+- Bảo vệ các trường hệ thống.
+- Giới hạn trường có thể cập nhật theo vai trò.
+- Bổ sung kiểm thử bằng Firebase Emulator.
+
+Không tự động triển khai Firestore Rules lên production.
+
+### 3.5 Secret Management
+
+- Gemini API key chỉ sử dụng phía server.
+- Token mạng xã hội được quản lý phía server.
+- Không hiển thị secrets trong log.
+- Không đưa secrets vào frontend bundle.
+- Tạo .env.example chỉ chứa placeholder.
+- Phân biệt Firebase client configuration với server secrets.
+
+============================================================
+PHASE 4 — MODULAR ARCHITECTURE REFACTOR
+PRIORITY: P1
+============================================================
+
+App.tsx và server.ts hiện có quy mô lớn.
+
+Thực hiện refactor từng phần có kiểm soát.
+
+Không thay đổi toàn bộ kiến trúc trong một lần.
+
+### 4.1 Frontend
+
+Cấu trúc tham khảo:
+
+src/
+  app/
+    App.tsx
+    providers/
+    layouts/
+    navigation/
+
+  features/
+    ai-studio/
+    scheduler/
+    automation/
+    crm/
+    analytics/
+    orders/
+    products/
+    payments/
+    shipping/
+    social-connections/
+    brand-kit/
+    admin/
+    coffee/
+    settings/
+
+  components/
+    ui/
+    shared/
+    feedback/
+
+  hooks/
+  services/
+  repositories/
+  types/
+  utils/
+  config/
+
+Tách khỏi App.tsx:
+
+- Firebase listeners.
+- Authentication state.
+- Workspace state.
+- Modal management.
+- Data synchronization.
+- Navigation.
+- Notifications.
+- Business logic.
+- Automation handlers.
+- Order handlers.
+
+App.tsx chủ yếu đảm nhiệm khởi tạo ứng dụng, providers,
+điều hướng và bố cục cấp cao.
+
+Ưu tiên hooks, context và patterns hiện có trước khi bổ sung
+thư viện quản lý state mới.
+
+### 4.2 Backend
+
+Cấu trúc tham khảo:
+
+server/
+  app.ts
+  config/
+  routes/
+    ai.routes.ts
+    automation.routes.ts
+    crm.routes.ts
+    orders.routes.ts
+    shipping.routes.ts
+    payments.routes.ts
+
+  middleware/
+  services/
+  repositories/
+  workers/
+  integrations/
+  validators/
+  types/
+  utils/
+
+Tách server.ts thành:
+
+- Application bootstrap.
+- Route registration.
+- Middleware.
+- Business services.
+- Data access.
+- Provider adapters.
+- Background workers.
+- Error handling.
+
+Giữ tương thích với API endpoints hiện tại, trừ những thay đổi
+cần thiết đã có migration hoặc adapter rõ ràng.
+
+### 4.3 Code Quality
+
+- Giảm sử dụng any.
+- Loại bỏ logic trùng lặp.
+- Chuẩn hóa TypeScript types.
+- Chuẩn hóa error handling.
+- Loại bỏ imports không sử dụng.
+- Hạn chế circular dependencies.
+- Duy trì React.lazy và code splitting.
+- Không tạo abstraction không cần thiết.
+
+Sau mỗi nhóm refactor phải chạy typecheck, build và các test
+liên quan.
+
+============================================================
+PHASE 5 — AI ENGINE OPTIMIZATION
+PRIORITY: P1
+============================================================
+
+Giữ nguyên mô hình hai engine:
+
+- Gemini Cloud Engine.
+- Local Engine.
+
+### 5.1 AI Provider Abstraction
+
+Xây dựng interface chung cho các tác vụ AI.
+
+Ví dụ:
+
+AIProvider
+  generateCampaign()
+  generateContent()
+  generateStrategy()
+  analyzeComments()
+  generateReply()
+  generateWeeklyPlan()
+  generateHooks()
+
+Tách riêng GeminiProvider và LocalProvider.
+
+### 5.2 Smart Engine Selection
+
+Hỗ trợ:
+
+- Auto
+- Gemini
+- Local
+
+Cho phép người dùng lựa chọn.
+
+Khi Gemini không khả dụng, có thể fallback sang Local Engine
+nếu phù hợp với tác vụ và thiết lập người dùng.
+
+Phải thông báo engine thực tế đã sử dụng.
+
+Không gọi nội dung theo template là kết quả Gemini.
+
+### 5.3 Cost Optimization
+
+- Giới hạn độ dài input hợp lý.
+- Giới hạn output tokens theo tác vụ.
+- Quản lý timeout.
+- Chống gửi yêu cầu trùng lặp.
+- Cache phù hợp với dữ liệu và quyền riêng tư.
+- Ghi nhận token usage khi provider cung cấp.
+- Theo dõi số lượt AI theo workspace.
+- Cho phép thiết lập giới hạn ngân sách.
+- Không tự động chuyển sang model đắt hơn.
+
+### 5.4 Structured Output
+
+- Chuẩn hóa JSON schema.
+- Kiểm tra output trước khi sử dụng.
+- Xử lý JSON không hợp lệ.
+- Có fallback an toàn.
+- Không để phản hồi AI làm crash ứng dụng.
+
+============================================================
+PHASE 6 — REAL SOCIAL INTEGRATIONS
+PRIORITY: P1
+============================================================
+
+Thiết kế kiến trúc Provider Adapter cho các nền tảng:
+
+- Facebook Pages.
+- Instagram Professional.
+- TikTok.
+- YouTube.
+- Zalo OA.
+
+Chỉ triển khai chức năng được API chính thức của từng nền tảng
+hỗ trợ và phù hợp với quyền truy cập thực tế.
+
+Mỗi provider cần thể hiện khả năng:
+
+- connect
+- disconnect
+- getConnectionStatus
+- refreshAccessToken nếu được hỗ trợ
+- publishPost nếu được hỗ trợ
+- getPostStatus nếu được hỗ trợ
+- getAnalytics nếu được hỗ trợ
+
+Không giả định tất cả nền tảng đều có cùng quyền và API.
+
+Xây dựng capability matrix để frontend biết tính năng nào
+được phép sử dụng.
+
+Hiển thị trạng thái:
+
+- Connected
+- Disconnected
+- Expired
+- Permission Required
+- Configuration Required
+- Unsupported
+- Pending Approval
+
+Nếu thiếu credentials hoặc quyền ứng dụng:
+
+- Hoàn thiện giao diện cấu hình.
+- Hoàn thiện adapter trong phạm vi tài liệu có thể xác minh.
+- Ghi rõ điều kiện còn thiếu.
+- Không báo kết nối thành công giả.
+- Không tự động đăng bài thật trong quá trình kiểm thử.
+
+Ưu tiên hoàn thiện một luồng đăng bài thật trên Facebook Pages
+trước khi mở rộng sang nhiều nền tảng.
+
+============================================================
+PHASE 7 — ORDER, PAYMENT & SHIPPING RELIABILITY
+PRIORITY: P1
+============================================================
+
+Rà soát luồng:
+
+Catalog
+-> Self Order
+-> Order Management
+-> Payment
+-> Shipping
+-> Order Tracking
+-> CRM
+-> Reports
+
+### 7.1 Order Management
+
+Chuẩn hóa trạng thái:
+
+- pending
+- confirmed
+- processing
+- ready_to_ship
+- shipping
+- delivered
+- cancelled
+- returned
+
+Lưu lịch sử thay đổi trạng thái.
+
+Tính tổng tiền tại backend từ dữ liệu sản phẩm hợp lệ.
+
+Xử lý chính xác tiền VNĐ bằng số nguyên.
+
+Ngăn tạo đơn trùng khi khách nhấn nhiều lần.
+
+### 7.2 Payment
+
+Phân biệt:
+
+- unpaid
+- pending_verification
+- partially_paid
+- paid
+- failed
+- refunded
+
+Không tự xác nhận thanh toán chỉ vì người dùng bấm
+"Tôi đã chuyển khoản".
+
+Chỉ xác nhận dựa trên dữ liệu đối soát hợp lệ hoặc thao tác
+của nhân sự có quyền.
+
+Xử lý webhook trùng lặp theo cơ chế idempotency.
+
+Phân biệt doanh thu đơn hàng và tiền thực thu.
+
+### 7.3 Shipping
+
+- Lưu mã vận đơn thật khi được cung cấp.
+- Phân biệt tạo yêu cầu và đơn vận chuyển đã được xác nhận.
+- Đồng bộ trạng thái giao hàng.
+- Xử lý callback trùng hoặc đến sai thứ tự.
+- Không tự tạo mã vận đơn giả trong Live Mode.
+
+============================================================
+PHASE 8 — OBSERVABILITY & SYSTEM HEALTH
+PRIORITY: P1
+============================================================
+
+Bổ sung System Health vào khu vực quản trị hiện có.
+
+Hiển thị dữ liệu thực tế:
+
+- Backend status.
+- Firestore connectivity.
+- Scheduler status.
+- Last successful cron execution.
+- Pending jobs.
+- Processing jobs.
+- Failed jobs.
+- Retry jobs.
+- AI provider status.
+- Social connection status.
+- Payment integration status.
+- Shipping integration status.
+- Last synchronization time.
+
+Xây dựng structured logging với:
+
+- timestamp
+- level
+- module
+- action
+- workspaceId
+- correlationId
+- duration
+- result
+- errorCode
+
+Không ghi token, mật khẩu hoặc thông tin nhạy cảm vào log.
+
+Cho phép quản trị viên:
+
+- Xem lịch sử tác vụ.
+- Lọc theo trạng thái.
+- Xem nguyên nhân lỗi.
+- Retry tác vụ đủ điều kiện.
+- Hủy tác vụ đang chờ.
+
+Không sử dụng dữ liệu ngẫu nhiên cho chỉ số sức khỏe hệ thống.
+
+Thiết lập chính sách lưu trữ log phù hợp để kiểm soát chi phí.
+
+============================================================
+PHASE 9 — UX, PERFORMANCE & PWA
+PRIORITY: P2
+============================================================
+
+Giữ phong cách thiết kế hiện tại của SocialFlow.
+
+Cải thiện trải nghiệm người dùng ở các điểm cần thiết.
+
+### 9.1 UX
+
+Mỗi luồng quan trọng cần có:
+
+- Loading state.
+- Empty state.
+- Error state.
+- Success state.
+- Retry action.
+- Disabled state.
+- Confirmation cho hành động có tác động lớn.
+
+Không để nút bấm không có phản hồi.
+
+Mọi thông báo lỗi phải dễ hiểu bằng tiếng Việt.
+
+Hiển thị trạng thái đồng bộ:
+
+- Đã đồng bộ.
+- Đang đồng bộ.
+- Chờ đồng bộ.
+- Mất kết nối.
+- Đồng bộ thất bại.
+
+### 9.2 Performance
+
+- Đo kích thước bundle trước và sau nâng cấp.
+- Lazy load module lớn.
+- Lazy load thư viện tạo PDF và Excel khi phù hợp.
+- Giảm Firestore listeners không cần thiết.
+- Cleanup listeners khi component unmount.
+- Pagination cho danh sách lớn.
+- Debounce tìm kiếm.
+- Hạn chế render lại không cần thiết.
+- Tối ưu hình ảnh.
+- Tránh gọi API lặp.
+
+Chỉ tối ưu dựa trên bằng chứng và số liệu đo được.
+
+### 9.3 PWA
+
+- Kiểm tra service worker.
+- Kiểm tra manifest.
+- Quản lý cache version.
+- Hỗ trợ cập nhật phiên bản.
+- Có thông báo khi mất mạng.
+- Không cache tùy tiện dữ liệu nhạy cảm.
+- Không coi thao tác offline là đã đồng bộ thành công.
+- Không tự động gửi lại giao dịch quan trọng thiếu idempotency.
+
+============================================================
+PHASE 10 — AUTOMATED TESTING & CI
+PRIORITY: P1
+============================================================
+
+Thiết lập hệ thống kiểm thử phù hợp với dependencies hiện tại.
+
+Ưu tiên:
+
+- Vitest.
+- React Testing Library.
+- Playwright.
+- Firebase Emulator Suite.
+- ESLint.
+
+Bổ sung scripts phù hợp:
+
+npm run dev
+npm run build
+npm run typecheck
+npm run lint
+npm run test
+npm run test:coverage
+npm run test:e2e
+
+Lệnh lint phải thực hiện lint thực sự.
+Lệnh typecheck phải kiểm tra TypeScript.
+
+### Các test bắt buộc
+
+AUTOMATION
+
+- Job chưa đến giờ không được chạy.
+- Job đến giờ được nhận xử lý.
+- Job không bị xử lý đồng thời bởi hai worker.
+- Job không mất sau khi worker khởi động lại.
+- Thiếu webhook không báo published.
+- Demo Mode không tạo kết quả thật.
+- Webhook thành công chưa mặc nhiên là published.
+- Retry hoạt động đúng.
+- Job thất bại được ghi nhận.
+- Callback trùng không tạo kết quả trùng.
+
+AUTH & WORKSPACE
+
+- Người dùng được truy cập đúng dữ liệu của mình.
+- Quyền của từng vai trò được áp dụng đúng.
+- Workspace được cách ly theo thiết kế.
+- Portal công khai chỉ hiển thị dữ liệu được phép.
+
+AI
+
+- Gemini hoạt động khi có cấu hình.
+- Local Engine hoạt động độc lập.
+- Fallback được thông báo chính xác.
+- JSON không hợp lệ được xử lý.
+- Không gửi yêu cầu AI trùng lặp ngoài ý muốn.
+
+ORDER
+
+- Tạo đơn hàng.
+- Tính tổng tiền.
+- Xử lý đơn hàng trùng.
+- Cập nhật trạng thái.
+- Hủy đơn hàng.
+- Ghi nhận thanh toán.
+- Đối soát giao dịch trùng.
+- Theo dõi vận chuyển.
+
+FRONTEND
+
+- Đăng nhập.
+- Chuyển màn hình.
+- Mở và đóng modal.
+- Tạo nội dung.
+- Lập lịch.
+- Quản lý khách hàng.
+- Tạo đơn.
+- Xem báo cáo.
+- Responsive mobile.
+
+Các bài kiểm thử phải sử dụng mock, emulator hoặc môi trường
+thử nghiệm phù hợp.
+
+Không tác động tới tài khoản mạng xã hội, dữ liệu khách hàng,
+thanh toán hoặc đơn vận chuyển production.
+
+### Continuous Integration
+
+Tạo:
+
+.github/workflows/ci.yml
+
+Quy trình gồm:
+
+1. Install dependencies.
+2. Type checking.
+3. Lint.
+4. Unit tests.
+5. Production build.
+
+Chỉ cấu hình những bước tương thích và có thể chạy được
+với dự án.
+
+============================================================
+PHASE 11 — DOCUMENTATION & RELEASE PREPARATION
+============================================================
+
+Tạo hoặc cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+
+docs/ARCHITECTURE.md
+docs/SETUP.md
+docs/DEPLOYMENT.md
+docs/FIREBASE_SETUP.md
+docs/SCHEDULER_SETUP.md
+docs/SOCIAL_INTEGRATIONS.md
+docs/DATA_MIGRATION.md
+docs/TEST_REPORT.md
+docs/KNOWN_LIMITATIONS.md
+docs/PRODUCTION_CHECKLIST.md
+
+README cần có:
+
+- Giới thiệu SocialFlow.
+- Công nghệ sử dụng.
+- Cấu trúc thư mục.
+- Hướng dẫn cài đặt.
+- Biến môi trường.
+- Cách chạy local.
+- Cách build.
+- Cách chạy test.
+- Cách cấu hình Firebase.
+- Cách cấu hình Gemini.
+- Cách cấu hình Scheduler.
+- Cách triển khai Vercel.
+- Các giới hạn hiện tại.
+
+Đối với thay đổi database:
+
+- Có kế hoạch migration.
+- Có dry-run nếu cần.
+- Có hướng dẫn backup.
+- Có rollback plan.
+- Không tự động migration production.
+
+Sau khi đạt đầy đủ điều kiện phát hành, cập nhật thông tin
+phiên bản SocialFlow V1.2.0.
+
+Nếu chưa đạt, sử dụng V1.2.0-rc.1 hoặc giữ phiên bản hiện tại
+và ghi rõ những hạng mục còn thiếu.
+
+============================================================
+PHASE 12 — FINAL QUALITY GATE
+============================================================
+
+Trước khi kết luận, thực hiện các lệnh kiểm tra có sẵn:
+
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+
+Chạy E2E và Firebase Emulator tests khi môi trường hỗ trợ.
+
+Kiểm tra:
+
+[ ] Không còn lỗi TypeScript.
+[ ] Production build thành công.
+[ ] Không có imports bị hỏng.
+[ ] Không làm mất tính năng cũ.
+[ ] Không làm mất dữ liệu.
+[ ] Không có kết quả xuất bản giả.
+[ ] Không có số liệu báo cáo giả trong Live Mode.
+[ ] Automation lưu trữ bền vững.
+[ ] Scheduler có cơ chế hoạt động phù hợp môi trường.
+[ ] Không xử lý job trùng trong các test đã xác định.
+[ ] Có retry và error recovery.
+[ ] Dữ liệu workspace được cách ly.
+[ ] Backend xác nhận quyền truy cập.
+[ ] API secrets được quản lý phía server.
+[ ] Payment có cơ chế đối soát.
+[ ] Dashboard phản ánh dữ liệu thực tế.
+[ ] Mobile và Desktop hoạt động.
+[ ] Có tài liệu cài đặt.
+[ ] Có tài liệu triển khai.
+[ ] Có hướng dẫn cấu hình dịch vụ bên ngoài.
+[ ] Có báo cáo kiểm thử.
+
+Không đánh dấu PASS cho bất kỳ mục nào chưa được xác minh.
+
+============================================================
+QUY TRÌNH THỰC THI BẮT BUỘC
+============================================================
+
+Thực hiện theo thứ tự ưu tiên:
+
+1. Audit và baseline.
+2. Tính chính xác của Automation.
+3. Persistent Queue và Scheduler.
+4. Authentication và Data Isolation.
+5. Kiểm thử hồi quy các luồng quan trọng.
+6. Refactor kiến trúc.
+7. AI Engine.
+8. Social Integrations.
+9. Orders, Payments và Shipping.
+10. Observability.
+11. UX, Performance và PWA.
+12. CI, tài liệu và kiểm tra cuối.
+
+Sau mỗi phase:
+
+- Cập nhật docs/IMPLEMENTATION_STATUS.md.
+- Liệt kê file đã thay đổi.
+- Ghi nhận tính năng đã hoàn thành.
+- Ghi nhận lỗi phát sinh.
+- Chạy kiểm thử liên quan.
+- Sửa lỗi do thay đổi vừa thực hiện.
+- Tiếp tục phase tiếp theo khi đủ điều kiện.
+
+Nếu môi trường không cho phép chạy lệnh nào đó, ghi rõ
+NOT RUN và nguyên nhân.
+
+Nếu giới hạn context hoặc tài nguyên không cho phép hoàn thành
+toàn bộ trong một lượt, hãy kết thúc tại một checkpoint ổn định.
+
+Lưu đầy đủ tiến độ vào docs/IMPLEMENTATION_STATUS.md để phiên
+làm việc tiếp theo có thể tiếp tục chính xác.
+
+Không bỏ qua công việc chưa hoàn thành.
+Không ghi đè thay đổi của người dùng.
+Không tự nhận đã kiểm thử khi chưa thực sự chạy.
+Không tự nhận production ready nếu còn phụ thuộc quan trọng
+chưa được xác minh.
+
+============================================================
+BÁO CÁO CUỐI CÙNG
+============================================================
+
+Trả báo cáo bằng tiếng Việt với bảng:
+
+| Hạng mục | Trước nâng cấp | Sau nâng cấp | Trạng thái |
+|----------|----------------|---------------|------------|
+| Architecture | | | |
+| Automation | | | |
+| Scheduler | | | |
+| Firebase | | | |
+| AI Engine | | | |
+| CRM | | | |
+| Orders | | | |
+| Payments | | | |
+| Social Integration | | | |
+| Performance | | | |
+| Testing | | | |
+| Deployment | | | |
+
+Trạng thái hợp lệ:
+
+- PASS
+- PARTIAL
+- FAIL
+- BLOCKED
+- NOT RUN
+
+Bổ sung:
+
+1. Danh sách file đã tạo.
+2. Danh sách file đã chỉnh sửa.
+3. Các lỗi đã khắc phục.
+4. Kết quả build thực tế.
+5. Kết quả test thực tế.
+6. Những cấu hình còn thiếu.
+7. Những dịch vụ có thể phát sinh chi phí.
+8. Những giới hạn chưa giải quyết.
+9. Hướng dẫn triển khai.
+10. Đánh giá mức độ sẵn sàng production dựa trên bằng chứng.
+
+BẮT ĐẦU NGAY VỚI PHASE 0.
+
+Đọc source code hiện tại trước khi đưa ra bất kỳ quyết định
+kiến trúc nào.
+
+Hãy trực tiếp triển khai, kiểm thử và hoàn thiện dự án.

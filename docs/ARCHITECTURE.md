@@ -1,0 +1,22 @@
+# SocialFlow V1.2 — Architecture
+
+- **Frontend**: React 19 + TypeScript 7 + Vite 8 + Tailwind CSS 4 + PWA (`vite-plugin-pwa`).
+- **Backend**: Express 4 (`server.ts`) running alongside Vite middleware in development (`npm run dev`) and standalone in Node 22 production (`npm start`).
+- **Automation Engine (`server/autonomousRuntime.ts`, `src/types/automation.ts`)**:
+  - 12 canonical job statuses (`draft`, `scheduled`, `queued`, `processing`, `dispatched`, `confirmation_pending`, `published`, `simulated`, `retry_wait`, `failed`, `cancelled`, `configuration_required`).
+  - Explicit `executionMode`: `"demo"` (default, safe `simulated`) vs `"live"` (requires real webhook/API; otherwise `configuration_required`).
+  - Atomic lease claiming (`claimJobForWorker`) with expired-lease recovery.
+  - Exponential backoff (`1m / 3m / 10m / 30m` + bounded jitter + `Retry-After`).
+  - Timeout/unknown delivery pauses at `confirmation_pending` to prevent blind duplicate posting.
+- **Persistence (`server/persistence/jobQueueStore.ts`)**:
+  - Uses atomic temp-file + rename JSON storage (`data/socialflow-runtime.json`) on persistent Node hosts.
+  - Automatically degrades to `memory-ephemeral` on serverless platforms (e.g., Vercel) and reports exact durability via `/api/system/health`.
+- **Observability (`server/utils/structuredLogger.ts`, `src/components/SystemHealthPanel.tsx`)**:
+  - Structured JSON logs with secret/token/API-key redaction and a bounded 200-entry ring buffer.
+  - Real-time diagnostics via `GET /api/system/health`, `GET /api/system/logs`, and `GET /api/social/capabilities`.
+- **AI Abstraction (`src/utils/aiProvider.ts`, `src/utils/aiClient.ts`)**:
+  - Supports `"auto" | "gemini" | "local"`, in-flight deduplication, safe JSON recovery, and honest `X-AI-Engine-Used` / `X-AI-Fallback` response headers.
+- **Security & Data Reliability**:
+  - Fail-closed `CRON_SECRET` (`REQUIRE_CRON_SECRET=true` or Vercel) and `INBOUND_WEBHOOK_SECRET` (`REQUIRE_WEBHOOK_SECRET=true`).
+  - Server-side integer VNĐ pricing totals (`calculateServerOrderTotals`), status transition guards, and idempotent payment/shipping webhook registries.
+  - Multi-tenant `firestore.rules` covering `workspaces/{workspaceId}/automationJobs|automationLogs|automationSettings`.
