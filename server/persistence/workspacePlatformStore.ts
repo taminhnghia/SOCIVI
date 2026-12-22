@@ -258,8 +258,16 @@ export interface WorkspacePlatformBucket {
   auditLogs: Array<{ id: string; at: string; actor: string; action: string; detail: string }>;
 }
 
+export interface PlatformStoreBackupSnapshot {
+  format: "socivi.platform-backup";
+  schemaVersion: 2;
+  exportedAt: string;
+  workspaceId: string;
+  bucket: WorkspacePlatformBucket;
+}
+
 interface PlatformStoreFile {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   savedAt: string;
   workspaces: Record<string, WorkspacePlatformBucket>;
 }
@@ -305,12 +313,13 @@ export class WorkspacePlatformStore {
   private readonly filePath: string | null;
   private readonly isServerless: boolean;
   private data: PlatformStoreFile = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     savedAt: new Date().toISOString(),
     workspaces: {},
   };
   private lastPersistedAt: string | null = null;
   private lastError: string | null = null;
+  private migratedFromVersion: number | null = null;
 
   constructor(options: { filePath?: string; disableDisk?: boolean } = {}) {
     this.isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
@@ -322,6 +331,31 @@ export class WorkspacePlatformStore {
     }
   }
 
+  private migrateSchemaIfNeeded(parsed: PlatformStoreFile): PlatformStoreFile {
+    const rawVersion = Number(parsed.schemaVersion || 1);
+    if (rawVersion < 2) {
+      this.migratedFromVersion = rawVersion;
+      for (const [wsId, bucket] of Object.entries(parsed.workspaces)) {
+        if (!bucket.settings) {
+          bucket.settings = createDefaultSettings(wsId);
+        }
+        if (!bucket.settings.timezone) {
+          bucket.settings.timezone = "Asia/Ho_Chi_Minh";
+        }
+        if (!Array.isArray(bucket.auditLogs)) bucket.auditLogs = [];
+        if (!Array.isArray(bucket.contentItems)) bucket.contentItems = [];
+        if (!Array.isArray(bucket.mediaAssets)) bucket.mediaAssets = [];
+        if (!Array.isArray(bucket.importBatches)) bucket.importBatches = [];
+        if (!Array.isArray(bucket.brands)) bucket.brands = [];
+        if (!Array.isArray(bucket.workflows)) bucket.workflows = [];
+        if (!Array.isArray(bucket.workflowRuns)) bucket.workflowRuns = [];
+        if (!Array.isArray(bucket.ecosystemIntegrations)) bucket.ecosystemIntegrations = [];
+      }
+      parsed.schemaVersion = 2;
+    }
+    return parsed;
+  }
+
   private loadFromDisk(): void {
     if (!this.filePath) return;
     try {
@@ -329,7 +363,7 @@ export class WorkspacePlatformStore {
       const raw = fs.readFileSync(this.filePath, "utf8");
       const parsed = JSON.parse(raw) as PlatformStoreFile;
       if (parsed && parsed.workspaces && typeof parsed.workspaces === "object") {
-        this.data = parsed;
+        this.data = this.migrateSchemaIfNeeded(parsed);
         this.lastPersistedAt = parsed.savedAt ?? null;
       }
     } catch (err) {
@@ -350,6 +384,7 @@ export class WorkspacePlatformStore {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
+      this.data.schemaVersion = 2;
       this.data.savedAt = now;
       const tmp = `${this.filePath}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), "utf8");
@@ -370,6 +405,8 @@ export class WorkspacePlatformStore {
         (process.env.FIREBASE_ADMIN_ENABLED === "true" && process.env.FIREBASE_PROJECT_ID),
     );
     return {
+      schemaVersion: this.data.schemaVersion,
+      migratedFromVersion: this.migratedFromVersion,
       backend: this.filePath ? "file-atomic" : "memory-ephemeral",
       durable: Boolean(this.filePath),
       firestoreConfigured: firestoreReady,
@@ -381,6 +418,62 @@ export class WorkspacePlatformStore {
         !this.filePath && !firestoreReady
           ? "Running on Vercel serverless without server-side Firestore configured; platform state is ephemeral per warm instance."
           : null,
+    };
+  }
+
+  exportBackupSnapshot(workspaceId: string): PlatformStoreBackupSnapshot {
+    const bucket = this.ensureWorkspace(workspaceId);
+    const cloned = JSON.parse(JSON.stringify(bucket)) as WorkspacePlatformBucket;
+    // Strip hashed API keys/webhook secrets from portable backup exports
+    cloned.ecosystemIntegrations = cloned.ecosystemIntegrations.map((rec) => ({
+      ...rec,
+      apiKeyHash: undefined,
+      webhookSecretHash: undefined,
+    }));
+    return {
+      format: "socivi.platform-backup",
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      workspaceId,
+      bucket: cloned,
+    };
+  }
+
+  restoreBackupSnapshot(
+    workspaceId: string,
+    snapshot: PlatformStoreBackupSnapshot,
+  ): { ok: boolean; restoredCounts: { contentItems: number; mediaAssets: number; workflows: number; brands: number } } {
+    if (!snapshot || snapshot.format !== "socivi.platform-backup" || !snapshot.bucket) {
+      throw new Error("Invalid backup snapshot format (expected socivi.platform-backup).");
+    }
+    const cleanId = workspaceId.trim() || "default";
+    const incoming = JSON.parse(JSON.stringify(snapshot.bucket)) as WorkspacePlatformBucket;
+    incoming.settings = {
+      ...createDefaultSettings(cleanId),
+      ...(incoming.settings ?? {}),
+      workspaceId: cleanId,
+      updatedAt: new Date().toISOString(),
+    };
+    incoming.contentItems = (incoming.contentItems ?? []).map((i) => ({ ...i, workspaceId: cleanId }));
+    incoming.mediaAssets = (incoming.mediaAssets ?? []).map((m) => ({ ...m, workspaceId: cleanId }));
+    incoming.brands = (incoming.brands ?? []).map((b) => ({ ...b, workspaceId: cleanId }));
+    incoming.workflows = (incoming.workflows ?? []).map((w) => ({ ...w, workspaceId: cleanId }));
+    incoming.workflowRuns = (incoming.workflowRuns ?? []).map((r) => ({ ...r, workspaceId: cleanId }));
+    incoming.importBatches = (incoming.importBatches ?? []).map((b) => ({ ...b, workspaceId: cleanId }));
+    incoming.ecosystemIntegrations = (incoming.ecosystemIntegrations ?? []).map((e) => ({ ...e, workspaceId: cleanId }));
+    incoming.auditLogs = Array.isArray(incoming.auditLogs) ? incoming.auditLogs : [];
+
+    this.data.workspaces[cleanId] = incoming;
+    this.appendAudit(cleanId, "admin", "backup.restored", `Restored ${incoming.contentItems.length} items from snapshot ${snapshot.exportedAt}`);
+    this.persist();
+    return {
+      ok: true,
+      restoredCounts: {
+        contentItems: incoming.contentItems.length,
+        mediaAssets: incoming.mediaAssets.length,
+        workflows: incoming.workflows.length,
+        brands: incoming.brands.length,
+      },
     };
   }
 

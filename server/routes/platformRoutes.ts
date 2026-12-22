@@ -4,8 +4,13 @@
  */
 import express from "express";
 import crypto from "crypto";
-import { sanitizeWorkspaceId, verifyCronSecret } from "../autonomousRuntime";
-import { getAuthContext } from "../middleware/authMiddleware";
+import {
+  isCronTickAuthorized,
+  resolveVerifiedWorkspace,
+  shouldVerifyWebhookSignature,
+} from "../middleware/workspaceGuard";
+import { listMediaStorageAdapters, validateMediaAssetUpload, WATERMARK_PRESETS } from "../services/mediaStorageAdapters";
+import { evaluateSchedulerAdapterStatus } from "../scheduler/schedulerAdapter";
 import {
   defaultPlatformStore,
   type BrandDnaRecord,
@@ -56,21 +61,18 @@ function ensurePilotSeeded() {
   }
 }
 
-function resolveWorkspace(req: express.Request): string {
-  const ctx = getAuthContext(req);
-  if (ctx?.workspaceId && ctx.workspaceId !== "default") return sanitizeWorkspaceId(ctx.workspaceId);
-  const headerWs = String(req.headers["x-workspace-id"] || "").trim();
-  const queryWs = typeof req.query.workspaceId === "string" ? req.query.workspaceId.trim() : "";
-  return sanitizeWorkspaceId(headerWs || queryWs || ctx?.workspaceId || "default");
+function resolveWs(req: express.Request, res: express.Response): string | null {
+  return resolveVerifiedWorkspace(req, res);
 }
 
 // ─── Diagnostics, Workspaces, Mode & Feature Flags ──────────────────────────
 platformRouter.get("/diagnostics", (req, res) => {
   ensurePilotSeeded();
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({
-    version: "2.0.0-rc.1",
+    version: "2.1.0-rc.1",
     product: "SOCIVI AI Social Automation OS",
     tagline: "Create. Automate. Publish. Convert.",
     workspaceId: ws,
@@ -102,12 +104,14 @@ platformRouter.get("/diagnostics", (req, res) => {
 });
 
 platformRouter.get("/settings", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   res.json({ settings: defaultPlatformStore.ensureWorkspace(ws).settings });
 });
 
 platformRouter.patch("/settings", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as Partial<typeof bucket.settings>;
   if (body.executionMode && (body.executionMode === "DEMO" || body.executionMode === "SANDBOX" || body.executionMode === "LIVE")) {
@@ -135,7 +139,8 @@ platformRouter.get("/providers", (_req, res) => {
 // ─── Content Master Data ────────────────────────────────────────────────────
 platformRouter.get("/content", (req, res) => {
   ensurePilotSeeded();
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const brandId = typeof req.query.brandId === "string" ? req.query.brandId : "";
   const series = typeof req.query.series === "string" ? req.query.series : "";
@@ -153,7 +158,8 @@ platformRouter.get("/content", (req, res) => {
 });
 
 platformRouter.post("/content", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as Partial<ContentMasterItem>;
   if (!body.title?.trim()) {
@@ -198,7 +204,8 @@ platformRouter.post("/content", (req, res) => {
 });
 
 platformRouter.patch("/content/:id", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const item = bucket.contentItems.find((c) => c.id === req.params.id);
   if (!item) {
@@ -239,7 +246,8 @@ platformRouter.patch("/content/:id", (req, res) => {
 });
 
 platformRouter.post("/content/bulk-update", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as {
     ids?: string[];
@@ -276,13 +284,15 @@ platformRouter.get("/import/template", (_req, res) => {
 });
 
 platformRouter.get("/import/history", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   res.json({ batches: defaultPlatformStore.ensureWorkspace(ws).importBatches });
 });
 
 platformRouter.post("/import/run", (req, res) => {
   try {
-    const ws = resolveWorkspace(req);
+    const ws = resolveWs(req, res);
+  if (!ws) return;
     const body = req.body as {
       sourceType?: Parameters<typeof executeBulkImport>[0]["sourceType"];
       fileName?: string;
@@ -313,7 +323,8 @@ platformRouter.post("/import/run", (req, res) => {
 });
 
 platformRouter.post("/import/:batchId/rollback", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const batch = rollbackImportBatch(ws, req.params.batchId);
   if (!batch) {
     res.status(404).json({ error: "Import batch not found." });
@@ -325,7 +336,8 @@ platformRouter.post("/import/:batchId/rollback", (req, res) => {
 // ─── Media Library ──────────────────────────────────────────────────────────
 platformRouter.get("/media", (req, res) => {
   ensurePilotSeeded();
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
   const assets = bucket.mediaAssets.filter((a) => !q || `${a.filename} ${a.folder} ${a.tags.join(" ")}`.toLowerCase().includes(q));
@@ -338,7 +350,8 @@ platformRouter.get("/media", (req, res) => {
 });
 
 platformRouter.post("/media", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as {
     filename?: string;
@@ -383,12 +396,14 @@ platformRouter.post("/media", (req, res) => {
 // ─── Brand Center & AI Content Factory ──────────────────────────────────────
 platformRouter.get("/brands", (req, res) => {
   ensurePilotSeeded();
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   res.json({ brands: defaultPlatformStore.ensureWorkspace(ws).brands });
 });
 
 platformRouter.post("/brands", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as Partial<BrandDnaRecord>;
   if (!body.name?.trim()) {
@@ -418,7 +433,8 @@ platformRouter.post("/brands", (req, res) => {
 });
 
 platformRouter.post("/ai-factory/plan", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as { brandId?: string; days?: number; topic?: string };
   const days = [7, 30, 90, 365].includes(Number(body.days)) ? Number(body.days) : 7;
@@ -462,7 +478,8 @@ platformRouter.get("/workflows/templates", (_req, res) => {
 });
 
 platformRouter.post("/workflows/templates/:templateId/instantiate", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const brandId = String((req.body as { brandId?: string }).brandId || "default");
   const wf = instantiateTemplate(req.params.templateId, ws, brandId);
   if (!wf) {
@@ -477,13 +494,15 @@ platformRouter.post("/workflows/templates/:templateId/instantiate", (req, res) =
 
 platformRouter.get("/workflows", (req, res) => {
   ensurePilotSeeded();
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({ workflows: bucket.workflows, runs: bucket.workflowRuns });
 });
 
 platformRouter.post("/workflows", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as Partial<WorkflowDefinitionRecord>;
   const now = new Date().toISOString();
@@ -515,7 +534,8 @@ platformRouter.post("/workflows", (req, res) => {
 });
 
 platformRouter.post("/workflows/:workflowId/validate", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const wf = defaultPlatformStore.ensureWorkspace(ws).workflows.find((w) => w.workflowId === req.params.workflowId);
   if (!wf) {
     res.status(404).json({ error: "Workflow not found." });
@@ -527,7 +547,8 @@ platformRouter.post("/workflows/:workflowId/validate", (req, res) => {
 
 platformRouter.post("/workflows/:workflowId/execute", async (req, res) => {
   try {
-    const ws = resolveWorkspace(req);
+    const ws = resolveWs(req, res);
+  if (!ws) return;
     const body = req.body as {
       executionMode?: PlatformExecutionMode;
       idempotencyKey?: string;
@@ -551,7 +572,8 @@ platformRouter.post("/workflows/:workflowId/execute", async (req, res) => {
 });
 
 platformRouter.post("/workflows/test-node", async (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as { type?: string; config?: Record<string, unknown>; input?: Record<string, unknown>; executionMode?: PlatformExecutionMode };
   if (!body.type) {
     res.status(400).json({ error: "node type is required." });
@@ -567,7 +589,8 @@ platformRouter.post("/workflows/test-node", async (req, res) => {
 });
 
 platformRouter.post("/workflows/runs/:runId/cancel", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const run = defaultDurableWorkflowEngine.cancelRun(ws, req.params.runId);
   if (!run) {
     res.status(404).json({ error: "Run not found." });
@@ -577,10 +600,16 @@ platformRouter.post("/workflows/runs/:runId/cancel", (req, res) => {
 });
 
 platformRouter.post("/workflows/webhook/:workflowId", async (req, res) => {
-  const ws = resolveWorkspace(req);
-  const secret = process.env.INBOUND_WEBHOOK_SECRET || "";
-  if (secret) {
-    const sig = String(req.headers["x-socialflow-signature"] || "");
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const secret = (process.env.INBOUND_WEBHOOK_SECRET || "").trim();
+  if (shouldVerifyWebhookSignature(bucket.settings.executionMode)) {
+    if (!secret) {
+      res.status(401).json({ error: "INBOUND_WEBHOOK_SECRET must be configured for LIVE mode webhooks." });
+      return;
+    }
+    const sig = String(req.headers["x-socivi-signature"] || req.headers["x-socialflow-signature"] || "");
     if (!verifyHmacWebhookSignature(JSON.stringify(req.body ?? {}), secret, sig)) {
       res.status(401).json({ error: "Invalid HMAC webhook signature." });
       return;
@@ -593,7 +622,11 @@ platformRouter.post("/workflows/webhook/:workflowId", async (req, res) => {
       triggerPayload: (req.body ?? {}) as Record<string, unknown>,
       idempotencyKey: typeof req.headers["x-idempotency-key"] === "string" ? req.headers["x-idempotency-key"] : undefined,
     });
-    res.json(result);
+    res.json({
+      ...result,
+      signatureVerified: Boolean(secret),
+      signatureStatus: secret ? "verified" : "unconfigured_non_live_only",
+    });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "Webhook trigger failed" });
   }
@@ -601,7 +634,8 @@ platformRouter.post("/workflows/webhook/:workflowId", async (req, res) => {
 
 // ─── Ecosystem Integrations (8 Systems) ─────────────────────────────────────
 platformRouter.get("/ecosystem", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   if (bucket.ecosystemIntegrations.length === 0) {
     bucket.ecosystemIntegrations.push(...createDefaultEcosystemRecords(ws));
@@ -611,7 +645,8 @@ platformRouter.get("/ecosystem", (req, res) => {
 });
 
 platformRouter.post("/ecosystem/:systemKey/api-key", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   if (bucket.ecosystemIntegrations.length === 0) {
     bucket.ecosystemIntegrations.push(...createDefaultEcosystemRecords(ws));
@@ -635,7 +670,8 @@ platformRouter.post("/ecosystem/:systemKey/api-key", (req, res) => {
 });
 
 platformRouter.post("/ecosystem/:systemKey/test-webhook", (req, res) => {
-  const ws = resolveWorkspace(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const rec = bucket.ecosystemIntegrations.find((e) => e.systemKey === req.params.systemKey);
   if (!rec) {
@@ -672,17 +708,106 @@ platformRouter.post("/pilot/roar/seed", (_req, res) => {
   });
 });
 
+// ─── Media Storage Adapters & Validation (MP05) ─────────────────────────────
+platformRouter.get("/media/storage-adapters", (_req, res) => {
+  res.json({
+    adapters: listMediaStorageAdapters(),
+    watermarkPresets: WATERMARK_PRESETS,
+  });
+});
+
+platformRouter.post("/media/validate", (req, res) => {
+  const body = req.body as {
+    filename?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    aspectRatio?: string;
+    expectedSha256?: string;
+    expectedSlotRatio?: "4:5" | "1:1" | "9:16" | "16:9";
+  };
+  res.json(
+    validateMediaAssetUpload({
+      filename: String(body.filename || ""),
+      mimeType: String(body.mimeType || ""),
+      sizeBytes: Number(body.sizeBytes ?? 0),
+      aspectRatio: body.aspectRatio,
+      expectedSha256: body.expectedSha256,
+      expectedSlotRatio: body.expectedSlotRatio,
+    }),
+  );
+});
+
+// ─── Backup & Restore (MP03) ────────────────────────────────────────────────
+platformRouter.get("/backup", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  res.json(defaultPlatformStore.exportBackupSnapshot(ws));
+});
+
+platformRouter.post("/restore", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  try {
+    const result = defaultPlatformStore.restoreBackupSnapshot(ws, req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "Restore failed." });
+  }
+});
+
+// ─── Scheduler Health & Honest Disclosure (MP03) ────────────────────────────
+let lastPlatformTickIso: string | null = null;
+const platformTickTimestamps: number[] = [];
+
+platformRouter.get("/scheduler/health", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const storeStatus = defaultPlatformStore.getStatus();
+  const status = evaluateSchedulerAdapterStatus({
+    lastCronExecution: lastPlatformTickIso,
+    lastSuccessfulExecution: lastPlatformTickIso,
+    previousRunTimestamps: platformTickTimestamps.slice(-20),
+    overdueJobs: bucket.workflowRuns.filter((r) => r.status === "queued" || r.status === "retrying").length,
+    maxDelayMs: 0,
+    backlogRemaining: bucket.workflowRuns.filter((r) => r.status === "queued").length,
+    workerStopped: false,
+    queueStorage: {
+      backend: storeStatus.firestoreConfigured ? "firestore" : storeStatus.durable ? "file-atomic" : "memory-ephemeral",
+      code: storeStatus.firestoreConfigured ? "FIRESTORE_READY" : storeStatus.durable ? "FILE_READY" : "MEMORY_READY",
+      durable: storeStatus.durable || storeStatus.firestoreConfigured,
+      configurationRequired: !storeStatus.durable && !storeStatus.firestoreConfigured,
+      filePath: null,
+      databaseId: null,
+      emulatorActive: Boolean(process.env.FIRESTORE_EMULATOR_HOST),
+      lastPersistedAt: storeStatus.lastPersistedAt,
+      lastError: storeStatus.lastError,
+      message: storeStatus.warning || "OK",
+    },
+  });
+  res.json({
+    workspaceId: ws,
+    workspaceTimezone: bucket.settings.timezone || "Asia/Ho_Chi_Minh",
+    lastHeartbeat: lastPlatformTickIso,
+    scheduler: status,
+  });
+});
+
 // ─── Vercel Cron / External Scheduler Short-Batch Tick ──────────────────────
 platformRouter.all("/scheduler/tick", async (req, res) => {
-  if (process.env.REQUIRE_CRON_SECRET === "true" && !verifyCronSecret(req.headers.authorization)) {
+  if (!isCronTickAuthorized(req.headers.authorization)) {
     res.status(401).json({ error: "Unauthorized cron tick." });
     return;
   }
+  const nowMs = Date.now();
   const processed = await defaultDurableWorkflowEngine.processDueRunsBatch(undefined, 5);
+  lastPlatformTickIso = new Date(nowMs).toISOString();
+  platformTickTimestamps.push(nowMs);
+  if (platformTickTimestamps.length > 50) platformTickTimestamps.shift();
   res.json({
     status: "ok",
     processedCount: processed.length,
     runs: processed.map((r) => ({ runId: r.runId, status: r.status })),
-    timestamp: new Date().toISOString(),
+    timestamp: lastPlatformTickIso,
   });
 });

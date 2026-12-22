@@ -26,14 +26,14 @@ test("SMOKE: tsx server.ts starts cleanly, serves HTTP 200 on /api/health & /api
         const res = await fetch(`http://127.0.0.1:${port}/api/health`);
         if (res.status === 200) {
           const body = (await res.json()) as Record<string, unknown>;
-          assert.equal(body.version, "2.0.0-rc.1");
+          assert.equal(body.version, "2.1.0-rc.1");
           assert.ok(typeof body.firestoreStatus === "string");
           assert.ok(typeof body.ready24x7 === "boolean");
 
           const sysRes = await fetch(`http://127.0.0.1:${port}/api/system/health`);
           assert.equal(sysRes.status, 200);
           const sysBody = (await sysRes.json()) as { version?: string; scheduler?: Record<string, unknown> };
-          assert.equal(sysBody.version, "2.0.0-rc.1");
+          assert.equal(sysBody.version, "2.1.0-rc.1");
           assert.ok(sysBody.scheduler && "backlogRemaining" in sysBody.scheduler);
           healthy = true;
           break;

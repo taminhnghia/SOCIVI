@@ -8,8 +8,7 @@
  * - Daily Business Briefing (/briefing/daily)
  */
 import express from "express";
-import { sanitizeWorkspaceId } from "../autonomousRuntime";
-import { getAuthContext } from "../middleware/authMiddleware";
+import { resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
 import { defaultSocialHubService } from "../integrations/social/socialService";
 import type { SocialProviderId } from "../integrations/social/types";
 import { defaultInboxService, type ConversationStatus } from "../services/inboxService";
@@ -23,12 +22,8 @@ import { buildDailyBusinessBriefing } from "../services/briefingService";
 
 export const v13Router = express.Router();
 
-function resolveWorkspace(req: express.Request): string {
-  const ctx = getAuthContext(req);
-  if (ctx?.workspaceId && ctx.workspaceId !== "default") return sanitizeWorkspaceId(ctx.workspaceId);
-  const headerWs = String(req.headers["x-workspace-id"] || "").trim();
-  const queryWs = typeof req.query.workspaceId === "string" ? req.query.workspaceId.trim() : "";
-  return sanitizeWorkspaceId(headerWs || queryWs || ctx?.workspaceId || "default");
+function requireWs(req: express.Request, res: express.Response): string | null {
+  return resolveVerifiedWorkspace(req, res);
 }
 
 // ─── Social Connect Hub ─────────────────────────────────────────────────────
@@ -40,13 +35,15 @@ v13Router.get("/social/providers", (_req, res) => {
 });
 
 v13Router.get("/social/accounts", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   res.json({ workspaceId, accounts: defaultSocialHubService.listAccounts(workspaceId) });
 });
 
 v13Router.post("/social/accounts/connect", async (req, res) => {
   try {
-    const workspaceId = resolveWorkspace(req);
+    const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
     const body = req.body as {
       provider?: SocialProviderId;
       displayName?: string;
@@ -77,7 +74,8 @@ v13Router.post("/social/accounts/connect", async (req, res) => {
 });
 
 v13Router.post("/social/accounts/:id/test", async (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const account = await defaultSocialHubService.testConnection(workspaceId, req.params.id);
   if (!account) {
     res.status(404).json({ error: "Không tìm thấy tài khoản trong workspace." });
@@ -87,7 +85,8 @@ v13Router.post("/social/accounts/:id/test", async (req, res) => {
 });
 
 v13Router.post("/social/accounts/:id/disconnect", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const account = defaultSocialHubService.disconnectAccount(workspaceId, req.params.id);
   if (!account) {
     res.status(404).json({ error: "Không tìm thấy tài khoản trong workspace." });
@@ -97,7 +96,8 @@ v13Router.post("/social/accounts/:id/disconnect", (req, res) => {
 });
 
 v13Router.post("/social/publish", async (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const body = req.body as {
     campaignId?: string;
     accountIds?: string[];
@@ -130,7 +130,8 @@ v13Router.post("/social/publish", async (req, res) => {
 
 // ─── Unified Social Inbox ───────────────────────────────────────────────────
 v13Router.get("/inbox/conversations", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const conversations = defaultInboxService.listConversations(workspaceId, {
     provider: typeof req.query.provider === "string" ? (req.query.provider as SocialProviderId) : undefined,
     unreadOnly: req.query.unreadOnly === "true",
@@ -141,7 +142,8 @@ v13Router.get("/inbox/conversations", (req, res) => {
 });
 
 v13Router.post("/inbox/webhook", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const body = req.body as {
     eventId?: string;
     accountId?: string;
@@ -171,7 +173,8 @@ v13Router.post("/inbox/webhook", (req, res) => {
 });
 
 v13Router.post("/inbox/conversations/:id/status", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const status = String((req.body as { status?: string }).status || "") as ConversationStatus;
   const conv = defaultInboxService.updateStatus(workspaceId, decodeURIComponent(req.params.id), status);
   if (!conv) {
@@ -182,7 +185,8 @@ v13Router.post("/inbox/conversations/:id/status", (req, res) => {
 });
 
 v13Router.post("/inbox/conversations/:id/notes", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const body = req.body as { author?: string; text?: string };
   if (!body.text?.trim()) {
     res.status(400).json({ error: "Nội dung ghi chú không được trống." });
@@ -203,12 +207,14 @@ v13Router.post("/inbox/conversations/:id/notes", (req, res) => {
 
 // ─── Business Knowledge Base ────────────────────────────────────────────────
 v13Router.get("/kb", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   res.json({ workspaceId, documents: defaultKnowledgeBaseService.listDocuments(workspaceId) });
 });
 
 v13Router.post("/kb", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const body = req.body as {
     id?: string;
     title?: string;
@@ -238,7 +244,8 @@ v13Router.post("/kb", (req, res) => {
 });
 
 v13Router.post("/kb/:id/approve", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const approvedBy = String((req.body as { approvedBy?: string }).approvedBy || "owner");
   const doc = defaultKnowledgeBaseService.approveDocument(workspaceId, req.params.id, approvedBy);
   if (!doc) {
@@ -249,19 +256,22 @@ v13Router.post("/kb/:id/approve", (req, res) => {
 });
 
 v13Router.get("/kb/search", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const q = typeof req.query.q === "string" ? req.query.q : "";
   res.json({ workspaceId, query: q, hits: defaultKnowledgeBaseService.searchEffectiveKnowledge(workspaceId, q) });
 });
 
 // ─── AI Sales Assistant ─────────────────────────────────────────────────────
 v13Router.get("/ai-sales/mode", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   res.json({ workspaceId, mode: defaultAiSalesAssistant.getMode(workspaceId) });
 });
 
 v13Router.post("/ai-sales/mode", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const rawMode = String((req.body as { mode?: string }).mode || "").toUpperCase();
   if (rawMode !== "OFF" && rawMode !== "ASSIST" && rawMode !== "AUTO_FAQ") {
     res.status(400).json({ error: "Mode chỉ chấp nhận OFF | ASSIST | AUTO_FAQ." });
@@ -272,7 +282,8 @@ v13Router.post("/ai-sales/mode", (req, res) => {
 });
 
 v13Router.post("/ai-sales/analyze", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const body = req.body as {
     messageText?: string;
     overrideIntent?: SalesIntent;
@@ -293,7 +304,8 @@ v13Router.post("/ai-sales/analyze", (req, res) => {
 
 // ─── AI Daily Business Briefing ─────────────────────────────────────────────
 v13Router.get("/briefing/daily", (req, res) => {
-  const workspaceId = resolveWorkspace(req);
+  const workspaceId = requireWs(req, res);
+  if (!workspaceId) return;
   const waitingInboxCount = defaultInboxService.listConversations(workspaceId, { unansweredOnly: true }).length;
   const briefing = buildDailyBusinessBriefing({
     workspaceId,

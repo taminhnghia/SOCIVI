@@ -1,6 +1,13 @@
 import type { QueueRepositoryStatus } from "../persistence/queueRepository";
 
-export type SchedulerMode = "node-interval" | "vercel-cron-daily" | "external-cron";
+export type SchedulerMode =
+  | "node-interval"
+  | "vercel-cron-daily"
+  | "github-actions"
+  | "external-cron"
+  | "dedicated-worker";
+
+export const DEFAULT_SCHEDULER_TIMEZONE = "Asia/Ho_Chi_Minh";
 
 export interface SchedulerAdapterConfig {
   mode: SchedulerMode;
@@ -9,6 +16,7 @@ export interface SchedulerAdapterConfig {
   maxExecutionMs: number;
   expectedFrequencySeconds: number | null;
   stallThresholdMs: number;
+  defaultTimezone: string;
 }
 
 export interface SchedulerTelemetryInput {
@@ -28,11 +36,13 @@ export interface SchedulerAdapterStatus {
   intervalMs: number | null;
   maxJobsPerSweep: number;
   maxExecutionMs: number;
+  defaultTimezone: string;
   actualFrequencySeconds: number | null;
   backlogRemaining: number;
   stalled: boolean;
   ready24x7: boolean;
   nextExpectedExecution: string | null;
+  limitationDisclosure: string | null;
   warning: string | null;
 }
 
@@ -50,6 +60,33 @@ export function resolveSchedulerAdapterConfig(): SchedulerAdapterConfig {
   // Keep execution safely inside Vercel Hobby/Pro 30s function timeout by default
   const maxExecutionMs = parseBoundedInt(process.env.CRON_MAX_EXECUTION_MS, 20_000, 2_000, 55_000);
   const envMode = (process.env.SCHEDULER_MODE || "").trim().toLowerCase();
+  const defaultTimezone = (process.env.DEFAULT_TIMEZONE || DEFAULT_SCHEDULER_TIMEZONE).trim() || DEFAULT_SCHEDULER_TIMEZONE;
+
+  if (envMode === "github-actions") {
+    const expectedSec = parseBoundedInt(process.env.EXPECTED_CRON_INTERVAL_SECONDS, 300, 300, 3600);
+    return {
+      mode: "github-actions",
+      intervalMs: expectedSec * 1000,
+      maxJobsPerSweep,
+      maxExecutionMs,
+      expectedFrequencySeconds: expectedSec,
+      stallThresholdMs: expectedSec * 3 * 1000,
+      defaultTimezone,
+    };
+  }
+
+  if (envMode === "dedicated-worker") {
+    const expectedSec = parseBoundedInt(process.env.EXPECTED_CRON_INTERVAL_SECONDS, 30, 10, 300);
+    return {
+      mode: "dedicated-worker",
+      intervalMs: expectedSec * 1000,
+      maxJobsPerSweep,
+      maxExecutionMs,
+      expectedFrequencySeconds: expectedSec,
+      stallThresholdMs: expectedSec * 4 * 1000,
+      defaultTimezone,
+    };
+  }
 
   if (envMode === "external-cron") {
     const expectedSec = parseBoundedInt(process.env.EXPECTED_CRON_INTERVAL_SECONDS, 300, 60, 3600);
@@ -60,6 +97,7 @@ export function resolveSchedulerAdapterConfig(): SchedulerAdapterConfig {
       maxExecutionMs,
       expectedFrequencySeconds: expectedSec,
       stallThresholdMs: expectedSec * 3 * 1000,
+      defaultTimezone,
     };
   }
 
@@ -71,6 +109,7 @@ export function resolveSchedulerAdapterConfig(): SchedulerAdapterConfig {
       maxExecutionMs,
       expectedFrequencySeconds: 86_400,
       stallThresholdMs: 26 * 3600_000,
+      defaultTimezone,
     };
   }
 
@@ -81,6 +120,7 @@ export function resolveSchedulerAdapterConfig(): SchedulerAdapterConfig {
     maxExecutionMs,
     expectedFrequencySeconds: 30,
     stallThresholdMs: 5 * 60_000,
+    defaultTimezone,
   };
 }
 
@@ -114,10 +154,16 @@ export function evaluateSchedulerAdapterStatus(
   const actualFrequencySeconds = computeActualFrequencySeconds(input.previousRunTimestamps);
 
   let nextExpectedExecution: string | null = null;
-  if (cfg.mode === "node-interval" && cfg.intervalMs) {
+  if (
+    (cfg.mode === "node-interval" || cfg.mode === "dedicated-worker") &&
+    cfg.intervalMs
+  ) {
     const baseMs = input.lastCronExecution ? Date.parse(input.lastCronExecution) : nowMs;
     nextExpectedExecution = new Date((Number.isFinite(baseMs) ? baseMs : nowMs) + cfg.intervalMs).toISOString();
-  } else if (cfg.mode === "external-cron" && cfg.intervalMs) {
+  } else if (
+    (cfg.mode === "external-cron" || cfg.mode === "github-actions") &&
+    cfg.intervalMs
+  ) {
     const baseMs = input.lastSuccessfulExecution ? Date.parse(input.lastSuccessfulExecution) : nowMs;
     nextExpectedExecution = new Date((Number.isFinite(baseMs) ? baseMs : nowMs) + cfg.intervalMs).toISOString();
   } else if (cfg.mode === "vercel-cron-daily") {
@@ -129,6 +175,7 @@ export function evaluateSchedulerAdapterStatus(
     input.workerStopped ||
     (Number.isFinite(lastOkMs) && nowMs - lastOkMs > cfg.stallThresholdMs);
 
+  let limitationDisclosure: string | null = null;
   const warnings: string[] = [];
   if (input.queueStorage.configurationRequired || !input.queueStorage.durable) {
     warnings.push(
@@ -136,11 +183,17 @@ export function evaluateSchedulerAdapterStatus(
     );
   }
   if (cfg.mode === "vercel-cron-daily") {
-    warnings.push(
-      "Vercel Cron is configured once daily (0 1 * * * UTC). Configure an external 1-5 minute scheduler or long-running Node worker for 24/7 sub-daily execution.",
-    );
-  }
-  if (cfg.mode === "external-cron" && !input.lastSuccessfulExecution) {
+    limitationDisclosure =
+      "Vercel Hobby/default cron executes once daily (0 1 * * * UTC / 08:00 Asia/Ho_Chi_Minh). Sub-daily continuous publishing requires GitHub Actions, an external cron service, or a dedicated Node worker.";
+    warnings.push(limitationDisclosure);
+  } else if (cfg.mode === "github-actions") {
+    limitationDisclosure =
+      "GitHub Actions cron runs at best-effort ~5-minute intervals and requires SOCIVI_SCHEDULER_URL + CRON_SECRET secrets.";
+    if (!input.lastSuccessfulExecution) {
+      warnings.push("GitHub Actions scheduler has not yet triggered a successful tick.");
+    }
+  } else if (cfg.mode === "external-cron" && !input.lastSuccessfulExecution) {
+    limitationDisclosure = "External cron adapter configured; awaiting first authenticated tick.";
     warnings.push("External scheduler has not yet triggered /api/automation/cron/tick.");
   }
   if (stalled) {
@@ -156,24 +209,27 @@ export function evaluateSchedulerAdapterStatus(
   }
 
   // Honest 24/7 Ready gate: requires BOTH durable storage AND a non-daily active scheduler.
+  const externalMode = cfg.mode === "external-cron" || cfg.mode === "github-actions";
   const ready24x7 =
     input.queueStorage.durable &&
     !input.queueStorage.configurationRequired &&
     !input.workerStopped &&
     !stalled &&
     cfg.mode !== "vercel-cron-daily" &&
-    (cfg.mode !== "external-cron" || Boolean(input.lastSuccessfulExecution));
+    (!externalMode || Boolean(input.lastSuccessfulExecution));
 
   return {
     mode: cfg.mode,
     intervalMs: cfg.intervalMs,
     maxJobsPerSweep: cfg.maxJobsPerSweep,
     maxExecutionMs: cfg.maxExecutionMs,
+    defaultTimezone: cfg.defaultTimezone,
     actualFrequencySeconds,
     backlogRemaining: input.backlogRemaining,
     stalled,
     ready24x7,
     nextExpectedExecution,
+    limitationDisclosure,
     warning: warnings.length > 0 ? warnings.join(" ") : null,
   };
 }

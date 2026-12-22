@@ -137,7 +137,12 @@ export interface DailyServerRoutine {
 }
 
 export type WorkerHealthState = "healthy" | "degraded" | "configuration_required" | "stopped";
-export type SchedulerMode = "node-interval" | "vercel-cron-daily" | "external-cron";
+export type SchedulerMode =
+  | "node-interval"
+  | "vercel-cron-daily"
+  | "github-actions"
+  | "external-cron"
+  | "dedicated-worker";
 
 export interface SchedulerHealth {
   lastCronExecution: string | null;

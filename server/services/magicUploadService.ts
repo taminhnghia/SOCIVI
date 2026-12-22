@@ -225,6 +225,55 @@ export function classifyUploadedFile(fileName: string): {
   };
 }
 
+export const MAGIC_UPLOAD_STAGES = [
+  "upload",
+  "detect",
+  "map",
+  "validate",
+  "preview",
+  "confirm",
+  "schedule",
+] as const;
+
+export type MagicUploadStage = (typeof MAGIC_UPLOAD_STAGES)[number];
+
+/**
+ * Parses common campaign filename variants:
+ * - CJ001-01.jpg, CJ001-02.jpg, CJ001-03.jpg
+ * - CJ001_1.jpg, CJ001_2.jpg, CJ001_3.jpg
+ * - RWM001-video.mp4
+ * - NX001-cover.png
+ */
+export function parseMediaFilenameVariant(fileName: string): {
+  contentCode: string | null;
+  role: "cover" | "video" | "slide" | "asset";
+  slotIndex: number | null;
+  recommendedAspectRatio: "4:5" | "1:1" | "9:16";
+} {
+  const base = fileName.split("/").pop() || fileName;
+  const code = detectContentCode(base);
+  const lower = base.toLowerCase();
+
+  if (/(?:[-_])cover\.[a-z0-9]+$/.test(lower)) {
+    return { contentCode: code, role: "cover", slotIndex: 1, recommendedAspectRatio: "4:5" };
+  }
+  if (/(?:[-_])video\.(mp4|mov|webm|mkv)$/.test(lower) || /\.(mp4|mov|webm|mkv)$/.test(lower)) {
+    return { contentCode: code, role: "video", slotIndex: null, recommendedAspectRatio: "9:16" };
+  }
+  const slotMatch = lower.match(/(?:[-_])0?(\d{1,2})\.(png|jpe?g|webp|gif)$/);
+  if (slotMatch) {
+    const idx = Number(slotMatch[1]);
+    return {
+      contentCode: code,
+      role: "slide",
+      slotIndex: idx,
+      // ROAR / SOCIVI V2.1 3-image pack rule: Image 01 = 4:5, Image 02 & 03 = 1:1
+      recommendedAspectRatio: idx === 1 ? "4:5" : "1:1",
+    };
+  }
+  return { contentCode: code, role: "asset", slotIndex: null, recommendedAspectRatio: "4:5" };
+}
+
 export function validateSafeExternalImportUrl(rawUrl: string): { ok: boolean; reason?: string } {
   if (!isSafeOutboundUrl(rawUrl)) {
     return { ok: false, reason: "Blocked unsafe or private network URL (SSRF protection)." };

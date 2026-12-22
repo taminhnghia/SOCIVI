@@ -1,5 +1,21 @@
 # Changelog
 
+## V2.1.0-rc.1 — Unified AI Social Automation OS (2026-12-22)
+
+### Security & Hardening (MP03)
+- Added `server/middleware/workspaceGuard.ts` enforcing strict server-side tenant isolation and role verification across `/api/socivi/*`, `/api/platform/*`, and `/api/v13/*`. Authenticated non-`super_admin` callers are always rejected (`403`) on cross-workspace overrides (`x-workspace-id`, `query.workspaceId`, `body.workspaceId`). When `REQUIRE_BACKEND_AUTH=true`, unauthenticated requests fail closed (`401`).
+- Hardened `CRON_SECRET` enforcement (`isCronTickAuthorized`) whenever `CRON_SECRET` is configured OR `REQUIRE_CRON_SECRET=true`.
+- Hardened inbound webhook HMAC verification (`shouldVerifyWebhookSignature`) whenever `INBOUND_WEBHOOK_SECRET` is configured OR execution mode is `LIVE`.
+- Upgraded `WorkspacePlatformStore` to `schemaVersion: 2` with automatic v1→v2 migration, secret-stripped `exportBackupSnapshot()` / `restoreBackupSnapshot()`, and endpoints `/backup`, `/restore`, and `/scheduler/health`.
+- Extended `schedulerAdapter.ts` with `github-actions` and `dedicated-worker` modes, `defaultTimezone: "Asia/Ho_Chi_Minh"`, and honest `limitationDisclosure` (`ready24x7: false` for Vercel daily cron `0 1 * * * UTC`). Added optional secret-gated `.github/workflows/socivi-scheduler.yml`.
+
+### Features & UX (MP04–MP10)
+- **Unified 9-Item Primary Navigation (`src/config/navigation.ts`, `src/features/socivi/SociviOsHub.tsx`)**: Consolidated 16 underlying views into 9 primary workspaces with contextual submenus, collapsible sidebar, 3 experience modes (`Simple`, `Professional`, `Agency`), Org/Workspace switcher, `Ctrl+K` command search, Quick Create menu, Favorites & Recently Used (`localStorage`), breadcrumbs, honest Scheduler Health card, and honest Analytics `N/A` panel.
+- **Magic Upload 2.0 & Media Storage Adapters (`server/services/mediaStorageAdapters.ts`, `server/services/magicUploadService.ts`)**: 7-stage guided pipeline (`upload → detect → map → validate → preview → confirm → schedule`), filename variant parser (`CJ001-01.jpg`, `RWM001-video.mp4`, `NX001-cover.png`), MIME/size/SHA-256/ratio checks, watermark presets, and 4 storage adapters (`local_meta`, `firebase_storage`, `cloudflare_r2`, `s3_compatible` — paid adapters disabled until configured).
+- **Commercial SaaS, AI Agents & Ecosystem (`server/services/sociviOsServices.ts`)**: Expanded to 6 plan structures (`free`, `creator`, `professional`, `business`, `agency`, `enterprise`) with `billingEnabled: false` and `checkWorkspaceQuota()`, enriched 8 AI Agents with `knowledgeScope`, `generationType`, and `costLimitUsd`, and added 9 standardized ecosystem business events.
+- **ROAR Coffee & NEXO Pilot (`server/services/roarCoffeePilot.ts`)**: Added `NEXO Social` series (`NX001`), expanded `ROAR_CONTENT_CODES` to 9 codes (`CJ, CWA, RWM, RCF, RB, RP, RL, J, NX`), and updated 3-image content packs to **Image 01: `4:5`, Image 02: `1:1`, Image 03: `1:1`** in isolated `DEMO` mode.
+- **Verification**: Added `tests/socivi-v21.test.ts` (7/7 PASS, including 150 content items + 450 images stress test). Full automated suite: **59/59 PASS** (`test:emulator` `BLOCKED` — Java 11+ unavailable in container).
+
 ## V2.0.0-rc.1 — SOCIVI AI Social Automation OS (2026-12-21)
 
 ### Added & Transformed

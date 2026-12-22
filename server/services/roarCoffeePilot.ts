@@ -24,11 +24,17 @@ export const ROAR_CONTENT_SERIES = [
   { prefix: "RL", name: "ROAR Coffee Lab" },
   { prefix: "RWM", name: "ROAR World Menu" },
   { prefix: "RCF", name: "ROAR Coffee Fun" },
-  { prefix: "NX", name: "ROAR Nutrition 360" },
+  { prefix: "NX", name: "NEXO Social" },
   { prefix: "J", name: "ROAR Journal" },
 ] as const;
 
-export const ROAR_CONTENT_CODES = ["CJ", "CWA", "RWM", "RCF", "RB", "RP", "RL", "J"] as const;
+export const ROAR_CONTENT_CODES = ["CJ", "CWA", "RWM", "RCF", "RB", "RP", "RL", "J", "NX"] as const;
+
+export const ROAR_THREE_IMAGE_SPEC = {
+  image01: "4:5",
+  image02: "1:1",
+  image03: "1:1",
+} as const;
 
 export function seedRoarCoffeePilot(store: WorkspacePlatformStore = defaultPlatformStore) {
   const bucket = store.ensureWorkspace(ROAR_PILOT_WORKSPACE_ID);
@@ -55,24 +61,25 @@ export function seedRoarCoffeePilot(store: WorkspacePlatformStore = defaultPlatf
   }
 
   if (bucket.mediaAssets.length === 0) {
-    const imageCodes = ["CJ001", "CWA001", "RWM001", "RB001", "RP001", "RL001", "J001"];
+    const imageCodes = ["CJ001", "CWA001", "RWM001", "RB001", "RP001", "RL001", "J001", "NX001"];
     const assets: MediaAssetRecord[] = [];
     let counter = 1;
     for (const code of imageCodes) {
-      // 3-image content package per content code
+      // 3-image content package per content code: Image 01 (4:5), Image 02 (1:1), Image 03 (1:1)
       for (const idx of [1, 2, 3]) {
         const fn = `${code}_${idx}.jpg`;
+        const aspectRatio = idx === 1 ? "4:5" : "1:1";
         assets.push({
           assetId: `roar_media_${counter++}`,
           workspaceId: ROAR_PILOT_WORKSPACE_ID,
           brandId: "roar-coffee",
-          folder: "ROAR-Pilot",
+          folder: code.startsWith("NX") ? "NEXO-Social" : "ROAR-Pilot",
           filename: fn,
           mediaType: "image",
           mimeType: "image/jpeg",
           sizeBytes: 1_150_000,
-          aspectRatio: "4:5",
-          tags: ["roar-pilot", code, `slide-${idx}`],
+          aspectRatio,
+          tags: ["roar-pilot", code, `slide-${idx}`, `ratio-${aspectRatio}`],
           url: `https://assets.example.invalid/roar/${fn}`,
           watermarkPreset: "ROAR_CORNER_LIGHT",
           version: 1,
@@ -114,6 +121,7 @@ export function seedRoarCoffeePilot(store: WorkspacePlatformStore = defaultPlatf
       { contentCode: "RP001", series: "ROAR Nutrition 360", pillar: "Nutrition", title: "Thời điểm uống cà phê hợp lý trong ngày", captionVi: "Tham khảo cách thưởng thức cà phê để giữ tinh thần tỉnh táo.", captionEn: "Practical timing tips for enjoying coffee comfortably.", media: ["RP001_1.jpg", "RP001_2.jpg", "RP001_3.jpg"], channels: ["facebook_pages", "zalo_oa"], dayOffset: 3, slotHour: "19:30" },
       { contentCode: "RL001", series: "ROAR Coffee Lab", pillar: "Brewing Lab", title: "So sánh cỡ xay Espresso & Phin truyền thống", captionVi: "Điều chỉnh độ mịn đúng giúp chiết xuất tròn vị và ổn định.", captionEn: "Dial in grind size for balanced extraction in Espresso vs Phin.", media: ["RL001_1.jpg", "RL001_2.jpg", "RL001_3.jpg"], channels: ["facebook_pages", "youtube"], dayOffset: 4, slotHour: "08:30" },
       { contentCode: "J001", series: "ROAR Journal", pillar: "Culture", title: "Vì sao rang mộc giữ được hậu vị tự nhiên?", captionVi: "Không tẩm bơ phụ gia, để từng vùng trồng tự lên tiếng.", captionEn: "Pure roasting lets each origin speak for itself.", media: ["J001_1.jpg", "J001_2.jpg", "J001_3.jpg"], channels: ["linkedin_org", "facebook_pages"], dayOffset: 4, slotHour: "19:30" },
+      { contentCode: "NX001", series: "NEXO Social", pillar: "Ecosystem", title: "NEXO Social x ROAR Coffee — Quy trình số hóa quán", captionVi: "Kết nối dữ liệu tồn kho, đơn hàng và lịch nội dung trên một luồng thống nhất.", captionEn: "Unify inventory, orders, and social publishing inside one workflow.", media: ["NX001_1.jpg", "NX001_2.jpg", "NX001_3.jpg"], channels: ["linkedin_org", "facebook_pages"], dayOffset: 5, slotHour: "08:30" },
     ];
 
     const mediaMap = new Map(bucket.mediaAssets.map((a) => [a.filename, a]));
@@ -168,7 +176,7 @@ export function seedRoarCoffeePilot(store: WorkspacePlatformStore = defaultPlatf
     bucket.ecosystemIntegrations.push(...createDefaultEcosystemRecords(ROAR_PILOT_WORKSPACE_ID));
   }
 
-  store.appendAudit(ROAR_PILOT_WORKSPACE_ID, "system", "pilot.seeded", "ROAR Coffee Pilot V2.0 initialized (9 series, 3-image packs, DEMO mode).");
+  store.appendAudit(ROAR_PILOT_WORKSPACE_ID, "system", "pilot.seeded", "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode).");
   store.persist();
   return bucket;
 }

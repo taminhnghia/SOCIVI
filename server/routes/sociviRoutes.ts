@@ -3,11 +3,11 @@
  * Keeps `/api/platform/*` and `/api/v13/*` operational for backward compatibility.
  */
 import express from "express";
-import { sanitizeWorkspaceId } from "../autonomousRuntime";
-import { getAuthContext } from "../middleware/authMiddleware";
+import { resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
 import { generateWorkflowFromPrompt } from "../workflows/aiFlowGenerator";
 import {
+  MAGIC_UPLOAD_STAGES,
   autoLinkMultiImagePackages,
   classifyUploadedFile,
   detectLanguage,
@@ -15,37 +15,43 @@ import {
   extractDocxPlainText,
   findSemanticDuplicates,
   importSociviContentPackage,
+  parseMediaFilenameVariant,
   validateSafeExternalImportUrl,
 } from "../services/magicUploadService";
 import {
   SOCIVI_AI_AGENTS,
+  SOCIVI_BUSINESS_EVENTS,
   SOCIVI_COMMERCIAL_PLANS,
   SOCIVI_ECOSYSTEM_CONTRACTS,
   UNIVERSAL_CONNECT_ADAPTERS,
   buildCampaignAutopilotPlan,
   checkBrandCompliance,
+  checkWorkspaceQuota,
 } from "../services/sociviOsServices";
-import { ROAR_CONTENT_CODES, ROAR_CONTENT_SERIES, ROAR_PILOT_WORKSPACE_ID, seedRoarCoffeePilot } from "../services/roarCoffeePilot";
+import {
+  ROAR_CONTENT_CODES,
+  ROAR_CONTENT_SERIES,
+  ROAR_PILOT_WORKSPACE_ID,
+  ROAR_THREE_IMAGE_SPEC,
+  seedRoarCoffeePilot,
+} from "../services/roarCoffeePilot";
 import { platformRouter } from "./platformRoutes";
 
 export const sociviRouter = express.Router();
 
-function resolveWs(req: express.Request): string {
-  const ctx = getAuthContext(req);
-  if (ctx?.workspaceId && ctx.workspaceId !== "default") return sanitizeWorkspaceId(ctx.workspaceId);
-  const headerWs = String(req.headers["x-workspace-id"] || "").trim();
-  const queryWs = typeof req.query.workspaceId === "string" ? req.query.workspaceId.trim() : "";
-  return sanitizeWorkspaceId(headerWs || queryWs || ctx?.workspaceId || "default");
+function resolveWs(req: express.Request, res: express.Response): string | null {
+  return resolveVerifiedWorkspace(req, res);
 }
 
 // Identity & Diagnostics
 sociviRouter.get("/info", (req, res) => {
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI AI Social Automation OS",
-    version: "2.0.0-rc.1",
+    version: "2.1.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -65,7 +71,8 @@ sociviRouter.post("/magic-upload/classify", (req, res) => {
   const files = (body.fileNames ?? []).map((fn) => ({ fileName: fn, ...classifyUploadedFile(fn) }));
   const urlCheck = body.importUrl ? validateSafeExternalImportUrl(body.importUrl) : null;
   const language = body.sampleText ? detectLanguage(body.sampleText) : null;
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const existing = defaultPlatformStore.ensureWorkspace(ws).contentItems;
   const semanticDuplicates = body.sampleText ? findSemanticDuplicates(body.sampleText, existing) : [];
   res.json({ files, urlCheck, language, semanticDuplicates });
@@ -86,13 +93,15 @@ sociviRouter.post("/magic-upload/docx-preview", (req, res) => {
 });
 
 sociviRouter.post("/magic-upload/auto-link-media", (req, res) => {
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   res.json(autoLinkMultiImagePackages(ws));
 });
 
 // ─── Portable Content Package (`campaign.socivi.zip`) ──────────────────────
 sociviRouter.post("/packages/export", (req, res) => {
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const campaign = typeof (req.body as { campaign?: string }).campaign === "string"
     ? (req.body as { campaign?: string }).campaign
     : undefined;
@@ -102,7 +111,8 @@ sociviRouter.post("/packages/export", (req, res) => {
 
 sociviRouter.post("/packages/import", (req, res) => {
   try {
-    const ws = resolveWs(req);
+    const ws = resolveWs(req, res);
+  if (!ws) return;
     const base64Zip = String((req.body as { base64Zip?: string }).base64Zip || "");
     if (!base64Zip) {
       res.status(400).json({ error: "base64Zip is required." });
@@ -117,7 +127,8 @@ sociviRouter.post("/packages/import", (req, res) => {
 
 // ─── Flow Studio AI Mode ────────────────────────────────────────────────────
 sociviRouter.post("/workflows/ai-generate", (req, res) => {
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as { prompt?: string; brandId?: string; saveAsDraft?: boolean };
   const generated = generateWorkflowFromPrompt({
     prompt: body.prompt || "",
@@ -134,7 +145,8 @@ sociviRouter.post("/workflows/ai-generate", (req, res) => {
 
 // ─── Brand Brain Compliance ─────────────────────────────────────────────────
 sociviRouter.post("/brand-brain/check", (req, res) => {
-  const ws = resolveWs(req);
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   const body = req.body as { text?: string; brandId?: string };
   const brand = bucket.brands.find((b) => b.brandId === body.brandId) || bucket.brands[0] || {
@@ -162,12 +174,29 @@ sociviRouter.post("/campaigns/autopilot", (req, res) => {
   res.json(plan);
 });
 
+// ─── Magic Upload 2.0 Stages & Filename Variant Parser ──────────────────────
+sociviRouter.get("/magic-upload/stages", (_req, res) => {
+  res.json({
+    stages: MAGIC_UPLOAD_STAGES,
+    threeImageSpec: ROAR_THREE_IMAGE_SPEC,
+  });
+});
+
+sociviRouter.post("/magic-upload/parse-filenames", (req, res) => {
+  const fileNames = Array.isArray((req.body as { fileNames?: unknown }).fileNames)
+    ? ((req.body as { fileNames: unknown[] }).fileNames.map(String))
+    : [];
+  res.json({
+    parsed: fileNames.map((fn) => ({ fileName: fn, ...parseMediaFilenameVariant(fn) })),
+  });
+});
+
 // ─── AI Agent Team (8 Agents) ───────────────────────────────────────────────
 sociviRouter.get("/agents", (_req, res) => {
   res.json({ total: SOCIVI_AI_AGENTS.length, agents: SOCIVI_AI_AGENTS });
 });
 
-// ─── Universal Connect (19 Adapters) & Ecosystem (10 Contracts) ────────────
+// ─── Universal Connect (19 Adapters) & Ecosystem (10 Contracts + 9 Events) ───
 sociviRouter.get("/universal-connect", (_req, res) => {
   res.json({ total: UNIVERSAL_CONNECT_ADAPTERS.length, adapters: UNIVERSAL_CONNECT_ADAPTERS });
 });
@@ -176,12 +205,36 @@ sociviRouter.get("/ecosystem-contracts", (_req, res) => {
   res.json({ total: SOCIVI_ECOSYSTEM_CONTRACTS.length, contracts: SOCIVI_ECOSYSTEM_CONTRACTS });
 });
 
-// ─── Commercial SaaS Blueprints (Feature-Gated) ─────────────────────────────
-sociviRouter.get("/plans", (_req, res) => {
-  res.json({ billingEnabled: false, plans: SOCIVI_COMMERCIAL_PLANS });
+sociviRouter.get("/ecosystem/events", (_req, res) => {
+  res.json({ total: SOCIVI_BUSINESS_EVENTS.length, events: SOCIVI_BUSINESS_EVENTS });
 });
 
-// ─── ROAR Coffee Pilot V2.0 ─────────────────────────────────────────────────
+// ─── Commercial SaaS Plans (6 Tiers) & Quota Metering (billingEnabled: false) ─
+sociviRouter.get("/plans", (_req, res) => {
+  res.json({ billingEnabled: false, total: SOCIVI_COMMERCIAL_PLANS.length, plans: SOCIVI_COMMERCIAL_PLANS });
+});
+
+sociviRouter.get("/quotas", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const planId = typeof req.query.planId === "string" ? req.query.planId : "free";
+  const storageMb = Math.round((defaultPlatformStore.getUsageBytes(ws) / (1024 * 1024)) * 100) / 100;
+  res.json(
+    checkWorkspaceQuota({
+      planId,
+      usage: {
+        brands: bucket.brands.length,
+        monthlyPosts: bucket.contentItems.length,
+        storageMb,
+        workflowRuns: bucket.workflowRuns.length,
+        aiCredits: bucket.settings.aiCallsCount,
+      },
+    }),
+  );
+});
+
+// ─── ROAR Coffee & NEXO Pilot V2.1 ──────────────────────────────────────────
 sociviRouter.post("/pilot/roar/seed", (_req, res) => {
   const bucket = seedRoarCoffeePilot(defaultPlatformStore);
   res.json({
@@ -189,6 +242,7 @@ sociviRouter.post("/pilot/roar/seed", (_req, res) => {
     executionMode: bucket.settings.executionMode,
     series: ROAR_CONTENT_SERIES,
     codes: ROAR_CONTENT_CODES,
+    threeImageSpec: ROAR_THREE_IMAGE_SPEC,
     contentCount: bucket.contentItems.length,
     mediaCount: bucket.mediaAssets.length,
   });

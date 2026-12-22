@@ -13,6 +13,9 @@ export interface SociviAiAgentDefinition {
   roleEn: string;
   allowedTools: string[];
   permissionScopes: string[];
+  knowledgeScope: string;
+  generationType: "rule_based" | "ai_model_optional";
+  costLimitUsd: number;
   monthlyBudgetUsd: number;
   requiresHumanApprovalFor: string[];
   autonomousPublishAllowed: false;
@@ -27,6 +30,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Plans campaign strategy, pillars, and content calendar",
     allowedTools: ["brand_brain.read", "campaign.plan", "analytics.read"],
     permissionScopes: ["strategy:draft"],
+    knowledgeScope: "brand_brain + campaign_history",
+    generationType: "rule_based",
+    costLimitUsd: 0.25,
     monthlyBudgetUsd: 5,
     requiresHumanApprovalFor: ["campaign.activate"],
     autonomousPublishAllowed: false,
@@ -39,6 +45,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Writes bilingual VI/EN captions, hooks, and CTAs",
     allowedTools: ["brand_brain.read", "content.draft", "duplicate.check"],
     permissionScopes: ["content:draft"],
+    knowledgeScope: "brand_brain + approved_templates",
+    generationType: "ai_model_optional",
+    costLimitUsd: 0.5,
     monthlyBudgetUsd: 8,
     requiresHumanApprovalFor: ["content.approve", "content.publish"],
     autonomousPublishAllowed: false,
@@ -47,10 +56,13 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
   {
     agentId: "agent_designer",
     name: "AI Designer",
-    roleVi: "Đề xuất bố cục hình ảnh, tỉ lệ 1:1/4:5 & image prompt",
-    roleEn: "Creates visual briefs, aspect ratios, and image prompts",
+    roleVi: "Đề xuất bố cục hình ảnh, tỉ lệ 4:5/1:1 & image prompt",
+    roleEn: "Creates visual briefs, aspect ratios (4:5, 1:1), and image prompts",
     allowedTools: ["brand_brain.read", "media.read", "prompt.image"],
     permissionScopes: ["media:brief"],
+    knowledgeScope: "brand_cip + media_ratios",
+    generationType: "ai_model_optional",
+    costLimitUsd: 0.5,
     monthlyBudgetUsd: 6,
     requiresHumanApprovalFor: ["media.paid_generate"],
     autonomousPublishAllowed: false,
@@ -63,6 +75,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Scripts 30s (3x10s scene) videos, voiceovers, and subtitles",
     allowedTools: ["brand_brain.read", "prompt.video", "storyboard.draft"],
     permissionScopes: ["video:storyboard"],
+    knowledgeScope: "brand_brain + storyboard_templates",
+    generationType: "ai_model_optional",
+    costLimitUsd: 0.75,
     monthlyBudgetUsd: 6,
     requiresHumanApprovalFor: ["video.paid_render"],
     autonomousPublishAllowed: false,
@@ -75,6 +90,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Validates platform rules, suggests slots, queues OnePost drafts",
     allowedTools: ["channels.validate", "schedule.propose"],
     permissionScopes: ["publish:prepare"],
+    knowledgeScope: "provider_specs + workspace_timezone",
+    generationType: "rule_based",
+    costLimitUsd: 0.1,
     monthlyBudgetUsd: 2,
     requiresHumanApprovalFor: ["publish.execute", "publish.live"],
     autonomousPublishAllowed: false,
@@ -87,6 +105,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Audits forbidden words, restricted claims, and brand consistency",
     allowedTools: ["brand_brain.read", "compliance.check", "duplicate.check"],
     permissionScopes: ["content:review"],
+    knowledgeScope: "brand_forbidden_words + policy_rules",
+    generationType: "rule_based",
+    costLimitUsd: 0.15,
     monthlyBudgetUsd: 3,
     requiresHumanApprovalFor: ["content.reject_override"],
     autonomousPublishAllowed: false,
@@ -99,6 +120,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Classifies buyer intent, cites approved KB, drafts replies",
     allowedTools: ["kb.read_approved", "crm.read_masked"],
     permissionScopes: ["inbox:suggest"],
+    knowledgeScope: "approved_kb_only",
+    generationType: "ai_model_optional",
+    costLimitUsd: 0.25,
     monthlyBudgetUsd: 5,
     requiresHumanApprovalFor: ["message.send", "order.confirm", "refund.issue"],
     autonomousPublishAllowed: false,
@@ -111,6 +135,9 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     roleEn: "Summarizes real/estimated/demo metrics and top 3 priorities",
     allowedTools: ["analytics.read", "queue.health"],
     permissionScopes: ["analytics:summarize"],
+    knowledgeScope: "workspace_metrics_only",
+    generationType: "rule_based",
+    costLimitUsd: 0.15,
     monthlyBudgetUsd: 3,
     requiresHumanApprovalFor: ["budget.adjust"],
     autonomousPublishAllowed: false,
@@ -254,34 +281,140 @@ export const SOCIVI_ECOSYSTEM_CONTRACTS = [
   { systemKey: "vista24", displayName: "Vista24", domain: "Media & Monitoring", status: "contract_ready" },
 ] as const;
 
-// ─── 6. Commercial SaaS Plan Blueprints (Feature-Gated, Not Auto-Activated) ──
-export const SOCIVI_COMMERCIAL_PLANS = [
+// ─── 5b. Standardized Business Ecosystem Events (9 Events) ──────────────────
+export const SOCIVI_BUSINESS_EVENTS = [
+  { eventType: "new_product", labelEn: "New Product", labelVi: "Sản phẩm mới", suggestedAction: "Draft multi-channel launch post" },
+  { eventType: "new_promotion", labelEn: "New Promotion", labelVi: "Khuyến mãi mới", suggestedAction: "Create promo carousel & schedule" },
+  { eventType: "new_article", labelEn: "New Article", labelVi: "Bài viết mới", suggestedAction: "Repurpose article into VI/EN social captions" },
+  { eventType: "new_property_listing", labelEn: "New Property Listing", labelVi: "Tin bất động sản mới", suggestedAction: "Generate 4:5 cover + 1:1 gallery pack" },
+  { eventType: "new_service", labelEn: "New Service", labelVi: "Dịch vụ mới", suggestedAction: "Prepare educational thread & CTA" },
+  { eventType: "new_campaign", labelEn: "New Campaign", labelVi: "Chiến dịch mới", suggestedAction: "Run Campaign Autopilot planner" },
+  { eventType: "new_lead", labelEn: "New Lead", labelVi: "Khách hàng tiềm năng mới", suggestedAction: "Route to CRM Inbox & AI Sales Assist" },
+  { eventType: "order_completed", labelEn: "Order Completed", labelVi: "Đơn hàng hoàn tất", suggestedAction: "Record revenue & schedule follow-up care" },
+  { eventType: "customer_feedback", labelEn: "Customer Feedback", labelVi: "Phản hồi khách hàng", suggestedAction: "Extract testimonial draft for approval" },
+] as const;
+
+export type SociviBusinessEventType = (typeof SOCIVI_BUSINESS_EVENTS)[number]["eventType"];
+
+// ─── 6. Commercial SaaS Plan Structures (6 Tiers, billingEnabled: false) ────
+export interface SociviCommercialPlan {
+  planId: "free" | "creator" | "professional" | "business" | "agency" | "enterprise";
+  name: string;
+  priceMonthlyUsd: number | null;
+  active: boolean;
+  billingEnabled: false;
+  quotas: {
+    workspaces: number;
+    brands: number;
+    socialAccounts: number;
+    monthlyPosts: number;
+    aiCredits: number;
+    storageMb: number;
+    workflowRuns: number;
+  };
+  featureFlags: {
+    magicUpload: boolean;
+    flowStudio: boolean;
+    aiAgents: boolean;
+    ecosystemHub: boolean;
+    whiteLabel: boolean;
+  };
+}
+
+export const SOCIVI_COMMERCIAL_PLANS: readonly SociviCommercialPlan[] = [
   {
-    planId: "pilot_internal",
-    name: "Internal Pilot",
+    planId: "free",
+    name: "Free",
     priceMonthlyUsd: 0,
     active: true,
-    quotas: { brands: 2, socialAccounts: 6, monthlyPosts: 150, aiCredits: 500, storageMb: 500, workflowRuns: 500 },
+    billingEnabled: false,
+    quotas: { workspaces: 1, brands: 1, socialAccounts: 3, monthlyPosts: 30, aiCredits: 100, storageMb: 250, workflowRuns: 100 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: false, ecosystemHub: false, whiteLabel: false },
   },
   {
-    planId: "growth",
-    name: "Growth (Prepared)",
+    planId: "creator",
+    name: "Creator",
     priceMonthlyUsd: null,
     active: false,
-    quotas: { brands: 5, socialAccounts: 20, monthlyPosts: 1000, aiCredits: 3000, storageMb: 5000, workflowRuns: 5000 },
+    billingEnabled: false,
+    quotas: { workspaces: 1, brands: 2, socialAccounts: 6, monthlyPosts: 150, aiCredits: 500, storageMb: 1024, workflowRuns: 500 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: true, ecosystemHub: false, whiteLabel: false },
+  },
+  {
+    planId: "professional",
+    name: "Professional",
+    priceMonthlyUsd: null,
+    active: false,
+    billingEnabled: false,
+    quotas: { workspaces: 3, brands: 5, socialAccounts: 20, monthlyPosts: 1000, aiCredits: 2500, storageMb: 5120, workflowRuns: 3000 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: true, ecosystemHub: true, whiteLabel: false },
+  },
+  {
+    planId: "business",
+    name: "Business",
+    priceMonthlyUsd: null,
+    active: false,
+    billingEnabled: false,
+    quotas: { workspaces: 10, brands: 15, socialAccounts: 50, monthlyPosts: 3500, aiCredits: 7500, storageMb: 15360, workflowRuns: 10000 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: true, ecosystemHub: true, whiteLabel: false },
   },
   {
     planId: "agency",
-    name: "Agency / Multi-Brand (Prepared)",
+    name: "Agency",
     priceMonthlyUsd: null,
     active: false,
-    quotas: { brands: 25, socialAccounts: 100, monthlyPosts: 10000, aiCredits: 15000, storageMb: 25000, workflowRuns: 25000 },
+    billingEnabled: false,
+    quotas: { workspaces: 25, brands: 50, socialAccounts: 150, monthlyPosts: 10000, aiCredits: 20000, storageMb: 51200, workflowRuns: 30000 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: true, ecosystemHub: true, whiteLabel: true },
   },
   {
     planId: "enterprise",
-    name: "Enterprise & White-Label (Prepared)",
+    name: "Enterprise",
     priceMonthlyUsd: null,
     active: false,
-    quotas: { brands: -1, socialAccounts: -1, monthlyPosts: -1, aiCredits: -1, storageMb: -1, workflowRuns: -1 },
+    billingEnabled: false,
+    quotas: { workspaces: -1, brands: -1, socialAccounts: -1, monthlyPosts: -1, aiCredits: -1, storageMb: -1, workflowRuns: -1 },
+    featureFlags: { magicUpload: true, flowStudio: true, aiAgents: true, ecosystemHub: true, whiteLabel: true },
   },
 ] as const;
+
+export function getCommercialPlan(planId?: string): SociviCommercialPlan {
+  return SOCIVI_COMMERCIAL_PLANS.find((p) => p.planId === planId) ?? SOCIVI_COMMERCIAL_PLANS[0];
+}
+
+export function checkWorkspaceQuota(input: {
+  planId?: string;
+  usage: {
+    brands: number;
+    monthlyPosts: number;
+    storageMb: number;
+    workflowRuns: number;
+    aiCredits: number;
+  };
+}) {
+  const plan = getCommercialPlan(input.planId);
+  const evaluate = (used: number, limit: number) => ({
+    used,
+    limit,
+    unlimited: limit < 0,
+    exceeded: limit >= 0 && used > limit,
+    utilizationPct: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0,
+  });
+
+  const checks = {
+    brands: evaluate(input.usage.brands, plan.quotas.brands),
+    monthlyPosts: evaluate(input.usage.monthlyPosts, plan.quotas.monthlyPosts),
+    storageMb: evaluate(input.usage.storageMb, plan.quotas.storageMb),
+    workflowRuns: evaluate(input.usage.workflowRuns, plan.quotas.workflowRuns),
+    aiCredits: evaluate(input.usage.aiCredits, plan.quotas.aiCredits),
+  };
+
+  return {
+    planId: plan.planId,
+    planName: plan.name,
+    billingEnabled: false as const,
+    anyExceeded: Object.values(checks).some((c) => c.exceeded),
+    checks,
+    featureFlags: plan.featureFlags,
+  };
+}
