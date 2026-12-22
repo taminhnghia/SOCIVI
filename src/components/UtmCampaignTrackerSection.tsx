@@ -37,7 +37,7 @@ export function UtmCampaignTrackerSection({ lang }: UtmCampaignTrackerSectionPro
   const [baseUrl, setBaseUrl] = useState(() =>
     typeof window !== "undefined"
       ? `${window.location.origin}/?portal=order`
-      : "https://socialflow-v1-1.vercel.app/?portal=order",
+      : "https://socivi.vercel.app/?portal=order",
   );
   const [platform, setPlatform] = useState<UtmPlatform>("tiktok");
   const [medium, setMedium] = useState("short_video");

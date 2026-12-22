@@ -429,7 +429,7 @@ export function AdminCmsView({
 
   const handleCopyIssuedCredential = async () => {
     if (!issuedCredential) return;
-    const text = `Thông tin đăng nhập SocialFlow (${issuedCredential.displayName}):\n- Tài khoản / Email: ${issuedCredential.identifier}\n- Mật khẩu mới: ${issuedCredential.password}\n- Đăng nhập tại: ${typeof window !== "undefined" ? window.location.origin : "https://socialflow-v1-1.vercel.app"}`;
+    const text = `Thông tin đăng nhập SOCIVI (${issuedCredential.displayName}):\n- Tài khoản / Email: ${issuedCredential.identifier}\n- Mật khẩu mới: ${issuedCredential.password}\n- Đăng nhập tại: ${typeof window !== "undefined" ? window.location.origin : "https://socivi.vercel.app"}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCredential(true);

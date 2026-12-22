@@ -434,7 +434,7 @@ export interface UtmCampaignLink {
 
 export function sanitizeExternalUrl(raw: string): string {
   const trimmed = (raw || "").trim();
-  if (!trimmed) return "https://socialflow-v1-1.vercel.app/";
+  if (!trimmed) return "https://socivi.vercel.app/";
   if (/^(https?:\/\/|tel:)/i.test(trimmed)) return trimmed;
   return `https://${trimmed.replace(/^\/+/, "")}`;
 }
@@ -474,13 +474,13 @@ const SEED_UTM_LINKS: UtmCampaignLink[] = [
   {
     id: "utm-seed-1",
     title: "Video TikTok 9:16 — Review Cà Phê Rang Mộc",
-    baseUrl: "https://socialflow-v1-1.vercel.app/?bio=1",
+    baseUrl: "https://socivi.vercel.app/?bio=1",
     platform: "tiktok",
     medium: "short_video",
     campaign: "ra_mat_rang_moc_t12",
     contentTag: "hook_3s_gia_149k",
     fullUrl:
-      "https://socialflow-v1-1.vercel.app/?bio=1&utm_source=tiktok&utm_medium=short_video&utm_campaign=ra_mat_rang_moc_t12&utm_content=hook_3s_gia_149k",
+      "https://socivi.vercel.app/?bio=1&utm_source=tiktok&utm_medium=short_video&utm_campaign=ra_mat_rang_moc_t12&utm_content=hook_3s_gia_149k",
     clicks: 428,
     leads: 64,
     orders: 29,
@@ -490,13 +490,13 @@ const SEED_UTM_LINKS: UtmCampaignLink[] = [
   {
     id: "utm-seed-2",
     title: "Facebook Reels — Kéo View Chéo 3 Fanpage",
-    baseUrl: "https://socialflow-v1-1.vercel.app/?bio=1",
+    baseUrl: "https://socivi.vercel.app/?bio=1",
     platform: "facebook",
     medium: "reels",
     campaign: "flash_sale_cuoi_tuan",
     contentTag: "voucher_freeship",
     fullUrl:
-      "https://socialflow-v1-1.vercel.app/?bio=1&utm_source=facebook&utm_medium=reels&utm_campaign=flash_sale_cuoi_tuan&utm_content=voucher_freeship",
+      "https://socivi.vercel.app/?bio=1&utm_source=facebook&utm_medium=reels&utm_campaign=flash_sale_cuoi_tuan&utm_content=voucher_freeship",
     clicks: 312,
     leads: 49,
     orders: 21,
@@ -506,13 +506,13 @@ const SEED_UTM_LINKS: UtmCampaignLink[] = [
   {
     id: "utm-seed-3",
     title: "Zalo OA — Chăm Sóc Khách Sỉ Horeca",
-    baseUrl: "https://socialflow-v1-1.vercel.app/?bio=1",
+    baseUrl: "https://socivi.vercel.app/?bio=1",
     platform: "zalo",
     medium: "broadcast",
     campaign: "si_horeca_q4",
     contentTag: "bang_gia_si",
     fullUrl:
-      "https://socialflow-v1-1.vercel.app/?bio=1&utm_source=zalo&utm_medium=broadcast&utm_campaign=si_horeca_q4&utm_content=bang_gia_si",
+      "https://socivi.vercel.app/?bio=1&utm_source=zalo&utm_medium=broadcast&utm_campaign=si_horeca_q4&utm_content=bang_gia_si",
     clicks: 145,
     leads: 38,
     orders: 14,

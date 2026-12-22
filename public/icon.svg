@@ -1,17 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <!-- Flat SOCIVI Icon Mark — Primary #101C35, Accent #2DD4BF, AI #6366F1 (no gradients) -->
-  <rect x="16" y="16" width="480" height="480" rx="108" fill="#101C35" />
-  <rect x="36" y="36" width="440" height="440" rx="92" stroke="#2DD4BF" stroke-opacity="0.18" stroke-width="6" />
-  <!-- Geometric Interlocking S / Signal Nodes -->
+  <!-- SOCIVI Chill 3-Tone Flat Logo Mark: #101C35 (Navy) | #2DD4BF (Teal) | #6366F1 (Indigo) -->
+  <!-- Calm rounded-square canvas -->
+  <rect x="20" y="20" width="472" height="472" rx="124" fill="#101C35" />
+
+  <!-- Subtle outer rhythm frame -->
+  <rect x="52" y="52" width="408" height="408" rx="96" stroke="#2DD4BF" stroke-opacity="0.16" stroke-width="6" />
+
+  <!-- Flowing Indigo lower ribbon wave (calm, grounded curve) -->
   <path
-    d="M342 162C342 134 308 118 256 118C198 118 164 146 164 186C164 228 206 244 260 256C314 268 352 288 352 332C352 378 310 404 248 404C194 404 160 384 152 354"
-    stroke="#FFFFFF"
-    stroke-width="44"
+    d="M142 322C154 378 206 406 270 402C340 398 386 356 382 296C378 242 332 222 258 228"
+    stroke="#6366F1"
+    stroke-width="48"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <!-- Automation Node Dots (flat) -->
-  <circle cx="352" cy="146" r="24" fill="#2DD4BF" />
-  <circle cx="156" cy="356" r="20" fill="#6366F1" />
-  <rect x="320" y="96" width="14" height="14" rx="4" fill="#6366F1" />
+
+  <!-- Flowing Teal upper ribbon wave (airy, effortless curve) -->
+  <path
+    d="M370 190C358 134 306 106 242 110C172 114 126 156 130 216C134 270 180 290 254 284"
+    stroke="#2DD4BF"
+    stroke-width="48"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Clean navy interlock cut to give crisp flat ribbon depth (no gradients) -->
+  <circle cx="256" cy="256" r="24" fill="#101C35" />
+
+  <!-- Minimalist chill dual-tone spark nodes -->
+  <circle cx="256" cy="256" r="11" fill="#FFFFFF" />
+  <circle cx="378" cy="144" r="16" fill="#2DD4BF" fill-opacity="0.85" />
+  <circle cx="134" cy="368" r="16" fill="#6366F1" fill-opacity="0.85" />
 </svg>

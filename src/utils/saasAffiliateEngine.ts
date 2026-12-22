@@ -121,6 +121,6 @@ export function buildSaasReferralLink(partnerCode: string): string {
   const origin =
     typeof window !== "undefined" && window.location.origin
       ? window.location.origin
-      : "https://socialflow-v1-1.vercel.app";
+      : "https://socivi.vercel.app";
   return `${origin}/?landing=1&ref=${encodeURIComponent(partnerCode.trim().toUpperCase())}`;
 }

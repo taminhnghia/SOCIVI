@@ -78,7 +78,7 @@ export function LinkBioMiniShopTab({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   const shareBioUrl = useMemo(() => {
-    if (typeof window === "undefined") return "https://socialflow-v1-1.vercel.app/?portal=order&utm_source=bio_minishop";
+    if (typeof window === "undefined") return "https://socivi.vercel.app/?portal=order&utm_source=bio_minishop";
     return `${window.location.origin}/?portal=order&utm_source=bio_minishop`;
   }, []);
 

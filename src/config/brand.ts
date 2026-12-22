@@ -24,7 +24,7 @@ export const SOCIVI_BRAND = {
     mutedText: "#475569",
   },
   repository: "https://github.com/taminhnghia/SocialFlow-V1.1.git",
-  currentDeployment: "https://socialflow-v1-1.vercel.app/",
+  currentDeployment: "https://socivi.vercel.app/",
   meta: {
     titleVi: "SOCIVI — AI Social Automation OS",
     descriptionVi:
