@@ -1,14 +1,14 @@
 /**
- * SOCIVI V2.0 — Centralized Official Brand Configuration.
+ * SOCIVI V2.3 — Centralized Official Brand Configuration.
  * Single source of truth for identity, version, taglines, and flat color tokens.
- * Keep internal API paths (/api/v13, /api/platform) and DB keys backward compatible.
+ * Keeps legacy API paths (/api/v13, /api/platform) and DB keys backward compatible.
  */
 export const SOCIVI_BRAND = {
   name: "SOCIVI",
-  productName: "SOCIVI AI Social Automation OS",
+  productName: "SOCIVI Unified Social & Content OS",
   shortName: "SOCIVI",
-  version: "2.2.0-rc.1",
-  releaseLabel: "V2.2 Autonomous AI Social & Business Growth OS RC",
+  version: "2.3.0-rc.1",
+  releaseLabel: "V2.3 Unified Experience, Smart Content Factory & Operational Excellence",
   taglineEn: "Create. Automate. Publish. Convert.",
   taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
   statement: "One Platform. Infinite Possibilities.",
@@ -23,15 +23,16 @@ export const SOCIVI_BRAND = {
     border: "#E2E8F0",
     mutedText: "#475569",
   },
-  repository: "https://github.com/taminhnghia/SocialFlow-V1.1.git",
+  repository: "https://github.com/taminhnghia/SOCIVI.git",
   currentDeployment: "https://socivi.vercel.app/",
   meta: {
-    titleVi: "SOCIVI — AI Social Automation OS",
+    titleVi: "SOCIVI — Unified Social & Content OS",
     descriptionVi:
-      "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi. Nền tảng hợp nhất quản trị nội dung đa kênh, Magic Upload, OnePost, Flow Studio, Brand Brain và AI Agent Team.",
+      "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi. Nền tảng hợp nhất quản trị nội dung đa kênh, Magic Upload 3.0, OnePost 3.0, Creative Studio, Automation và Social CRM.",
   },
   apiAliases: {
     socivi: "/api/socivi",
+    sociviV23: "/api/socivi/v23",
     platformLegacy: "/api/platform",
     v13Legacy: "/api/v13",
   },

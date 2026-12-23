@@ -1,39 +1,42 @@
 /**
- * SOCIVI V2.1 — Unified AI Social Automation OS Shell (MP04 / MP05 / MP09 / MP10).
- * - 9 primary navigation items with contextual submenus covering all 16 underlying views.
- * - 3 experience modes: Simple, Professional, Agency.
- * - Collapsible sidebar, org/workspace switcher, global search command palette, Quick Create,
- *   recently used & favorite tools (localStorage), breadcrumbs, honest Scheduler Health banner,
- *   Magic Upload 2.0 7-step pipeline indicator, ROAR/NEXO 3-image ratio spec (4:5, 1:1, 1:1),
- *   honest Analytics N/A reporting, 6-plan SaaS Quota Metering (billingEnabled: false),
- *   and Media Storage Adapter status.
+ * SOCIVI V2.3.0-rc.1 — Unified Social & Content OS Shell (MP21–MP30).
+ * - 8 primary intention-based navigation items + 4 Administration items.
+ * - 3 presentation-only Experience Modes: Simple, Professional, Agency.
+ * - Persistent Universal Create menu, Command Palette (Ctrl/Cmd+K), Breadcrumbs,
+ *   Favorites, Recent Items, Global AI Copilot Drawer, and 5-Step Onboarding Wizard.
+ * - Task-oriented Home Command Center with accurate setup checklist progress and
+ *   actionable destination cards (zero fabricated KPIs).
+ * - Dynamic real catalog counts from /api/socivi/v23/catalog/summary.
  * - Flat design, zero gradients: Navy #101C35 | Teal #2DD4BF | Indigo #6366F1 | Light #F8FAFC.
  */
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bot,
+  Building2,
   CalendarDays,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Coffee,
   Download,
-  FolderOpen,
+  FolderKanban,
   HardDrive,
+  HelpCircle,
   Home,
   Inbox,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   Plus,
   Search,
-  Send,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Star,
   Upload,
+  Users,
   Wand2,
   Workflow,
   X,
@@ -43,6 +46,7 @@ import { SOCIVI_BRAND } from "../../config/brand";
 import {
   EXPERIENCE_MODE_META,
   SOCIVI_PRIMARY_NAV,
+  UNIVERSAL_CREATE_OPTIONS,
   findPrimaryNavForSubView,
   type SociviExperienceMode,
   type SociviPrimaryNavId,
@@ -55,6 +59,9 @@ import { BrandCenterFactory } from "../platform/BrandCenterFactory";
 import { EcosystemIntegrationsView } from "../platform/EcosystemIntegrationsView";
 import { SociviLandingShowcase } from "./SociviLandingShowcase";
 import { SociviCreativeStudio } from "./SociviCreativeStudio";
+import { SociviOnboardingModal } from "./SociviOnboardingModal";
+import { SociviOnePost } from "./SociviOnePost";
+import { SociviAiCopilotDrawer } from "./SociviAiCopilotDrawer";
 
 const VisualWorkflowStudio = lazy(() =>
   import("../platform/VisualWorkflowStudio").then((m) => ({ default: m.VisualWorkflowStudio })),
@@ -65,14 +72,17 @@ const V13GrowthHubView = lazy(() =>
 
 const PRIMARY_ICON_MAP: Record<SociviPrimaryNavId, React.ComponentType<{ className?: string }>> = {
   home: Home,
-  "content-studio": Wand2,
-  library: FolderOpen,
-  "publish-calendar": Send,
-  "flow-studio": Workflow,
-  "inbox-crm": Inbox,
-  "analytics-revenue": BarChart3,
-  integrations: Layers,
+  "content-hub": FolderKanban,
+  "creative-studio": Wand2,
+  "calendar-publisher": CalendarDays,
+  "social-inbox": Inbox,
+  automation: Workflow,
+  "social-crm": Users,
+  analytics: BarChart3,
+  connections: Plug,
   settings: Settings,
+  "help-center": HelpCircle,
+  "agency-center": Building2,
 };
 
 interface SociviAgent {
@@ -83,8 +93,8 @@ interface SociviAgent {
   allowedTools: string[];
   knowledgeScope?: string;
   generationType?: string;
-  costLimitUsd?: number;
   monthlyBudgetUsd: number;
+  executionLimitPerDay?: number;
   requiresHumanApprovalFor: string[];
   enabled: boolean;
 }
@@ -151,6 +161,36 @@ interface QuotaStatusResponse {
   checks: Record<string, QuotaCheckEntry>;
 }
 
+interface SetupChecklistResponse {
+  completedCount: number;
+  totalCount: number;
+  progressPct: number;
+  steps: Array<{
+    id: string;
+    labelEn: string;
+    labelVi: string;
+    completed: boolean;
+    optional: boolean;
+    targetView: SociviSubViewId;
+    detail?: string;
+  }>;
+}
+
+interface CatalogSummaryResponse {
+  counts: {
+    aiAgents: number;
+    workflowTemplates: number;
+    workflowCategories: number;
+    ecosystemContracts: number;
+    ecosystemEvents: number;
+    universalConnectors: number;
+    socialProviders: number;
+    commercialPlans: number;
+    importTemplates: number;
+    schedulerModes: number;
+  };
+}
+
 const MAGIC_UPLOAD_STEPS = [
   { key: "upload", vi: "1. Tải lên", en: "1. Upload" },
   { key: "detect", vi: "2. Nhận diện", en: "2. Detect" },
@@ -161,8 +201,8 @@ const MAGIC_UPLOAD_STEPS = [
   { key: "schedule", vi: "7. Lên lịch", en: "7. Schedule" },
 ] as const;
 
-const STORAGE_FAV_KEY = "socivi_v21_favorites";
-const STORAGE_RECENT_KEY = "socivi_v21_recent";
+const STORAGE_FAV_KEY = "socivi_v23_favorites";
+const STORAGE_RECENT_KEY = "socivi_v23_recent";
 
 function loadStoredList(key: string): SociviSubViewId[] {
   try {
@@ -184,8 +224,11 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [favorites, setFavorites] = useState<SociviSubViewId[]>(() => loadStoredList(STORAGE_FAV_KEY));
   const [recentViews, setRecentViews] = useState<SociviSubViewId[]>(() => loadStoredList(STORAGE_RECENT_KEY));
+  const [pausedAgentIds, setPausedAgentIds] = useState<string[]>([]);
 
   const [info, setInfo] = useState<{ executionMode?: string; timezone?: string; store?: { backend?: string; durable?: boolean; schemaVersion?: number; warning?: string | null } } | null>(null);
   const [contentItems, setContentItems] = useState<PlatformContentItem[]>([]);
@@ -197,18 +240,28 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const [storageAdapters, setStorageAdapters] = useState<StorageAdapterStatus[]>([]);
   const [schedulerHealth, setSchedulerHealth] = useState<SchedulerHealthResponse | null>(null);
   const [quotaStatus, setQuotaStatus] = useState<QuotaStatusResponse | null>(null);
+  const [checklist, setChecklist] = useState<SetupChecklistResponse | null>(null);
+  const [catalog, setCatalog] = useState<CatalogSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [magicStep, setMagicStep] = useState(0);
 
-  // Interactive AI Studio state
+  // Simple Automation quick state
+  const [simpleWhen, setSimpleWhen] = useState("New approved content");
+  const [simpleCond, setSimpleCond] = useState("Has bilingual captions");
+  const [simpleAct, setSimpleAct] = useState("Prepare OnePost queue (approval gate)");
+  const [simpleMsg, setSimpleMsg] = useState<string | null>(null);
+
+  // Interactive AI Studio & V2.3 states
   const [aiFlowPrompt, setAiFlowPrompt] = useState("Tự động đọc Excel, kiểm tra trùng, dịch song ngữ và chờ duyệt trước khi đăng");
   const [aiFlowMsg, setAiFlowMsg] = useState<string | null>(null);
   const [complianceInput, setComplianceInput] = useState("Cà phê rang mộc nguyên bản chuẩn gu mỗi sáng #ROARCoffee");
   const [complianceResult, setComplianceResult] = useState<{ compliant: boolean; score: number; flaggedWords: string[]; recommendations: string[] } | null>(null);
   const [autopilotResult, setAutopilotResult] = useState<{ strategySummary: string; plannedTotalPosts: number; previewReturned: number } | null>(null);
   const [pkgMsg, setPkgMsg] = useState<string | null>(null);
+  const [roar150Report, setRoar150Report] = useState<{ contentCount: number; mediaReferencedCount: number; totalChunks: number; validation: { validRows: number; errorRows: number; warningRows: number; disclosure: string } } | null>(null);
   const [schedulerPaused, setSchedulerPausedState] = useState(false);
   const [dailyBriefing, setDailyBriefing] = useState<{ summary: string; topPriorities: string[] } | null>(null);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   const headers = useMemo(() => ({ "x-workspace-id": workspaceId }), [workspaceId]);
 
@@ -221,7 +274,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
       try {
         localStorage.setItem(STORAGE_RECENT_KEY, JSON.stringify(next));
       } catch {
-        // ignore storage errors
+        // ignore
       }
       return next;
     });
@@ -233,7 +286,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
       try {
         localStorage.setItem(STORAGE_FAV_KEY, JSON.stringify(next));
       } catch {
-        // ignore storage errors
+        // ignore
       }
       return next;
     });
@@ -242,7 +295,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [infoRes, cntRes, agRes, ucRes, ecoRes, evRes, plRes, stRes, schRes, qRes] = await Promise.all([
+      const [infoRes, cntRes, agRes, ucRes, ecoRes, evRes, plRes, stRes, schRes, qRes, chkRes, catRes, modeRes, briefRes] = await Promise.all([
         fetch("/api/socivi/info", { headers: { "x-workspace-id": workspaceId } }),
         fetch("/api/socivi/content", { headers: { "x-workspace-id": workspaceId } }),
         fetch("/api/socivi/agents"),
@@ -253,12 +306,13 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
         fetch("/api/socivi/media/storage-adapters"),
         fetch("/api/socivi/scheduler/health", { headers: { "x-workspace-id": workspaceId } }),
         fetch(`/api/socivi/quotas?planId=${encodeURIComponent(selectedPlanId)}`, { headers: { "x-workspace-id": workspaceId } }),
+        fetch("/api/socivi/v23/workspace/setup-checklist", { headers: { "x-workspace-id": workspaceId } }),
+        fetch("/api/socivi/v23/catalog/summary"),
+        fetch("/api/socivi/scheduler/modes"),
+        fetch("/api/socivi/agents/daily-briefing", { headers: { "x-workspace-id": workspaceId } }),
       ]);
       if (infoRes.ok) setInfo((await infoRes.json()) as typeof info);
-      if (cntRes.ok) {
-        const cntJson = (await cntRes.json()) as { items?: PlatformContentItem[] };
-        setContentItems(cntJson.items ?? []);
-      }
+      if (cntRes.ok) setContentItems(((await cntRes.json()) as { items?: PlatformContentItem[] }).items ?? []);
       if (agRes.ok) setAgents(((await agRes.json()) as { agents?: SociviAgent[] }).agents ?? []);
       if (ucRes.ok) setAdapters(((await ucRes.json()) as { adapters?: UniversalAdapter[] }).adapters ?? []);
       if (ecoRes.ok) setEcosystemContracts(((await ecoRes.json()) as { contracts?: typeof ecosystemContracts }).contracts ?? []);
@@ -267,14 +321,9 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
       if (stRes.ok) setStorageAdapters(((await stRes.json()) as { adapters?: StorageAdapterStatus[] }).adapters ?? []);
       if (schRes.ok) setSchedulerHealth((await schRes.json()) as SchedulerHealthResponse);
       if (qRes.ok) setQuotaStatus((await qRes.json()) as QuotaStatusResponse);
-      const [modeRes, briefRes] = await Promise.all([
-        fetch("/api/socivi/scheduler/modes"),
-        fetch("/api/socivi/agents/daily-briefing", { headers: { "x-workspace-id": workspaceId } }),
-      ]);
-      if (modeRes.ok) {
-        const mJson = (await modeRes.json()) as { pauseState?: { paused?: boolean } };
-        setSchedulerPausedState(Boolean(mJson.pauseState?.paused));
-      }
+      if (chkRes.ok) setChecklist((await chkRes.json()) as SetupChecklistResponse);
+      if (catRes.ok) setCatalog((await catRes.json()) as CatalogSummaryResponse);
+      if (modeRes.ok) setSchedulerPausedState(Boolean(((await modeRes.json()) as { pauseState?: { paused?: boolean } }).pauseState?.paused));
       if (briefRes.ok) setDailyBriefing((await briefRes.json()) as { summary: string; topPriorities: string[] });
     } finally {
       setLoading(false);
@@ -285,12 +334,16 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
     void loadAll();
   }, [loadAll]);
 
-  // Global keyboard shortcut for command search (Ctrl/Cmd + K)
+  // Global keyboard shortcuts (Ctrl/Cmd+K search, Escape close drawers)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+        setQuickCreateOpen(false);
+        setCopilotOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -332,6 +385,32 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
     URL.revokeObjectURL(url);
   };
 
+  const handleSyncRepositories = async () => {
+    setSyncMsg(null);
+    const res = await fetch("/api/socivi/v23/repositories/sync-from-store", {
+      method: "POST",
+      headers,
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { backend: string; durable: boolean; syncedBrands: number; syncedContent: number };
+      setSyncMsg(
+        `Synced ${data.syncedBrands} brand(s) & ${data.syncedContent} content item(s) -> ${data.backend} (durable: ${String(data.durable)}).`,
+      );
+    }
+  };
+
+  const handleRunRoar150Acceptance = async () => {
+    const res = await fetch("/api/socivi/v23/magic-upload/v3/roar-150-acceptance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ count: 150 }),
+    });
+    if (res.ok) {
+      setRoar150Report((await res.json()) as typeof roar150Report);
+      setMagicStep(4);
+    }
+  };
+
   const handleImportSociviZip = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -355,6 +434,22 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
     };
     reader.readAsDataURL(file);
     e.target.value = "";
+  };
+
+  const handleCreateSimpleAutomation = async () => {
+    const prompt = `WHEN ${simpleWhen} IF ${simpleCond} THEN ${simpleAct}`;
+    const res = await fetch("/api/socivi/workflows/ai-generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ prompt, saveAsDraft: true }),
+    });
+    if (res.ok) {
+      setSimpleMsg(
+        lang === "vi"
+          ? `Đã lưu quy trình nháp: ${simpleWhen} → ${simpleCond} → ${simpleAct}`
+          : `Saved draft automation: ${simpleWhen} → ${simpleCond} → ${simpleAct}`,
+      );
+    }
   };
 
   const handleGenerateAiFlow = async () => {
@@ -381,10 +476,10 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({
-        brandName: workspaceId === "roar-coffee-pilot" ? "ROAR Coffee" : "SOCIVI Brand",
-        product: "Specialty Coffee & NEXO Social",
+        brandName: workspaceId === "roar-coffee-pilot" ? "ROAR Coffee" : workspaceId === "nexo-pilot" ? "NEXO ERP" : "SOCIVI Brand",
+        product: "Multi-channel Content Program",
         objective: "Tăng nhận diện & lead B2B",
-        durationDays: 14,
+        durationDays: 30,
         postsPerDay: 2,
       }),
     });
@@ -407,16 +502,21 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
     const endpoint = schedulerPaused ? "/api/socivi/scheduler/resume" : "/api/socivi/scheduler/pause";
     const res = await fetch(endpoint, { method: "POST" });
     if (res.ok) {
-      const json = (await res.json()) as { pauseState?: { paused?: boolean } };
-      setSchedulerPausedState(Boolean(json.pauseState?.paused));
+      setSchedulerPausedState(Boolean(((await res.json()) as { pauseState?: { paused?: boolean } }).pauseState?.paused));
     }
   };
 
   const executionMode = (info?.executionMode as "DEMO" | "SANDBOX" | "LIVE") || "DEMO";
   const activePrimary = findPrimaryNavForSubView(section);
-  const visiblePrimaryNav = SOCIVI_PRIMARY_NAV.filter((item) => item.modes.includes(uxMode));
+  const visiblePrimaryItems = SOCIVI_PRIMARY_NAV.filter((i) => i.section === "primary" && i.modes.includes(uxMode));
+  const visibleAdminItems = SOCIVI_PRIMARY_NAV.filter((i) => i.section === "admin" && i.modes.includes(uxMode));
   const activeSubTabs = activePrimary.subTabs.filter((t) => t.modes.includes(uxMode));
   const isFav = favorites.includes(section);
+
+  const scheduledTodayCount = contentItems.filter((c) => c.publishStatus === "scheduled").length;
+  const draftCount = contentItems.filter((c) => c.approvalStatus === "draft").length;
+  const pendingApprovalCount = contentItems.filter((c) => c.approvalStatus === "pending_approval").length;
+  const failedCount = contentItems.filter((c) => c.publishStatus === "failed").length;
 
   const searchableItems = useMemo(() => {
     const all = SOCIVI_PRIMARY_NAV.flatMap((p) =>
@@ -436,7 +536,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
         <button
           type="button"
           onClick={() => setShowShowcase(false)}
-          className="px-3.5 py-1.5 rounded-lg bg-[#101C35] text-white text-xs font-semibold"
+          className="rounded-md bg-[#101C35] px-3.5 py-1.5 text-xs font-medium text-white"
         >
           ← {lang === "vi" ? "Quay lại SOCIVI OS" : "Back to SOCIVI OS"}
         </button>
@@ -446,39 +546,59 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   }
 
   return (
-    <div className="bg-[#F8FAFC] rounded-2xl border border-slate-200 overflow-hidden">
-      {/* Global Command Search Modal */}
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-[#F8FAFC]">
+      {onboardingOpen && (
+        <SociviOnboardingModal
+          lang={lang}
+          workspaceId={workspaceId}
+          onClose={() => setOnboardingOpen(false)}
+          onSelectWorkspace={(ws) => setWorkspaceId(ws)}
+          onNavigate={navigateTo}
+          onComplete={() => void loadAll()}
+        />
+      )}
+
+      <SociviAiCopilotDrawer
+        open={copilotOpen}
+        lang={lang}
+        workspaceId={workspaceId}
+        activeView={section}
+        onClose={() => setCopilotOpen(false)}
+        onNavigate={navigateTo}
+      />
+
+      {/* Global Command Search Palette */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#101C35]/40 flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#101C35]/40 px-4 pt-20"
           onClick={() => setSearchOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 overflow-hidden"
+            className="w-full max-w-lg overflow-hidden rounded-lg border border-slate-200 bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200">
-              <Search className="w-4 h-4 text-slate-400" />
+            <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+              <Search className="h-4 w-4 text-slate-400" />
               <input
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={lang === "vi" ? "Tìm module, công cụ... (Ctrl+K)" : "Jump to tool or view... (Ctrl+K)"}
-                className="flex-1 text-sm outline-none text-[#101C35]"
+                placeholder={lang === "vi" ? "Tìm module, lệnh nhanh... (Ctrl+K)" : "Jump to workspace or tool... (Ctrl+K)"}
+                className="flex-1 text-sm text-[#101C35] outline-none"
               />
               <button type="button" onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-[#101C35]">
-                <X className="w-4 h-4" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+            <div className="max-h-72 space-y-1 overflow-y-auto p-2">
               {searchableItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#F8FAFC] flex items-center justify-between text-xs"
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs hover:bg-[#F8FAFC]"
                 >
-                  <span className="font-semibold text-[#101C35]">{item.label}</span>
+                  <span className="font-medium text-[#101C35]">{item.label}</span>
                   <span className="text-[11px] text-slate-500">{item.group}</span>
                 </button>
               ))}
@@ -487,27 +607,27 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row min-h-[680px]">
-        {/* Collapsible Desktop Sidebar (9 Primary Items) */}
+      <div className="flex min-h-[700px] flex-col lg:flex-row">
+        {/* Collapsible Desktop Sidebar: 8 Primary + 4 Admin */}
         <aside
-          className={`hidden lg:flex flex-col bg-[#101C35] text-white border-r border-slate-800 transition-all shrink-0 ${
+          className={`hidden shrink-0 flex-col border-r border-slate-800 bg-[#101C35] text-white transition-all lg:flex ${
             sidebarCollapsed ? "w-16" : "w-60"
           }`}
         >
-          <div className="p-3 border-b border-white/10 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 p-3">
             {!sidebarCollapsed && <SociviLogo inverted size={26} />}
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
-              className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="rounded-md p-1.5 text-slate-300 hover:bg-white/10"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
           </div>
 
-          <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-            {visiblePrimaryNav.map((item) => {
+          <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
+            {visiblePrimaryItems.map((item) => {
               const Icon = PRIMARY_ICON_MAP[item.id];
               const isActive = activePrimary.id === item.id;
               return (
@@ -515,38 +635,65 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.defaultSubView)}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                     isActive ? "bg-[#2DD4BF] text-[#101C35]" : "text-slate-200 hover:bg-white/10"
                   }`}
                   title={lang === "vi" ? item.vi : item.en}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   {!sidebarCollapsed && <span className="truncate">{lang === "vi" ? item.vi : item.en}</span>}
                 </button>
               );
             })}
+
+            <div className="my-2 border-t border-white/10 pt-2">
+              {!sidebarCollapsed && (
+                <div className="px-2.5 pb-1 text-[10px] font-medium text-slate-400">
+                  {lang === "vi" ? "Quản trị" : "Administration"}
+                </div>
+              )}
+              {visibleAdminItems.map((item) => {
+                const Icon = PRIMARY_ICON_MAP[item.id];
+                const isActive = activePrimary.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.defaultSubView)}
+                    className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                      isActive ? "bg-[#2DD4BF] text-[#101C35]" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                    title={lang === "vi" ? item.vi : item.en}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!sidebarCollapsed && <span className="truncate">{lang === "vi" ? item.vi : item.en}</span>}
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
           {!sidebarCollapsed && (
-            <div className="p-3 border-t border-white/10 space-y-2 text-[11px]">
-              <div className="text-slate-400 font-semibold uppercase tracking-wide text-[10px]">
-                {lang === "vi" ? "Chế độ trải nghiệm" : "Experience Mode"}
+            <div className="space-y-2 border-t border-white/10 p-3 text-[11px]">
+              <div className="text-[10px] font-medium text-slate-400">
+                {lang === "vi" ? "Chế độ hiển thị" : "Display Mode"}
               </div>
-              <div className="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-lg">
+              <div className="grid grid-cols-3 gap-1 rounded-md bg-slate-900 p-1">
                 {(["simple", "professional", "agency"] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setUxMode(mode)}
-                    className={`py-1 rounded-md text-[10px] font-bold ${
+                    title={lang === "vi" ? EXPERIENCE_MODE_META[mode].descVi : EXPERIENCE_MODE_META[mode].descEn}
+                    className={`rounded py-1 text-[10px] font-semibold ${
                       uxMode === mode ? "bg-[#2DD4BF] text-[#101C35]" : "text-slate-300 hover:text-white"
                     }`}
                   >
-                    {lang === "vi" ? EXPERIENCE_MODE_META[mode].labelVi : mode === "professional" ? "Pro" : EXPERIENCE_MODE_META[mode].labelEn}
+                    {mode === "professional" ? "Pro" : EXPERIENCE_MODE_META[mode].labelEn}
                   </button>
                 ))}
               </div>
-              <div className="text-[10px] text-slate-400 font-mono">
+              <div className="font-mono text-[10px] text-slate-400">
                 v{SOCIVI_BRAND.version} · {executionMode}
               </div>
             </div>
@@ -554,104 +701,88 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
         </aside>
 
         {/* Main Workspace Area */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* Top Unified Header Bar */}
-          <header className="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="text-slate-400 hidden sm:inline">SOCIVI</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden sm:inline" />
-              <span className="font-bold text-[#101C35] truncate">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Top Bar */}
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="hidden text-slate-400 sm:inline">SOCIVI</span>
+              <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:inline" />
+              <span className="truncate font-semibold text-[#101C35]">
                 {lang === "vi" ? activePrimary.vi : activePrimary.en}
               </span>
               <button
                 type="button"
                 onClick={() => toggleFavorite(section)}
-                className={`p-1 rounded-md ${isFav ? "text-amber-500" : "text-slate-300 hover:text-slate-500"}`}
-                title={lang === "vi" ? "Yêu thích" : "Pin favorite"}
+                className={`rounded p-1 ${isFav ? "text-amber-500" : "text-slate-300 hover:text-slate-600"}`}
+                aria-label={lang === "vi" ? "Ghim yêu thích" : "Pin favorite"}
               >
-                <Star className="w-3.5 h-3.5" fill={isFav ? "currentColor" : "none"} />
+                <Star className="h-3.5 w-3.5" fill={isFav ? "currentColor" : "none"} />
               </button>
-              <span className="px-2 py-0.5 rounded bg-[#101C35] text-[#2DD4BF] font-mono text-[10px] font-bold">
-                {executionMode}
-              </span>
+              <span className="text-[11px] font-mono text-slate-500">· {executionMode}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <select
                 value={workspaceId}
                 onChange={(e) => setWorkspaceId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[#101C35] font-semibold"
+                className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 font-medium text-[#101C35]"
               >
-                <option value="roar-coffee-pilot">WS: roar-coffee-pilot (DEMO)</option>
-                <option value="nexo-pilot">WS: nexo-pilot (DEMO)</option>
-                <option value="default">WS: default</option>
+                <option value="roar-coffee-pilot">roar-coffee-pilot (DEMO)</option>
+                <option value="nexo-pilot">nexo-pilot (DEMO)</option>
+                <option value="demo">demo (DEMO)</option>
+                <option value="default">default (DEMO)</option>
               </select>
 
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-slate-600 hover:text-[#101C35] inline-flex items-center gap-1.5"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-slate-600 hover:text-[#101C35] whitespace-nowrap"
               >
-                <Search className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{lang === "vi" ? "Tìm..." : "Search"}</span>
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{lang === "vi" ? "Tìm (Ctrl+K)" : "Search (⌘K)"}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setCopilotOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-[#6366F1] hover:bg-indigo-50 whitespace-nowrap"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Copilot</span>
+              </button>
+
+              {/* Persistent Universal Create Button */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setQuickCreateOpen((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg bg-[#6366F1] text-white font-semibold inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#101C35] px-3 py-1.5 font-medium text-white hover:bg-slate-800 whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{lang === "vi" ? "Tạo nhanh" : "Quick Create"}</span>
+                  <Plus className="h-3.5 w-3.5 text-[#2DD4BF]" />
+                  <span>{lang === "vi" ? "Tạo mới" : "Create"}</span>
                 </button>
                 {quickCreateOpen && (
-                  <div className="absolute right-0 mt-1 w-48 bg-white rounded-xl border border-slate-200 py-1 z-30">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("magic-upload")}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] text-xs font-medium text-[#101C35]"
-                    >
-                      Magic Upload 2.0
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("ai-studio")}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] text-xs font-medium text-[#101C35]"
-                    >
-                      {lang === "vi" ? "Kế hoạch chiến dịch AI" : "AI Campaign Plan"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("workflows")}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] text-xs font-medium text-[#101C35]"
-                    >
-                      {lang === "vi" ? "Workflow tự động mới" : "New Automation Flow"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("content")}
-                      className="w-full text-left px-3 py-2 hover:bg-[#F8FAFC] text-xs font-medium text-[#101C35]"
-                    >
-                      {lang === "vi" ? "Nội dung Master Data" : "Master Content Item"}
-                    </button>
+                  <div className="absolute right-0 z-30 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1">
+                    {UNIVERSAL_CREATE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => navigateTo(opt.targetView)}
+                        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[#101C35] hover:bg-[#F8FAFC]"
+                      >
+                        <span>{lang === "vi" ? opt.labelVi : opt.labelEn}</span>
+                        {opt.shortcut && <span className="font-mono text-[10px] text-slate-400">{opt.shortcut}</span>}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowShowcase(true)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[#101C35] hover:bg-[#F8FAFC] font-semibold"
-              >
-                {lang === "vi" ? "Giới thiệu" : "Showcase"}
-              </button>
             </div>
           </header>
 
-          {/* Mobile 9-Item Primary Nav Strip */}
-          <div className="lg:hidden bg-[#101C35] px-2 py-2 flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {visiblePrimaryNav.map((item) => {
+          {/* Mobile Primary Nav Strip */}
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto bg-[#101C35] px-2 py-2 lg:hidden">
+            {[...visiblePrimaryItems, ...visibleAdminItems].map((item) => {
               const Icon = PRIMARY_ICON_MAP[item.id];
               const isActive = activePrimary.id === item.id;
               return (
@@ -659,12 +790,12 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.defaultSubView)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap ${
                     isActive ? "bg-[#2DD4BF] text-[#101C35]" : "text-slate-200 hover:bg-white/10"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{lang === "vi" ? item.vi : item.en.split(" / ")[0]}</span>
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{lang === "vi" ? item.vi : item.en}</span>
                 </button>
               );
             })}
@@ -672,13 +803,13 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
 
           {/* Contextual Submenu Tabs */}
           {activeSubTabs.length > 1 && (
-            <div className="bg-white border-b border-slate-200 px-4 flex items-center gap-2 overflow-x-auto">
+            <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4">
               {activeSubTabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => navigateTo(tab.id)}
-                  className={`py-2.5 px-2 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
+                  className={`border-b-2 px-2 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
                     section === tab.id
                       ? "border-[#2DD4BF] text-[#101C35]"
                       : "border-transparent text-slate-500 hover:text-[#101C35]"
@@ -690,141 +821,206 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             </div>
           )}
 
-          {/* Main Content Body */}
-          <main className="flex-1 p-4 space-y-4">
+          {/* Main Content Viewport */}
+          <main className="flex-1 space-y-5 p-4 md:p-6">
             {loading && (
-              <div className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-500">
-                {lang === "vi" ? "Đang đồng bộ dữ liệu workspace..." : "Loading workspace data..."}
+              <div className="rounded-md border border-slate-200 bg-white px-4 py-2 text-xs text-slate-500">
+                {lang === "vi" ? "Đang đồng bộ dữ liệu workspace..." : "Syncing workspace data..."}
               </div>
             )}
 
-            {/* HOME / COMMAND CENTER */}
+            {/* 1. HOME / TASK-ORIENTED COMMAND CENTER (MP22) */}
             {section === "overview" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  {[
-                    { label: lang === "vi" ? "Nội dung Master" : "Master Content", val: contentItems.length },
-                    { label: lang === "vi" ? "AI Agents" : "AI Agents", val: agents.length },
-                    { label: "Universal Connect", val: adapters.length },
-                    { label: lang === "vi" ? "Hệ sinh thái" : "Ecosystem Contracts", val: ecosystemContracts.length },
-                  ].map((k) => (
-                    <div key={k.label} className="bg-white border border-slate-200 rounded-2xl p-4">
-                      <div className="text-xs text-slate-500">{k.label}</div>
-                      <div className="text-2xl font-extrabold font-mono text-[#101C35] mt-1">{k.val}</div>
+              <div className="space-y-5">
+                {/* Workspace Setup Checklist */}
+                {checklist && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold text-[#101C35]">
+                          {lang === "vi" ? "Trung tâm điều hành SOCIVI" : "SOCIVI Command Center"}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {lang === "vi"
+                            ? `Hoàn thiện thiết lập: ${checklist.completedCount}/${checklist.totalCount} bước (${checklist.progressPct}%) · Chế độ ${executionMode}`
+                            : `Setup checklist: ${checklist.completedCount}/${checklist.totalCount} complete (${checklist.progressPct}%) · ${executionMode} mode`}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOnboardingOpen(true)}
+                          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#101C35] hover:bg-slate-50"
+                        >
+                          {lang === "vi" ? "Mở hướng dẫn thiết lập" : "Open setup wizard"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowShowcase(true)}
+                          className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#101C35]"
+                        >
+                          {lang === "vi" ? "Giới thiệu nền tảng" : "Platform showcase"}
+                        </button>
+                      </div>
                     </div>
-                  ))}
-                </div>
-
-                {/* Honest Scheduler Health Card */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#101C35]">
-                      <Clock className="w-4 h-4 text-[#6366F1]" />
-                      <span>{lang === "vi" ? "Trạng thái Scheduler" : "Scheduler Health"}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded font-mono text-[10px] ${
-                          schedulerHealth?.scheduler?.ready24x7
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {schedulerHealth?.scheduler?.mode || "loading"} · {schedulerHealth?.scheduler?.ready24x7 ? "24/7 READY" : "LIMITED"}
-                      </span>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-slate-100">
+                      <div className="h-full bg-[#2DD4BF]" style={{ width: `${checklist.progressPct}%` }} />
                     </div>
-                    <p className="text-[11px] text-slate-600">
-                      {schedulerHealth?.scheduler?.limitationDisclosure ||
-                        schedulerHealth?.scheduler?.warning ||
-                        (lang === "vi"
-                          ? "Múi giờ mặc định: Asia/Ho_Chi_Minh. Chưa có heartbeat gần đây."
-                          : "Default timezone: Asia/Ho_Chi_Minh. No recent heartbeat recorded.")}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => void toggleSchedulerPause()}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${
-                        schedulerPaused ? "bg-[#2DD4BF] text-[#101C35]" : "bg-[#101C35] text-white"
-                      }`}
-                    >
-                      {schedulerPaused ? (lang === "vi" ? "Tiếp tục" : "Resume") : (lang === "vi" ? "Tạm dừng" : "Pause")}
-                    </button>
-                    <div className="text-[11px] font-mono text-slate-500">
-                      TZ: {schedulerHealth?.workspaceTimezone || SOCIVI_BRAND.defaultTimezone}
-                    </div>
-                  </div>
-                </div>
-
-                {/* AI Daily Briefing (Live Workspace Facts Only) */}
-                {dailyBriefing && (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1.5 text-xs">
-                    <div className="font-bold text-[#101C35] inline-flex items-center gap-2">
-                      <Bot className="w-4 h-4 text-[#6366F1]" />
-                      {lang === "vi" ? "Điểm tin vận hành AI hôm nay" : "AI Daily Briefing"}
-                    </div>
-                    <p className="text-[11px] text-slate-600">{dailyBriefing.summary}</p>
-                    <ul className="list-disc pl-4 text-[11px] text-slate-700 space-y-0.5">
-                      {dailyBriefing.topPriorities.map((p) => (
-                        <li key={p}>{p}</li>
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                      {checklist.steps.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => navigateTo(st.targetView)}
+                          className={`hover:underline ${st.completed ? "font-medium text-teal-700" : "text-slate-600"}`}
+                        >
+                          {st.completed ? "✓" : "○"} {lang === "vi" ? st.labelVi : st.labelEn}
+                        </button>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 )}
 
-                {/* Isolated ROAR Coffee & NEXO ERP Pilot Cards */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <h3 className="text-sm font-bold text-[#101C35]">
-                      ROAR Coffee &amp; NEXO ERP Isolated Pilots V2.2 (DEMO Mode)
-                    </h3>
-                    <p className="text-xs text-slate-600">
-                      {lang === "vi"
-                        ? "Tách biệt hoàn toàn roar-coffee-pilot và nexo-pilot — không đăng thật lên mạng xã hội."
-                        : "Strictly isolated roar-coffee-pilot and nexo-pilot workspaces (DEMO mode, zero live posts)."}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
-                      <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 01: 4:5</span>
-                      <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 02: 1:1</span>
-                      <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 03: 1:1</span>
-                      <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">NP + NX</span>
+                {/* Actionable Command Center Cards (Every card navigates to its filtered destination) */}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {[
+                    { label: lang === "vi" ? "Lịch đăng sắp tới" : "Scheduled Posts", val: scheduledTodayCount, target: "calendar" as SociviSubViewId },
+                    { label: lang === "vi" ? "Bản nháp cần xử lý" : "Drafts Needing Action", val: draftCount, target: "content" as SociviSubViewId },
+                    { label: lang === "vi" ? "Chờ phê duyệt" : "Approval Requests", val: pendingApprovalCount, target: "content" as SociviSubViewId },
+                    { label: lang === "vi" ? "Job xuất bản lỗi" : "Failed Jobs", val: failedCount, target: "publish" as SociviSubViewId },
+                  ].map((card) => (
+                    <button
+                      key={card.label}
+                      type="button"
+                      onClick={() => navigateTo(card.target)}
+                      className="rounded-lg border border-slate-200 bg-white p-4 text-left transition-colors hover:bg-slate-50"
+                    >
+                      <div className="text-xs text-slate-500">{card.label}</div>
+                      <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#101C35]">{card.val}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Real Dynamic Catalog Snapshot (No stale hardcoded counts) */}
+                <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 text-xs sm:grid-cols-5">
+                  <div>
+                    <div className="text-slate-500">{lang === "vi" ? "Mẫu tự động hóa" : "Workflow Templates"}</div>
+                    <div className="font-mono text-lg font-semibold tabular-nums text-[#101C35]">
+                      {catalog?.counts.workflowTemplates ?? "—"}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 self-start md:self-center shrink-0">
+                  <div>
+                    <div className="text-slate-500">{lang === "vi" ? "AI Agents" : "AI Agents"}</div>
+                    <div className="font-mono text-lg font-semibold tabular-nums text-[#101C35]">
+                      {catalog?.counts.aiAgents ?? agents.length}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">{lang === "vi" ? "Nhà cung cấp MXH" : "Social Providers"}</div>
+                    <div className="font-mono text-lg font-semibold tabular-nums text-[#101C35]">
+                      {catalog?.counts.socialProviders ?? "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">{lang === "vi" ? "Universal Connect" : "Connectors"}</div>
+                    <div className="font-mono text-lg font-semibold tabular-nums text-[#101C35]">
+                      {catalog?.counts.universalConnectors ?? adapters.length}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500">{lang === "vi" ? "Hệ sinh thái TIM" : "TIM Ecosystem"}</div>
+                    <div className="font-mono text-lg font-semibold tabular-nums text-[#101C35]">
+                      {catalog?.counts.ecosystemContracts ?? ecosystemContracts.length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Scheduler Health & AI Daily Briefing */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold text-[#101C35]">
+                        <Clock className="h-4 w-4 text-[#6366F1]" />
+                        <span>{lang === "vi" ? "Sức khỏe Scheduler" : "Scheduler Health"}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void toggleSchedulerPause()}
+                        className={`rounded px-2.5 py-1 text-[11px] font-medium ${
+                          schedulerPaused ? "bg-[#2DD4BF] text-[#101C35]" : "bg-[#101C35] text-white"
+                        }`}
+                      >
+                        {schedulerPaused ? (lang === "vi" ? "Tiếp tục" : "Resume") : lang === "vi" ? "Tạm dừng" : "Pause"}
+                      </button>
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-600">
+                      {schedulerHealth?.scheduler?.mode || "loading"} · {schedulerHealth?.scheduler?.ready24x7 ? "24/7 READY" : "LIMITED"} · TZ: {schedulerHealth?.workspaceTimezone || SOCIVI_BRAND.defaultTimezone}
+                    </div>
+                    <p className="text-slate-500">
+                      {schedulerHealth?.scheduler?.limitationDisclosure ||
+                        schedulerHealth?.scheduler?.warning ||
+                        (lang === "vi" ? "Chưa ghi nhận worker heartbeat." : "No worker heartbeat recorded yet.")}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5 text-xs">
+                    <div className="flex items-center gap-2 font-semibold text-[#101C35]">
+                      <Bot className="h-4 w-4 text-[#6366F1]" />
+                      <span>{lang === "vi" ? "Điểm tin AI hôm nay" : "AI Daily Briefing"}</span>
+                    </div>
+                    {dailyBriefing ? (
+                      <>
+                        <p className="text-slate-600">{dailyBriefing.summary}</p>
+                        <ul className="list-disc space-y-0.5 pl-4 text-slate-700">
+                          {dailyBriefing.topPriorities.map((p) => (
+                            <li key={p}>{p}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="text-slate-500">N/A</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Isolated ROAR Coffee & NEXO Pilots */}
+                <div className="flex flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-white p-5 md:flex-row md:items-center">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-[#101C35]">
+                      {lang === "vi" ? "Workspace Pilot cô lập (DEMO)" : "Isolated Pilot Workspaces (DEMO)"}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      roar-coffee-pilot (CJ000–CJ150 · 4:5, 1:1, 1:1) · nexo-pilot (NX B2B · 2 approved posts/day)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => void seedRoar()}
-                      className="px-3.5 py-2 rounded-xl bg-[#101C35] text-[#2DD4BF] text-xs font-bold inline-flex items-center gap-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#101C35] px-3.5 py-2 text-xs font-medium text-[#2DD4BF]"
                     >
-                      <Coffee className="w-4 h-4" />
-                      {lang === "vi" ? "ROAR Pilot" : "Seed ROAR"}
+                      <Coffee className="h-4 w-4" /> Seed ROAR
                     </button>
                     <button
                       type="button"
                       onClick={() => void seedNexo()}
-                      className="px-3.5 py-2 rounded-xl bg-[#6366F1] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#6366F1] px-3.5 py-2 text-xs font-medium text-white"
                     >
-                      <Layers className="w-4 h-4" />
-                      {lang === "vi" ? "NEXO Pilot" : "Seed NEXO"}
+                      <Layers className="h-4 w-4" /> Seed NEXO
                     </button>
                   </div>
                 </div>
 
-                {/* Favorites & Recently Used */}
                 {(favorites.length > 0 || recentViews.length > 0) && (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div className="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-xs md:grid-cols-2">
                     <div>
-                      <div className="font-bold text-[#101C35] mb-2">{lang === "vi" ? "Công cụ yêu thích" : "Favorites"}</div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="mb-1.5 font-semibold text-[#101C35]">{lang === "vi" ? "Đã ghim" : "Favorites"}</div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
                         {favorites.length === 0 ? (
-                          <span className="text-slate-400">{lang === "vi" ? "Chưa ghim công cụ nào" : "No pinned tools yet"}</span>
+                          <span className="text-slate-400">—</span>
                         ) : (
                           favorites.map((id) => (
-                            <button
-                              key={id}
-                              type="button"
-                              onClick={() => navigateTo(id)}
-                              className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[#101C35] font-medium"
-                            >
+                            <button key={id} type="button" onClick={() => navigateTo(id)} className="font-medium text-[#6366F1] hover:underline">
                               {id}
                             </button>
                           ))
@@ -832,15 +1028,10 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                       </div>
                     </div>
                     <div>
-                      <div className="font-bold text-[#101C35] mb-2">{lang === "vi" ? "Mở gần đây" : "Recently Used"}</div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="mb-1.5 font-semibold text-[#101C35]">{lang === "vi" ? "Gần đây" : "Recent"}</div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
                         {recentViews.map((id) => (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => navigateTo(id)}
-                            className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200 text-slate-700 font-medium"
-                          >
+                          <button key={id} type="button" onClick={() => navigateTo(id)} className="text-slate-700 hover:underline">
                             {id}
                           </button>
                         ))}
@@ -851,175 +1042,186 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* MAGIC UPLOAD 2.0 */}
+            {/* 2. MAGIC UPLOAD 3.0 (MP24) */}
             {section === "magic-upload" && (
               <div className="space-y-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#101C35]">Magic Upload 2.0 — Guided Pipeline</h3>
-                    <span className="text-[11px] font-mono text-slate-500">
-                      CJ001-01.jpg (4:5) · CJ001-02.jpg (1:1) · RWM001-video.mp4 · NX001-cover.png
-                    </span>
+                    <h3 className="text-sm font-semibold text-[#101C35]">Magic Upload 3.0 — 7-Step Smart Content Factory</h3>
+                    <button
+                      type="button"
+                      onClick={() => void handleRunRoar150Acceptance()}
+                      className="rounded-md bg-[#101C35] px-3 py-1.5 text-xs font-medium text-[#2DD4BF]"
+                    >
+                      {lang === "vi" ? "Chạy kiểm thử 150 bài / 450 ảnh (Dry-Run)" : "Run 150-Item / 450-Image Dry-Run"}
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
                     {MAGIC_UPLOAD_STEPS.map((st, idx) => (
                       <button
                         key={st.key}
                         type="button"
                         onClick={() => setMagicStep(idx)}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
+                        className={`rounded border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                           idx === magicStep
-                            ? "bg-[#101C35] text-[#2DD4BF] border-[#101C35]"
+                            ? "border-[#101C35] bg-[#101C35] text-[#2DD4BF]"
                             : idx < magicStep
-                              ? "bg-[#F8FAFC] text-[#0D9488] border-[#2DD4BF]"
-                              : "bg-white text-slate-500 border-slate-200"
+                              ? "border-[#2DD4BF] bg-[#F8FAFC] text-teal-700"
+                              : "border-slate-200 bg-white text-slate-500"
                         }`}
                       >
                         {lang === "vi" ? st.vi : st.en}
                       </button>
                     ))}
                   </div>
+                  {roar150Report && (
+                    <div className="rounded-md border border-slate-200 bg-[#F8FAFC] p-3 text-xs text-[#101C35]">
+                      <div className="font-semibold">
+                        ROAR 150 Acceptance: {roar150Report.validation.validRows}/{roar150Report.contentCount} valid rows · {roar150Report.mediaReferencedCount} image refs · {roar150Report.totalChunks} resumable chunks · {roar150Report.validation.errorRows} errors
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500">{roar150Report.validation.disclosure}</p>
+                    </div>
+                  )}
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-white p-5 md:flex-row md:items-center">
                   <div>
-                    <h3 className="text-sm font-bold text-[#101C35]">
-                      Portable Content Package (`campaign.socivi.zip`)
-                    </h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">Portable Content Package (`campaign.socivi.zip`)</h3>
                     <p className="text-xs text-slate-500">
-                      Schema v2.1 · SHA-256 Checksums · Zero Secrets Exported · ZIP-Bomb &amp; Path-Traversal Guarded
+                      SHA-256 checksums · Zero secrets exported · ZIP-bomb &amp; path-traversal guarded
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => void handleExportSociviZip()}
-                      className="px-3 py-2 rounded-xl bg-[#101C35] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#101C35] px-3 py-2 text-xs font-medium text-white"
                     >
-                      <Download className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                      Export .socivi.zip
+                      <Download className="h-3.5 w-3.5 text-[#2DD4BF]" /> Export .socivi.zip
                     </button>
-                    <label className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-[#101C35] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      Import .socivi.zip
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#101C35]">
+                      <Upload className="h-3.5 w-3.5" /> Import .socivi.zip
                       <input type="file" accept=".zip" onChange={handleImportSociviZip} className="hidden" />
                     </label>
                   </div>
                 </div>
-                {pkgMsg && (
-                  <div className="px-4 py-2.5 rounded-xl bg-white border border-[#2DD4BF] text-xs font-medium text-[#101C35]">
-                    {pkgMsg}
-                  </div>
-                )}
+                {pkgMsg && <div className="rounded-md border border-[#2DD4BF] bg-white px-4 py-2.5 text-xs text-[#101C35]">{pkgMsg}</div>}
                 <BulkImportCenter workspaceId={workspaceId} lang={lang} onImported={() => void loadAll()} />
               </div>
             )}
 
-            {/* AI STUDIO */}
+            {/* 3. CREATIVE STUDIO (MP25) */}
             {section === "ai-studio" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-[#101C35] inline-flex items-center gap-2">
-                    <Workflow className="w-4 h-4 text-[#6366F1]" />
-                    Flow Studio — AI Mode (Rule-Based Draft · Approval Gate)
+              <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#101C35]">
+                    <Workflow className="h-4 w-4 text-[#6366F1]" /> Flow Studio — Rule-Based Draft Generator
                   </h3>
                   <textarea
                     rows={3}
                     value={aiFlowPrompt}
                     onChange={(e) => setAiFlowPrompt(e.target.value)}
-                    className="w-full p-3 rounded-xl border border-slate-200 bg-[#F8FAFC]"
+                    className="w-full rounded-md border border-slate-200 bg-[#F8FAFC] p-3"
                   />
-                  <button
-                    type="button"
-                    onClick={() => void handleGenerateAiFlow()}
-                    className="px-4 py-2 rounded-xl bg-[#6366F1] text-white font-semibold"
-                  >
+                  <button type="button" onClick={() => void handleGenerateAiFlow()} className="rounded-md bg-[#6366F1] px-4 py-2 font-medium text-white">
                     {lang === "vi" ? "Tạo Workflow nháp (Cần duyệt)" : "Generate Draft Workflow"}
                   </button>
-                  {aiFlowMsg && <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-slate-200 text-slate-700">{aiFlowMsg}</div>}
+                  {aiFlowMsg && <div className="rounded-md border border-slate-200 bg-[#F8FAFC] p-2.5 text-slate-700">{aiFlowMsg}</div>}
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-[#101C35] inline-flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
-                    Brand Brain Compliance Check
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#101C35]">
+                    <ShieldCheck className="h-4 w-4 text-teal-600" /> Brand DNA Compliance Check
                   </h3>
                   <textarea
                     rows={3}
                     value={complianceInput}
                     onChange={(e) => setComplianceInput(e.target.value)}
-                    className="w-full p-3 rounded-xl border border-slate-200 bg-[#F8FAFC]"
+                    className="w-full rounded-md border border-slate-200 bg-[#F8FAFC] p-3"
                   />
-                  <button
-                    type="button"
-                    onClick={() => void handleBrandCheck()}
-                    className="px-4 py-2 rounded-xl bg-[#101C35] text-white font-semibold"
-                  >
-                    {lang === "vi" ? "Kiểm tra chuẩn thương hiệu" : "Check Compliance"}
+                  <button type="button" onClick={() => void handleBrandCheck()} className="rounded-md bg-[#101C35] px-4 py-2 font-medium text-white">
+                    {lang === "vi" ? "Kiểm tra quy tắc thương hiệu" : "Check Compliance"}
                   </button>
                   {complianceResult && (
-                    <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-1">
-                      <div className="font-bold">
-                        Score: {complianceResult.score}/100 · {complianceResult.compliant ? "PASS" : "FLAGGED"}
+                    <div className="rounded-md border border-slate-200 bg-[#F8FAFC] p-2.5">
+                      <div className="font-semibold">
+                        Rule Score: {complianceResult.score}/100 · {complianceResult.compliant ? "PASS" : "FLAGGED"}
                       </div>
                       {complianceResult.flaggedWords.length > 0 && (
-                        <div className="text-rose-700">Flagged: {complianceResult.flaggedWords.join(", ")}</div>
+                        <div className="text-red-700">Flagged: {complianceResult.flaggedWords.join(", ")}</div>
                       )}
                     </div>
                   )}
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 lg:col-span-2">
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#101C35]">Campaign Autopilot Planner (14 Days · 2 Posts/Day)</h3>
-                    <button
-                      type="button"
-                      onClick={() => void handleRunAutopilot()}
-                      className="px-4 py-2 rounded-xl bg-[#2DD4BF] text-[#101C35] font-bold"
-                    >
-                      {lang === "vi" ? "Lập kế hoạch chiến dịch" : "Generate Campaign Plan"}
+                    <h3 className="text-sm font-semibold text-[#101C35]">Campaign Autopilot Planner (7 / 30 / 90 / 365 Days · Approval Gate)</h3>
+                    <button type="button" onClick={() => void handleRunAutopilot()} className="rounded-md bg-[#2DD4BF] px-4 py-2 font-semibold text-[#101C35]">
+                      {lang === "vi" ? "Lập kế hoạch 30 ngày" : "Generate 30-Day Plan"}
                     </button>
                   </div>
                   {autopilotResult && (
-                    <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200">
-                      <div className="font-semibold text-[#101C35]">{autopilotResult.strategySummary}</div>
-                      <div className="text-[11px] text-slate-500 mt-1">
-                        Total Planned: {autopilotResult.plannedTotalPosts} posts (Preview: {autopilotResult.previewReturned}) · Human Approval Required
+                    <div className="rounded-md border border-slate-200 bg-[#F8FAFC] p-3">
+                      <div className="font-medium text-[#101C35]">{autopilotResult.strategySummary}</div>
+                      <div className="mt-1 text-[11px] text-slate-500">
+                        Planned: {autopilotResult.plannedTotalPosts} posts (Preview: {autopilotResult.previewReturned}) · Human Approval Required
                       </div>
                     </div>
                   )}
                 </div>
+
                 <div className="lg:col-span-2">
                   <SociviCreativeStudio lang={lang} />
                 </div>
               </div>
             )}
 
-            {/* AI AGENTS (8 SCOPED AGENTS) */}
+            {/* AI WORKFORCE (DYNAMIC COUNT — NO HARDCODED 8!) */}
             {section === "ai-agents" && (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
-                {agents.map((ag) => (
-                  <div key={ag.agentId} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#101C35]">{ag.name}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#6366F1] text-white font-mono text-[10px]">
-                        ${ag.monthlyBudgetUsd}/mo
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600">{lang === "vi" ? ag.roleVi : ag.roleEn}</p>
-                    <div className="text-[10px] font-mono text-slate-500">
-                      Type: {ag.generationType || "rule_based"} · Scope: {ag.knowledgeScope || "workspace"}
-                    </div>
-                    <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-1 rounded">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Approval: {ag.requiresHumanApprovalFor.join(", ")}
-                    </div>
-                  </div>
-                ))}
+              <div className="space-y-3">
+                <div className="text-xs text-slate-600">
+                  {lang === "vi"
+                    ? `${agents.length} AI Agents được quản trị — không tự đăng LIVE nếu chưa có phê duyệt.`
+                    : `${agents.length} governed AI Agents — autonomous live publishing is disabled.`}
+                </div>
+                <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2 xl:grid-cols-5">
+                  {agents.map((ag) => {
+                    const paused = pausedAgentIds.includes(ag.agentId);
+                    return (
+                      <div key={ag.agentId} className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#101C35]">{ag.name}</span>
+                          <span className="font-mono text-[11px] text-[#6366F1]">${ag.monthlyBudgetUsd}/mo</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600">{lang === "vi" ? ag.roleVi : ag.roleEn}</p>
+                        <div className="font-mono text-[10px] text-slate-500">
+                          {ag.generationType || "rule_based"} · {ag.executionLimitPerDay ?? 20}/day
+                        </div>
+                        <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                          <span className="text-[10px] font-medium text-amber-700">
+                            {paused ? "PAUSED" : "ACTIVE"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPausedAgentIds((prev) =>
+                                prev.includes(ag.agentId) ? prev.filter((x) => x !== ag.agentId) : [...prev, ag.agentId],
+                              )
+                            }
+                            className="text-[11px] font-medium text-[#6366F1] hover:underline"
+                          >
+                            {paused ? (lang === "vi" ? "Tiếp tục" : "Resume") : lang === "vi" ? "Tạm dừng" : "Pause"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            {/* CONTENT / CALENDAR */}
+            {/* CONTENT HUB / CALENDAR */}
             {(section === "content" || section === "calendar") && (
               <ContentMasterData
                 workspaceId={workspaceId}
@@ -1032,25 +1234,83 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
 
             {section === "media" && <MediaLibraryView workspaceId={workspaceId} lang={lang} />}
 
+            {/* AUTOMATION: Simple (WHEN->CONDITION->ACTION) + Advanced Flow Builder */}
             {(section === "workflows" || section === "templates") && (
-              <Suspense fallback={<div className="p-6 text-xs text-slate-500 bg-white rounded-2xl border border-slate-200">Loading SOCIVI Flow Studio...</div>}>
-                <VisualWorkflowStudio
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-xs">
+                  <div className="font-semibold text-[#101C35]">
+                    {lang === "vi" ? "Tự động hóa đơn giản (WHEN → CONDITION → ACTION)" : "Simple Automation (WHEN → CONDITION → ACTION)"}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
+                    <select value={simpleWhen} onChange={(e) => setSimpleWhen(e.target.value)} className="rounded-md border border-slate-200 px-2.5 py-2">
+                      <option>New approved content</option>
+                      <option>Spreadsheet import finished</option>
+                      <option>Every morning at 08:00</option>
+                      <option>New inbound lead</option>
+                    </select>
+                    <select value={simpleCond} onChange={(e) => setSimpleCond(e.target.value)} className="rounded-md border border-slate-200 px-2.5 py-2">
+                      <option>Has bilingual captions</option>
+                      <option>Passes Brand DNA rules</option>
+                      <option>Outside quiet hours</option>
+                    </select>
+                    <select value={simpleAct} onChange={(e) => setSimpleAct(e.target.value)} className="rounded-md border border-slate-200 px-2.5 py-2">
+                      <option>Prepare OnePost queue (approval gate)</option>
+                      <option>Generate AI Daily Briefing</option>
+                      <option>Notify CRM / NEXO ERP webhook</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateSimpleAutomation()}
+                      className="rounded-md bg-[#101C35] px-3 py-2 font-medium text-[#2DD4BF]"
+                    >
+                      {lang === "vi" ? "Lưu quy trình nháp" : "Save draft rule"}
+                    </button>
+                  </div>
+                  {simpleMsg && <div className="text-teal-700">{simpleMsg}</div>}
+                </div>
+
+                <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Flow Studio...</div>}>
+                  <VisualWorkflowStudio
+                    workspaceId={workspaceId}
+                    executionMode={executionMode}
+                    lang={lang}
+                    initialTab={section === "templates" ? "templates" : "studio"}
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {/* ONEPOST 3.0 PUBLISHER */}
+            {section === "publish" && (
+              <div className="space-y-6">
+                <SociviOnePost
                   workspaceId={workspaceId}
-                  executionMode={executionMode}
                   lang={lang}
-                  initialTab={section === "templates" ? "templates" : "studio"}
+                  items={contentItems}
+                  executionMode={executionMode}
+                  onRefresh={() => void loadAll()}
                 />
+                <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Channel Hub...</div>}>
+                  <V13GrowthHubView workspaceId={workspaceId} />
+                </Suspense>
+              </div>
+            )}
+
+            {(section === "inbox" || section === "commerce") && (
+              <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Growth Hub...</div>}>
+                <V13GrowthHubView workspaceId={workspaceId} />
               </Suspense>
             )}
 
+            {/* HONEST ANALYTICS */}
             {section === "analytics" && (
               <div className="space-y-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#101C35]">
-                    <ShieldAlert className="w-4 h-4 text-amber-600" />
-                    <span>{lang === "vi" ? "Phân tích trung thực (Không tạo số liệu giả)" : "Honest Analytics (No Fabricated Metrics)"}</span>
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#101C35]">
+                    <ShieldAlert className="h-4 w-4 text-amber-600" />
+                    <span>{lang === "vi" ? "Phân tích trung thực (N/A khi chưa có dữ liệu đo thật)" : "Honest Analytics (N/A when unmeasured)"}</span>
                   </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3 text-xs lg:grid-cols-5">
                     {[
                       { label: "Live Reach", value: "N/A" },
                       { label: "Impressions", value: "N/A" },
@@ -1058,44 +1318,32 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                       { label: "Content Items", value: String(contentItems.length) },
                       { label: "AI Cost Logged", value: "$0.00" },
                     ].map((m) => (
-                      <div key={m.label} className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                      <div key={m.label} className="rounded-md border border-slate-200 bg-[#F8FAFC] p-3">
                         <div className="text-[11px] text-slate-500">{m.label}</div>
-                        <div className="text-lg font-bold font-mono text-[#101C35] mt-0.5">{m.value}</div>
+                        <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#101C35]">{m.value}</div>
                       </div>
                     ))}
                   </div>
                 </div>
-                <Suspense fallback={<div className="p-6 text-xs text-slate-500 bg-white rounded-2xl border border-slate-200">Loading Growth Hub...</div>}>
+                <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Growth Hub...</div>}>
                   <V13GrowthHubView workspaceId={workspaceId} />
                 </Suspense>
               </div>
             )}
 
-            {(section === "publish" || section === "inbox" || section === "commerce") && (
-              <Suspense fallback={<div className="p-6 text-xs text-slate-500 bg-white rounded-2xl border border-slate-200">Loading Growth Hub...</div>}>
-                <V13GrowthHubView workspaceId={workspaceId} />
-              </Suspense>
-            )}
-
+            {/* CONNECTIONS & ECOSYSTEM */}
             {section === "integrations" && (
               <div className="space-y-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-[#101C35]">
-                    Universal Connect ({adapters.length} Adapters · {ecosystemEvents.length} Standardized Events · SSRF Guarded)
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-[#101C35]">
+                    Universal Connect ({adapters.length} Adapters · {ecosystemEvents.length} Standardized Events)
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-5">
                     {adapters.map((a) => (
-                      <div key={a.id} className="p-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC]">
-                        <div className="font-semibold text-[#101C35] truncate">{a.name}</div>
-                        <div className="text-[10px] font-mono text-slate-500 truncate">{a.status}</div>
+                      <div key={a.id} className="rounded-md border border-slate-200 bg-[#F8FAFC] p-2.5">
+                        <div className="truncate font-medium text-[#101C35]">{a.name}</div>
+                        <div className="truncate font-mono text-[10px] text-slate-500">{a.status}</div>
                       </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {ecosystemEvents.map((ev) => (
-                      <span key={ev.eventType} className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 font-mono text-[10px] text-[#101C35]">
-                        {ev.eventType}
-                      </span>
                     ))}
                   </div>
                 </div>
@@ -1107,42 +1355,99 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               <BrandCenterFactory workspaceId={workspaceId} lang={lang} onSavedContent={() => void loadAll()} />
             )}
 
-            {section === "settings" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#101C35]">SOCIVI V2.2 Diagnostics</h3>
-                    <button
-                      type="button"
-                      onClick={() => void handleDownloadBackup()}
-                      className="px-2.5 py-1 rounded-lg bg-[#101C35] text-[#2DD4BF] text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      <Download className="w-3 h-3" />
-                      Backup JSON
-                    </button>
+            {/* HELP CENTER */}
+            {section === "help" && (
+              <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-[#101C35]">{lang === "vi" ? "Phím tắt" : "Keyboard Shortcuts"}</h3>
+                  <ul className="space-y-1.5 text-slate-600">
+                    <li><span className="font-mono font-semibold text-[#101C35]">Ctrl / Cmd + K</span> — {lang === "vi" ? "Mở thanh tìm kiếm & điều hướng nhanh" : "Open Command Palette"}</li>
+                    <li><span className="font-mono font-semibold text-[#101C35]">Esc</span> — {lang === "vi" ? "Đóng hộp thoại, menu Tạo mới & Copilot" : "Close drawers, modals & menus"}</li>
+                  </ul>
+                </div>
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-[#101C35]">{lang === "vi" ? "Nguyên tắc vận hành an toàn" : "Honest Operating Modes"}</h3>
+                  <p className="text-slate-600">
+                    DEMO · MANUAL · CONFIGURATION_REQUIRED · LIVE. {lang === "vi" ? "SOCIVI không tự động bật dịch vụ trả phí hoặc tự đăng LIVE khi chưa có xác nhận." : "SOCIVI never auto-enables paid services or dispatches LIVE posts without explicit approval."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* AGENCY CENTER */}
+            {section === "agency" && (
+              <div className="space-y-4 text-xs">
+                <div className="rounded-lg border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-[#101C35]">
+                    {lang === "vi" ? "Agency Center — Đa thương hiệu & Cô lập Workspace" : "Agency Center — Multi-Brand & Workspace Isolation"}
+                  </h3>
+                  <p className="mt-1 text-slate-500">
+                    {lang === "vi"
+                      ? "Chế độ Agency chỉ là tùy chọn hiển thị; máy chủ luôn kiểm tra quyền truy cập cho từng workspace."
+                      : "Agency mode is a presentation preference only; the server always enforces workspace authorization."}
+                  </p>
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {["roar-coffee-pilot", "nexo-pilot", "demo", "default"].map((ws) => (
+                      <button
+                        key={ws}
+                        type="button"
+                        onClick={() => setWorkspaceId(ws)}
+                        className={`rounded-md border p-3 text-left ${
+                          workspaceId === ws ? "border-[#101C35] bg-[#101C35] text-white" : "border-slate-200 bg-[#F8FAFC] text-[#101C35]"
+                        }`}
+                      >
+                        <div className="font-mono font-semibold">{ws}</div>
+                        <div className={`mt-0.5 text-[11px] ${workspaceId === ws ? "text-[#2DD4BF]" : "text-slate-500"}`}>
+                          Allowlisted DEMO
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                  <div>Brand: <span className="font-bold">{SOCIVI_BRAND.productName}</span></div>
-                  <div>Version: <span className="font-mono font-bold">{SOCIVI_BRAND.version}</span></div>
-                  <div>Workspace: <span className="font-mono">{workspaceId}</span></div>
-                  <div>Timezone: <span className="font-mono">{info?.timezone || SOCIVI_BRAND.defaultTimezone}</span></div>
-                  <div>Store Backend: <span className="font-mono">{info?.store?.backend || "loading..."} (schema v{info?.store?.schemaVersion || 2})</span></div>
-                  <div>Execution Mode: <span className="font-mono font-bold">{executionMode}</span></div>
-                  {info?.store?.warning && (
-                    <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
-                      {info.store.warning}
+                </div>
+              </div>
+            )}
+
+            {/* SETTINGS */}
+            {section === "settings" && (
+              <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.3 Diagnostics</h3>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSyncRepositories()}
+                        className="rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-[#101C35]"
+                      >
+                        Sync Repositories
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadBackup()}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#101C35] px-2.5 py-1 text-[11px] font-medium text-[#2DD4BF]"
+                      >
+                        <Download className="h-3 w-3" /> Backup JSON
+                      </button>
                     </div>
+                  </div>
+                  <div>Brand: <span className="font-semibold">{SOCIVI_BRAND.productName}</span></div>
+                  <div>Version: <span className="font-mono font-semibold">{SOCIVI_BRAND.version}</span></div>
+                  <div>Workspace: <span className="font-mono">{workspaceId}</span></div>
+                  <div>Store Backend: <span className="font-mono">{info?.store?.backend || "loading..."}</span></div>
+                  <div>Execution Mode: <span className="font-mono font-semibold">{executionMode}</span></div>
+                  {syncMsg && <div className="rounded border border-slate-200 bg-[#F8FAFC] p-2 text-teal-700">{syncMsg}</div>}
+                  {info?.store?.warning && (
+                    <div className="rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800">{info.store.warning}</div>
                   )}
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#101C35]">
-                      Commercial Plans ({plans.length} Tiers · billingEnabled: false)
-                    </h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">Commercial Plans ({plans.length} · billingEnabled: false)</h3>
                     <select
                       value={selectedPlanId}
                       onChange={(e) => setSelectedPlanId(e.target.value)}
-                      className="px-2 py-1 rounded-lg border border-slate-200 bg-[#F8FAFC] text-[11px] font-semibold"
+                      className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-1 text-[11px] font-medium"
                     >
                       {plans.map((p) => (
                         <option key={p.planId} value={p.planId}>{p.name}</option>
@@ -1154,14 +1459,14 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                       {Object.entries(quotaStatus.checks).map(([k, c]) => (
                         <div key={k} className="space-y-0.5">
                           <div className="flex justify-between text-[11px]">
-                            <span className="font-medium text-slate-600">{k}</span>
-                            <span className="font-mono text-[#101C35]">
+                            <span className="text-slate-600">{k}</span>
+                            <span className="font-mono tabular-nums text-[#101C35]">
                               {c.used} / {c.unlimited ? "∞" : c.limit}
                             </span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-1.5 overflow-hidden rounded bg-slate-100">
                             <div
-                              className={`h-full ${c.exceeded ? "bg-rose-500" : "bg-[#2DD4BF]"}`}
+                              className={`h-full ${c.exceeded ? "bg-red-500" : "bg-[#2DD4BF]"}`}
                               style={{ width: `${c.unlimited ? 5 : Math.max(4, c.utilizationPct)}%` }}
                             />
                           </div>
@@ -1171,23 +1476,16 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   )}
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 lg:col-span-2">
-                  <h3 className="text-sm font-bold text-[#101C35] inline-flex items-center gap-2">
-                    <HardDrive className="w-4 h-4 text-[#0D9488]" />
-                    Durable Media Storage Adapters (Paid Adapters Disabled Until Configured)
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#101C35]">
+                    <HardDrive className="h-4 w-4 text-teal-600" /> Media Storage Adapters (Paid Adapters Disabled Until Configured)
                   </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     {storageAdapters.map((ad) => (
-                      <div key={ad.id} className="p-3 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-1">
+                      <div key={ad.id} className="space-y-1 rounded-md border border-slate-200 bg-[#F8FAFC] p-3">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-[#101C35]">{ad.displayName}</span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold ${
-                              ad.enabled ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600"
-                            }`}
-                          >
-                            {ad.enabled ? "ENABLED" : "DISABLED"}
-                          </span>
+                          <span className="font-semibold text-[#101C35]">{ad.displayName}</span>
+                          <span className="font-mono text-[10px] text-slate-600">{ad.enabled ? "ENABLED" : "DISABLED"}</span>
                         </div>
                         <p className="text-[10px] text-slate-500">{ad.note}</p>
                       </div>

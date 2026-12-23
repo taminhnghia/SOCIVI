@@ -1,12 +1,15 @@
-# SOCIVI V2.2.0-rc.1 Production Checklist
+# SOCIVI Production Checklist (Updated for V2.3.0-rc.1)
 
-- [x] Version bumped cleanly to `2.2.0-rc.1` across backend, frontend, package, and health routes.
-- [x] Firebase project provisioned & `firestore.rules` deployed and lint-checked.
-- [x] Unauthenticated access restricted to allowlisted demo workspaces (`403` on arbitrary IDs).
-- [x] Billing strictly disabled (`billingEnabled: false`) across all 6 commercial tiers.
-- [x] Zero fabricated analytics (`null` / `N/A`), zero fake uploads, zero fake social connections.
-- [ ] Configure `FIREBASE_ADMIN_ENABLED=true` with service account for server-side durable Firestore.
-- [ ] Run `npm run test:emulator` in a Java 11+ CI runner.
-- [ ] Configure Cloudflare R2 or S3 credentials for direct object uploads.
-- [ ] Configure external cron / GitHub Actions / `npm run worker` for sub-daily 24/7 scheduling.
-- [ ] Complete official Meta / TikTok / YouTube / LinkedIn / Zalo OA app reviews before enabling LIVE mode.
+- [x] `package.json` renamed to `socivi` and bumped to `2.3.0-rc.1`
+- [x] Production Vite build & TypeScript/ESLint checks passing
+- [x] 69/69 automated unit, integration, smoke & E2E tests passing
+- [x] `billingEnabled: false` across all plan blueprints
+- [x] Manual Publish Assistant clearly separated from provider-verified publishing
+- [x] Non-destructive V2.2 → V2.3 lifecycle mapping & repository sync endpoint available
+- [ ] Configure `REQUIRE_BACKEND_AUTH=true` in production
+- [ ] Configure Firebase Admin service account / durable Firestore backend for LIVE publishing
+- [ ] Configure `CRON_SECRET` and external scheduler/worker (Vercel daily cron alone does not guarantee minute-level timing)
+- [ ] Configure S3 / R2 / GCS signed object storage before enabling live binary media uploads
+- [ ] Configure official OAuth credentials for Meta, TikTok, YouTube, LinkedIn, Zalo OA
+- [ ] Run `npm run test:emulator` in CI with Java 11+
+- [ ] Execute rollback check against baseline commit `0565bbf0850284bd017ed92cd3b9d318f6a72b29`

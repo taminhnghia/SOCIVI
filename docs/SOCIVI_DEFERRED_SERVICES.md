@@ -1,12 +1,13 @@
-# Deferred & Configuration-Required Services
+# SOCIVI Deferred Services (`billingEnabled: false`)
 
-SOCIVI V2.2.0-rc.1 never automatically activates paid external services.
+The following external services remain intentionally disabled / `CONFIGURATION_REQUIRED` so no paid charges or fake live connections occur automatically:
 
-| Service | Default State | Required Configuration |
-| :--- | :--- | :--- |
-| Cloud Object Storage (R2 / S3 / Firebase Storage) | Disabled (`local_meta`) | Bucket endpoint, region, bucket name, access keys |
-| Firebase Admin SDK (server-side Firestore) | Opt-in disabled | `FIREBASE_ADMIN_ENABLED=true` + service account |
-| Official Social APIs (Meta, TikTok, YouTube, LinkedIn, Zalo OA, Threads, X, Pinterest, Telegram, WordPress) | `CONFIGURATION_REQUIRED` | Official OAuth App credentials & review approval |
-| External AI Video/Image Rendering | Disabled | Provider API key (never auto-invoked) |
-| SaaS Billing & Subscriptions | `billingEnabled: false` | Deferred until internal pilot completes |
-| 24/7 Continuous Scheduler | Daily cron on Vercel | External cron / GitHub Actions / `npm run worker` |
+| Service | Status | Activation Requirement |
+| --- | --- | --- |
+| Cloud Object Storage (S3 / Cloudflare R2 / GCS) | `CONFIGURATION_REQUIRED` | Bucket credentials & CORS rules |
+| Cloud Video Rendering | `CONFIGURATION_REQUIRED` | External render worker API & billing opt-in |
+| Official Social Publishing OAuth (Meta, TikTok, YouTube, LinkedIn, Zalo OA, X, Threads, Pinterest, Telegram, WordPress) | `CONFIGURATION_REQUIRED` | Approved developer app keys & OAuth tokens |
+| Google Sheets / Drive Live Sync | `CONFIGURATION_REQUIRED` | Google OAuth client scopes |
+| Dedicated 24/7 Minute-Level Cron Worker | `CONFIGURATION_REQUIRED` | External worker host (`npm run worker`) + `CRON_SECRET` |
+| Paid AI Model Calls (Gemini text/TTS) | `CONFIGURATION_REQUIRED` | Server-side `GEMINI_API_KEY` |
+| Live Commercial Billing | `PLANNED` | Explicit merchant activation (`billingEnabled` stays `false`) |

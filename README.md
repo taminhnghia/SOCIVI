@@ -1,47 +1,50 @@
-# SOCIVI (`2.2.0-rc.1`) — Autonomous AI Social & Business Growth OS
+# SOCIVI V2.3.0-rc.1 — Unified Social & Content OS
 
-*One Platform. Infinite Possibilities.* — *Create. Automate. Publish. Convert.* (*Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.*)
+**One Platform. Infinite Possibilities.**
+*Create. Automate. Publish. Convert.* · *Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.*
 
-Nền tảng hợp nhất quản trị nội dung AI với 10 repositories / 15 collections (Firestore, Local JSON, Demo Memory), 12 vai trò RBAC, Media Storage SigV4 (R2 / S3 / Firebase Storage), Scheduler 2.0 + Worker độc lập (`npm run worker`), Creative Studio (Canvas PNG + SRT), Flow Studio (**34 templates**), **10 AI Agents** có kiểm soát phê duyệt, **15 TIM Ecosystem Contracts**, pilot cô lập `roar-coffee-pilot` và `nexo-pilot` (`DEMO` mode), cùng 6 cấu trúc gói SaaS (`billingEnabled: false`).
+- **Package:** `socivi` (`2.3.0-rc.1`, renamed from `socialflow` after compatibility audit)
+- **Repository:** https://github.com/taminhnghia/SOCIVI.git
+- **Production URL:** https://socivi.vercel.app/
+- **Baseline:** `2.2.0-rc.1` (reviewed commit `0565bbf0850284bd017ed92cd3b9d318f6a72b29`)
+- **Brand Colors (Flat, Zero Gradients):** Navy `#101C35` · Teal `#2DD4BF` · Indigo `#6366F1` · Light `#F8FAFC`
+- **Billing Safety:** `billingEnabled: false` (no paid services auto-activated)
 
-## Cài đặt & Chạy local
+## What's New in V2.3.0-rc.1 (MP21–MP30)
+
+- **MP21 Unified UX & Navigation:** 8 intention-based primary workspaces + 4 Administration items, persistent Universal Create menu, Command Palette (`Ctrl/Cmd+K`), breadcrumbs, favorites, recent items, legacy route aliases, and 3 presentation-only Experience Modes (`Simple`, `Professional`, `Agency`).
+- **MP22 Smart Onboarding & Command Center:** Progressive 5-step onboarding wizard (no external API credentials needed) and task-oriented Home Command Center with accurate setup checklist progress and actionable cards.
+- **MP23 Unified Content Hub:** 6 views (List, Kanban, Calendar, Grid, Spreadsheet, Timeline), canonical lifecycle (`IDEA → DRAFT → IN_REVIEW → APPROVED → SCHEDULED → PUBLISHING → PUBLISHED` + exception states), saved filters, bulk approve/archive, duplicate, and Content Detail Workspace drawer.
+- **MP24 Magic Upload 3.0:** Fuzzy content-code matching with confidence indicators and ambiguity flagging, reusable import templates, batch dry-run validation, and ROAR Coffee Journey 150-content / 450-image acceptance dry-run fixture.
+- **MP25 Creative Studio & Brand DNA:** Integrated Content/Image/Video studio with deterministic, explainable Brand DNA quality scoring (no arbitrary AI scores).
+- **MP26 OnePost 3.0:** Three-stage publisher (`Compose → Destinations & Preview → Publish / Schedule`), derived Provider Capability Matrix, and Manual Publish Assistant (`manual_reported` distinctly separated from provider-verified publishing).
+- **MP27 Automation Studio, AI Workforce & Copilot:** Simple `WHEN → CONDITION → ACTION` builder alongside Advanced Flow Builder (34 templates), 10 governed AI roles with pause/resume, and a global local rule-based Copilot drawer.
+- **MP28 Social Inbox, CRM & Honest Analytics:** Unified Growth Hub integration and `N/A` reporting for unmeasured metrics.
+- **MP29 TIM Ecosystem & Pilots:** 15 ecosystem contracts and strictly isolated `roar-coffee-pilot` (`CJ000–CJ150`) and `nexo-pilot` (`NX`) DEMO workspaces.
+- **MP30 Technical Hardening:** Non-destructive repository sync bridge, worker heartbeat endpoints, midnight-crossing quiet hours checks, and V2.3 regression suite.
+
+## Commands
+
 ```bash
-npm ci
-cp .env.example .env
-npm run dev
+npm run dev          # Express + Vite dev server (port 3000)
+npm run build        # Production Vite build
+npm run lint         # ESLint firestore.rules + tsc --noEmit
+npm run worker       # Standalone scheduler worker
+npm run test:v23     # SOCIVI V2.3 regression & 150-item acceptance tests
+npm run test:smoke   # Server boot & health smoke test
+npm run test:e2e     # Live HTTP E2E flow (port 3098)
 ```
 
-## Chạy Worker độc lập (ngoài Vercel)
-```bash
-SCHEDULER_MODE=dedicated-worker npm run worker
-```
+## Documentation Index (`/docs`)
 
-## Kiểm thử & Build
-```bash
-npm run typecheck
-npm run lint
-npm run test:v22
-npm run test:v21
-npm run test:socivi
-npm run test:mp02
-npm test
-npm run test:v13
-npm run test:integration
-npm run test:smoke
-npm run test:e2e
-npm run build
-```
-
-## Tài liệu SOCIVI V2.2
-- `docs/SOCIVI_ARCHITECTURE_V22.md`
-- `docs/SOCIVI_FEATURE_MATRIX_V22.md`
-- `docs/SOCIVI_TEST_REPORT_V22.md`
-- `docs/SOCIVI_SECURITY_AUDIT.md`
-- `docs/SOCIVI_FIRESTORE_SETUP.md`
-- `docs/SOCIVI_MEDIA_STORAGE_SETUP.md`
-- `docs/SOCIVI_SCHEDULER_SETUP.md`
-- `docs/SOCIVI_SOCIAL_CONNECTION_GUIDE.md`
-- `docs/SOCIVI_ROAR_PILOT.md`
-- `docs/SOCIVI_NEXO_PILOT.md`
-- `docs/SOCIVI_PRODUCTION_CHECKLIST.md`
-- `docs/SOCIVI_DEFERRED_SERVICES.md`
+- `SOCIVI_ARCHITECTURE_V23.md`
+- `SOCIVI_UX_FLOW_V23.md`
+- `SOCIVI_NAVIGATION_MAP_V23.md`
+- `SOCIVI_FEATURE_MATRIX_V23.md`
+- `SOCIVI_DATA_MODEL_V23.md`
+- `SOCIVI_SECURITY_AUDIT_V23.md`
+- `SOCIVI_TEST_REPORT_V23.md`
+- `SOCIVI_PRODUCTION_CHECKLIST.md`
+- `SOCIVI_DEFERRED_SERVICES.md`
+- `SOCIVI_ROAR_PILOT.md`
+- `SOCIVI_NEXO_PILOT.md`

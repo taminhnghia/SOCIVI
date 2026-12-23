@@ -254,7 +254,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.2.0-rc.1",
+    version: "2.3.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -282,7 +282,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.2.0-rc.1",
+    version: "2.3.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,

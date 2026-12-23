@@ -71,8 +71,12 @@ import {
   summarizeAttributionHonest,
 } from "../services/socialCommerceService";
 import { platformRouter } from "./platformRoutes";
+import { sociviV23Router } from "./sociviV23Routes";
 
 export const sociviRouter = express.Router();
+
+// Mount V2.3 Unified Experience & Hardening routes under /api/socivi/v23
+sociviRouter.use("/v23", sociviV23Router);
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
@@ -85,8 +89,8 @@ sociviRouter.get("/info", (req, res) => {
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({
     brand: "SOCIVI",
-    product: "SOCIVI AI Social Automation OS",
-    version: "2.2.0-rc.1",
+    product: "SOCIVI Unified Social & Content OS",
+    version: "2.3.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -322,7 +326,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.2.0-rc.1",
+    version: "2.3.0-rc.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,

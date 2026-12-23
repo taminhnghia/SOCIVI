@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-22T18:29:41.620Z",
-  "lastSuccessfulExecution": "2026-12-22T18:29:41.620Z",
+  "lastCronExecution": "2026-12-23T02:11:36.879Z",
+  "lastSuccessfulExecution": "2026-12-23T02:11:36.879Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,28 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-22T18:29:41.620Z",
-      "lastSuccessfulCronAt": "2026-12-22T18:29:41.620Z",
+      "lastSweepAt": "2026-12-23T02:11:36.879Z",
+      "lastSuccessfulCronAt": "2026-12-23T02:11:36.879Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1797991776878-o8td",
+          "timestamp": "02:09:36",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 08:00] Kích hoạt: Bắn Bản Tin Điều Hành CEO về Telegram / Zalo."
+        },
+        {
+          "id": "clog-1797991776878-ug5w",
+          "timestamp": "02:09:36",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 07:30] Kích hoạt: Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ."
+        },
         {
           "id": "clog-1797901219151-akhe",
           "timestamp": "01:00:19",
@@ -86,9 +100,9 @@
           "labelVi": "Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ",
           "labelEn": "Lock overnight roast batch & generate recurring B2B orders",
           "enabled": true,
-          "lastRunDate": "2026-12-22",
-          "lastRunAt": "2026-12-22T00:56:49.145Z",
-          "runCount": 2
+          "lastRunDate": "2026-12-23",
+          "lastRunAt": "2026-12-23T02:09:36.877Z",
+          "runCount": 3
         },
         {
           "id": "ceo_digest_0800",
@@ -96,9 +110,9 @@
           "labelVi": "Bắn Bản Tin Điều Hành CEO về Telegram / Zalo",
           "labelEn": "Push 08:00 Morning CEO Briefing to Telegram / Zalo",
           "enabled": true,
-          "lastRunDate": "2026-12-22",
-          "lastRunAt": "2026-12-22T01:00:19.151Z",
-          "runCount": 2
+          "lastRunDate": "2026-12-23",
+          "lastRunAt": "2026-12-23T02:09:36.877Z",
+          "runCount": 3
         },
         {
           "id": "social_growth_1200",
