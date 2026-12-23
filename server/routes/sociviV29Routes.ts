@@ -4,6 +4,8 @@
  */
 import express from "express";
 import { createRateLimiter, resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
+import { getAuthContext } from "../middleware/authMiddleware";
+import { requireInternalWorkerAuth, type WorkerAuthResult } from "../middleware/workerAuth";
 import { defaultV29Store } from "../persistence/v29DurableStore";
 import {
   V29_VERSION,
@@ -58,6 +60,15 @@ sociviV29Router.use((req, res, next) => {
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
+}
+
+/**
+ * MP116: Always derive actor identity from verified server-side session,
+ * NEVER from client-supplied `body.actor` or `body.approver`.
+ */
+function resolveVerifiedActor(req: express.Request): string {
+  const ctx = getAuthContext(req);
+  return ctx ? ctx.member.email : "preview-demo-operator";
 }
 
 // ─── MP115: Production Health Endpoint ──────────────────────────────────────
@@ -165,6 +176,8 @@ sociviV29Router.post("/queue/schedule", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
+  // MP116: Never trust client-supplied requireApproved / requireVerifiedAccount flags.
+  // Approval and verified-account checks are ALWAYS enforced server-side.
   const result = await enqueueV29PublishJob({
     workspaceId: ws,
     contentId: typeof body.contentId === "string" ? body.contentId : "",
@@ -174,33 +187,35 @@ sociviV29Router.post("/queue/schedule", async (req, res) => {
     timezone: typeof body.timezone === "string" ? body.timezone : undefined,
     firstComment: typeof body.firstComment === "string" ? body.firstComment : undefined,
     utmUrl: typeof body.utmUrl === "string" ? body.utmUrl : null,
-    requireApproved: Boolean(body.requireApproved),
-    requireVerifiedAccount: Boolean(body.requireVerifiedAccount),
+    requireApproved: true,
+    requireVerifiedAccount: true,
   });
   res.status(result.ok ? 201 : 400).json(result);
 });
 
-sociviV29Router.post("/queue/:jobId/lease", async (req, res) => {
+sociviV29Router.post("/queue/:jobId/lease", requireInternalWorkerAuth({ requireReplayHeaders: true }), async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
+  const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const result = await acquireV29Lease(
     ws,
     String(req.params.jobId || ""),
-    typeof body.workerId === "string" && body.workerId ? body.workerId : "worker-default",
-    Number(body.leaseMs ?? 60_000),
+    worker.workerPrincipal,
+    Math.min(Math.max(Number(body.leaseMs ?? 60_000), 5_000), 300_000),
   );
   res.status(result.ok ? 200 : 409).json(result);
 });
 
-sociviV29Router.post("/queue/:jobId/fail", async (req, res) => {
+sociviV29Router.post("/queue/:jobId/fail", requireInternalWorkerAuth({ requireReplayHeaders: true }), async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
+  const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const result = await recordV29AttemptFailure({
     workspaceId: ws,
     jobId: String(req.params.jobId || ""),
-    workerId: String(body.workerId || ""),
+    workerId: worker.workerPrincipal,
     fencingToken: Number(body.fencingToken ?? -1),
     errorMessage: String(body.errorMessage || "Unknown error"),
     uncertainOutcome: Boolean(body.uncertainOutcome),
@@ -209,17 +224,29 @@ sociviV29Router.post("/queue/:jobId/fail", async (req, res) => {
   res.status(result.ok ? 200 : 409).json(result);
 });
 
-sociviV29Router.post("/queue/:jobId/confirm", async (req, res) => {
+sociviV29Router.post("/queue/:jobId/confirm", requireInternalWorkerAuth({ requireReplayHeaders: true }), async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
+  const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
   const body = (req.body ?? {}) as Record<string, unknown>;
+  // MP116: Forged client claims are rejected. Only authenticated internal workers
+  // can confirm publishing with a real external post ID and active fencing token.
+  if (body.verifiedByProvider === true || body.authorizedReconciler === true) {
+    await defaultV29Store.put(ws, "auditEvents", {
+      id: `aud_sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      workspaceId: ws,
+      action: "security.forged_claim_ignored",
+      targetId: String(req.params.jobId || ""),
+      detail: `Client-supplied verification flags ignored; derived from worker principal ${worker.workerPrincipal}.`,
+    });
+  }
   const result = await confirmV29PublishSuccess({
     workspaceId: ws,
     jobId: String(req.params.jobId || ""),
     externalPostId: String(body.externalPostId || ""),
-    verifiedByProvider: Boolean(body.verifiedByProvider),
-    authorizedReconciler: Boolean(body.authorizedReconciler),
-    workerId: typeof body.workerId === "string" ? body.workerId : undefined,
+    verifiedByProvider: worker.authSource === "worker_secret",
+    authorizedReconciler: false,
+    workerId: worker.workerPrincipal,
     fencingToken: body.fencingToken !== undefined ? Number(body.fencingToken) : undefined,
   });
   res.status(result.ok ? 200 : 400).json(result);
@@ -268,7 +295,7 @@ sociviV29Router.post("/studio/bulk-approve", (req, res) => {
   if (!ws) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
   const ids = Array.isArray(body.contentIds) ? body.contentIds.map(String) : [];
-  res.json(bulkApproveWorkspaceContent(ws, ids, String(body.actor || "operator")));
+  res.json(bulkApproveWorkspaceContent(ws, ids, resolveVerifiedActor(req)));
 });
 
 // ─── MP106: AI Content Factory 4.0 ──────────────────────────────────────────
@@ -385,11 +412,10 @@ sociviV29Router.post("/workflows/runs", async (req, res) => {
 sociviV29Router.post("/workflows/runs/:runId/approve-resume", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
-  const body = (req.body ?? {}) as Record<string, unknown>;
   const result = await resumeV29WorkflowAfterApproval(
     ws,
     String(req.params.runId || ""),
-    String(body.approver || "operator"),
+    resolveVerifiedActor(req),
   );
   res.status(result.ok ? 200 : 400).json(result);
 });

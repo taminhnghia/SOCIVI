@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-23T12:07:46.551Z",
-  "lastSuccessfulExecution": "2026-12-23T12:07:46.551Z",
+  "lastCronExecution": "2026-12-23T13:08:14.148Z",
+  "lastSuccessfulExecution": "2026-12-23T13:08:14.148Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,21 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-23T12:07:46.551Z",
-      "lastSuccessfulCronAt": "2026-12-23T12:07:46.551Z",
+      "lastSweepAt": "2026-12-23T13:08:14.148Z",
+      "lastSuccessfulCronAt": "2026-12-23T13:08:14.148Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1798030934092-g67d",
+          "timestamp": "13:02:14",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 20:00] Kích hoạt: Gửi chăm sóc +3 ngày xin đánh giá 5 sao & Tái chế bài Evergreen."
+        },
         {
           "id": "clog-1798020977028-vswy",
           "timestamp": "10:16:17",
@@ -154,9 +161,9 @@
           "labelVi": "Gửi chăm sóc +3 ngày xin đánh giá 5 sao & Tái chế bài Evergreen",
           "labelEn": "Dispatch +3d post-delivery review loop & recycle Evergreen posts",
           "enabled": true,
-          "lastRunDate": null,
-          "lastRunAt": null,
-          "runCount": 0
+          "lastRunDate": "2026-12-23",
+          "lastRunAt": "2026-12-23T13:02:14.090Z",
+          "runCount": 1
         }
       ]
     }
