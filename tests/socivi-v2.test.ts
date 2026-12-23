@@ -187,23 +187,23 @@ test("SOCIVI-5: Flow Studio AI Mode, 30 templates, 8 AI Agents, 19 Universal Con
   assert.deepEqual(aiFlow.validationErrors, []);
   assert.ok(aiFlow.workflow.nodes.some((n) => n.type === "approval"));
 
-  assert.equal(WORKFLOW_TEMPLATES.length, 30);
+  assert.equal(WORKFLOW_TEMPLATES.length, 34);
   for (const tpl of WORKFLOW_TEMPLATES) {
     const wf = instantiateTemplate(tpl.templateId, "ws-tpl", "default");
     assert.ok(wf);
     assert.deepEqual(validateWorkflowDefinition(wf), []);
   }
 
-  assert.equal(SOCIVI_AI_AGENTS.length, 8);
+  assert.equal(SOCIVI_AI_AGENTS.length, 10);
   assert.equal(SOCIVI_AI_AGENTS.every((a) => a.autonomousPublishAllowed === false), true);
   assert.equal(UNIVERSAL_CONNECT_ADAPTERS.length, 19);
-  assert.equal(SOCIVI_ECOSYSTEM_CONTRACTS.length, 10);
+  assert.equal(SOCIVI_ECOSYSTEM_CONTRACTS.length, 15);
   assert.equal(SOCIVI_COMMERCIAL_PLANS.find((p) => p.planId === "professional")?.active, false);
 });
 
 test("SOCIVI-6: Brand Brain compliance, Campaign Autopilot, ROAR V2.0 Pilot & Brand Config", () => {
   assert.equal(SOCIVI_BRAND.name, "SOCIVI");
-  assert.equal(SOCIVI_BRAND.version, "2.1.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.2.0-rc.1");
   assert.equal(SOCIVI_BRAND.colors.primary, "#101C35");
   assert.equal(SOCIVI_BRAND.colors.accent, "#2DD4BF");
 

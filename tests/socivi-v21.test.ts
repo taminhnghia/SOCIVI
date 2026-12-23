@@ -84,7 +84,7 @@ test("V2.1 workspaceGuard: enforces 401 when REQUIRE_BACKEND_AUTH=true and denie
     process.env.REQUIRE_BACKEND_AUTH = "false";
     const preview = verifyWorkspaceAccess(mockRequest({ headers: { "x-workspace-id": "roar-coffee-pilot" } }));
     assert.equal(preview.ok, true);
-    if (preview.ok) assert.equal(preview.tenantMode, "preview_unauthenticated");
+    if (preview.ok) assert.equal(preview.tenantMode, "preview_allowlisted_demo");
 
     // Authenticated non-super_admin cannot override workspace via header/query/body
     const suffix = Date.now();
@@ -363,7 +363,7 @@ test("V2.1 media storage adapters: paid disabled until configured, MIME/SHA-256/
     assert.equal(r2.paidService, true);
     assert.equal(r2.enabled, false);
 
-    const bytes = new TextEncoder().encode("socivi-media-check");
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode("socivi-media-check")]);
     const validHash = crypto.createHash("sha256").update(bytes).digest("hex");
     assert.equal(
       validateMediaAssetUpload({
@@ -411,7 +411,7 @@ test("V2.1 SaaS plans, AI agents, ecosystem events, and ROAR/NEXO Pilot specs", 
   assert.equal(quota.anyExceeded, true);
   assert.equal(quota.checks.brands.exceeded, true);
 
-  assert.equal(SOCIVI_AI_AGENTS.length, 8);
+  assert.equal(SOCIVI_AI_AGENTS.length, 10);
   assert.ok(SOCIVI_AI_AGENTS.every((a) => a.autonomousPublishAllowed === false));
   assert.equal(SOCIVI_BUSINESS_EVENTS.length, 9);
 

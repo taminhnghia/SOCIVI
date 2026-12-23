@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 test("E2E V1.3: Server routes cover social hub, demo publish, inbox webhook, KB approve, AI sales, and daily briefing", async () => {
   const port = "3098";
   const base = `http://127.0.0.1:${port}`;
-  const wsHeaders = { "Content-Type": "application/json", "x-workspace-id": "ws-e2e-v13" };
+  const wsHeaders = { "Content-Type": "application/json", "x-workspace-id": "demo" };
 
   const child = spawn("./node_modules/.bin/tsx", ["server.ts"], {
     env: { ...process.env, PORT: port, NODE_ENV: "production" },
@@ -25,7 +25,7 @@ test("E2E V1.3: Server routes cover social hub, demo publish, inbox webhook, KB 
         const res = await fetch(`${base}/api/health`);
         if (res.status === 200) {
           const data = (await res.json()) as { version?: string };
-          assert.equal(data.version, "2.1.0-rc.1");
+          assert.equal(data.version, "2.2.0-rc.1");
           ready = true;
           break;
         }

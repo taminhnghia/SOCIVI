@@ -107,7 +107,7 @@ test("SF-MP02 2: 30-node catalog, safe expression helpers & SSRF URL blocking", 
 });
 
 test("SF-MP02 3: All 30 workflow templates instantiate & pass validation", () => {
-  assert.equal(WORKFLOW_TEMPLATES.length, 30);
+  assert.equal(WORKFLOW_TEMPLATES.length, 34);
   for (const tpl of WORKFLOW_TEMPLATES) {
     const wf = instantiateTemplate(tpl.templateId, "ws-tpl-test", "default");
     assert.ok(wf, `Failed to instantiate ${tpl.templateId}`);
@@ -283,7 +283,7 @@ test("SF-MP02 6: ROAR Coffee Pilot, 8 Ecosystem Adapters & 11 Social Providers",
     assert.equal(ROAR_CONTENT_SERIES.length, 9);
     assert.ok(pilot.contentItems.length >= 6);
 
-    assert.equal(ECOSYSTEM_CATALOG.length, 8);
+    assert.equal(ECOSYSTEM_CATALOG.length, 15);
     const key = generateScopedApiKey("SANDBOX");
     assert.ok(key.rawKey.startsWith("sf_sbx_"));
     assert.equal(

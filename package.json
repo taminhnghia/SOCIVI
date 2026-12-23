@@ -1,7 +1,7 @@
 {
   "name": "socialflow",
   "private": true,
-  "version": "2.1.0-rc.1",
+  "version": "2.2.0-rc.1",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
+    "worker": "tsx server/scheduler/worker.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
@@ -19,6 +20,7 @@
     "test:mp02": "NODE_ENV=test tsx --test tests/sf-mp02.test.ts",
     "test:socivi": "NODE_ENV=test tsx --test tests/socivi-v2.test.ts",
     "test:v21": "NODE_ENV=test tsx --test tests/socivi-v21.test.ts",
+    "test:v22": "NODE_ENV=test tsx --test tests/socivi-v22.test.ts",
     "test:integration": "NODE_ENV=test tsx --test tests/integration/firestoreQueue.integration.test.ts",
     "test:emulator": "tsx --test tests/emulator/firestoreQueue.emulator.test.ts",
     "test:smoke": "tsx --test tests/smoke/serverSmoke.test.ts",

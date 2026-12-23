@@ -24,6 +24,7 @@ import {
   SOCIVI_COMMERCIAL_PLANS,
   SOCIVI_ECOSYSTEM_CONTRACTS,
   UNIVERSAL_CONNECT_ADAPTERS,
+  buildAiDailyBriefing,
   buildCampaignAutopilotPlan,
   checkBrandCompliance,
   checkWorkspaceQuota,
@@ -31,10 +32,44 @@ import {
 import {
   ROAR_CONTENT_CODES,
   ROAR_CONTENT_SERIES,
+  ROAR_NUTRITION_SERIES_CODE,
   ROAR_PILOT_WORKSPACE_ID,
   ROAR_THREE_IMAGE_SPEC,
   seedRoarCoffeePilot,
+  validateCoffeeJourneySpec,
 } from "../services/roarCoffeePilot";
+import { NEXO_CONTENT_SERIES, NEXO_PILOT_WORKSPACE_ID, seedNexoPilot } from "../services/nexoPilot";
+import {
+  SOCIVI_COLLECTIONS,
+  defaultRepositoryBundle,
+  executeSchemaMigration,
+} from "../persistence/repositories";
+import {
+  LOCAL_BROWSER_PREP_DISCLOSURE,
+  createMediaStorageProvider,
+  findOrphanMediaAssets,
+  organizeMediaFilename,
+} from "../services/mediaStorageAdapters";
+import {
+  SELECTABLE_SCHEDULER_MODES,
+  getSchedulerPauseState,
+  setSchedulerPaused,
+} from "../scheduler/schedulerAdapter";
+import {
+  buildManualPublishPackage,
+  getProviderCapabilitySummary,
+} from "../integrations/social/extendedProviders";
+import {
+  CREATIVE_ASPECT_PRESETS,
+  CREATIVE_BRAND_KITS,
+  buildCreativePrompts,
+  buildVideoStoryboard,
+} from "../services/creativeStudioService";
+import {
+  buildUtmUrl,
+  evaluateLeadSla,
+  summarizeAttributionHonest,
+} from "../services/socialCommerceService";
 import { platformRouter } from "./platformRoutes";
 
 export const sociviRouter = express.Router();
@@ -51,7 +86,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI AI Social Automation OS",
-    version: "2.1.0-rc.1",
+    version: "2.2.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -234,7 +269,7 @@ sociviRouter.get("/quotas", (req, res) => {
   );
 });
 
-// ─── ROAR Coffee & NEXO Pilot V2.1 ──────────────────────────────────────────
+// ─── ROAR Coffee & NEXO Pilots V2.2 ─────────────────────────────────────────
 sociviRouter.post("/pilot/roar/seed", (_req, res) => {
   const bucket = seedRoarCoffeePilot(defaultPlatformStore);
   res.json({
@@ -242,10 +277,316 @@ sociviRouter.post("/pilot/roar/seed", (_req, res) => {
     executionMode: bucket.settings.executionMode,
     series: ROAR_CONTENT_SERIES,
     codes: ROAR_CONTENT_CODES,
+    nutritionSeriesCode: ROAR_NUTRITION_SERIES_CODE,
     threeImageSpec: ROAR_THREE_IMAGE_SPEC,
     contentCount: bucket.contentItems.length,
     mediaCount: bucket.mediaAssets.length,
   });
+});
+
+sociviRouter.post("/pilot/roar/validate-coffee-journey", (req, res) => {
+  const body = req.body as {
+    contentCode?: string;
+    captionVi?: string;
+    mediaRatios?: string[];
+    websiteUrl?: string;
+    hasNextPostTeaser?: boolean;
+  };
+  res.json(
+    validateCoffeeJourneySpec({
+      contentCode: String(body.contentCode || "CJ001"),
+      captionVi: String(body.captionVi || ""),
+      mediaRatios: Array.isArray(body.mediaRatios) ? body.mediaRatios.map(String) : [],
+      websiteUrl: body.websiteUrl,
+      hasNextPostTeaser: body.hasNextPostTeaser,
+    }),
+  );
+});
+
+sociviRouter.post("/pilot/nexo/seed", (_req, res) => {
+  const bucket = seedNexoPilot(defaultPlatformStore);
+  res.json({
+    workspaceId: NEXO_PILOT_WORKSPACE_ID,
+    isolatedFromRoar: true,
+    executionMode: bucket.settings.executionMode,
+    series: NEXO_CONTENT_SERIES,
+    contentCount: bucket.contentItems.length,
+    mediaCount: bucket.mediaAssets.length,
+    approvedPostsPerDay: 2,
+  });
+});
+
+// ─── MP11: Durable Repositories & Schema Migration ──────────────────────────
+sociviRouter.get("/repositories/status", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  res.json({
+    workspaceId: ws,
+    version: "2.2.0-rc.1",
+    backend: {
+      backend: defaultRepositoryBundle.backend,
+      durable: defaultRepositoryBundle.durable,
+      liveExecutionAllowed: defaultRepositoryBundle.liveExecutionAllowed,
+      configurationWarning: defaultRepositoryBundle.configurationWarning,
+    },
+    collections: [...SOCIVI_COLLECTIONS],
+  });
+});
+
+sociviRouter.post("/repositories/migrate", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const body = req.body as { fromVersion?: number; toVersion?: number; dryRun?: boolean };
+  const fromVersion = Number(body.fromVersion ?? 2);
+  const toVersion = Number(body.toVersion ?? 3);
+  const dryRun = body.dryRun !== false;
+  const sourceDocs = bucket.contentItems.map((c) => ({ ...c })) as Array<Record<string, unknown>>;
+  const result = executeSchemaMigration({
+    sourceDocs,
+    fromVersion,
+    toVersion,
+    dryRun,
+  });
+  res.json({
+    plan: result.plan,
+    docsCount: result.migratedDocs.length,
+    backupCount: result.backupSnapshot.length,
+  });
+});
+
+// ─── MP12: Media Storage Provider & Smart Organizer ─────────────────────────
+sociviRouter.get("/media-storage/status", async (_req, res) => {
+  const provider = createMediaStorageProvider("local_meta");
+  const health = await provider.checkConnection();
+  res.json({
+    provider: health,
+    browserPrepDisclosure: LOCAL_BROWSER_PREP_DISCLOSURE,
+  });
+});
+
+sociviRouter.post("/media-storage/create-upload-url", async (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const body = req.body as {
+    filename?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    checksumSha256?: string;
+  };
+  if (!body.filename || !body.mimeType) {
+    res.status(400).json({ error: "filename and mimeType are required." });
+    return;
+  }
+  const provider = createMediaStorageProvider("local_meta");
+  const result = await provider.createUploadUrl({
+    workspaceId: ws,
+    filename: body.filename,
+    mimeType: body.mimeType,
+    sizeBytes: Number(body.sizeBytes ?? 0),
+    checksumSha256: body.checksumSha256,
+  });
+  res.status(result.status === "ready" ? 200 : 202).json(result);
+});
+
+sociviRouter.post("/media-storage/confirm-upload", async (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const body = req.body as {
+    objectKey?: string;
+    expectedSha256?: string;
+    sizeBytes?: number;
+  };
+  if (!body.objectKey) {
+    res.status(400).json({ error: "objectKey is required." });
+    return;
+  }
+  const provider = createMediaStorageProvider("local_meta");
+  const result = await provider.confirmUpload({
+    objectKey: body.objectKey,
+    expectedSha256: body.expectedSha256,
+    sizeBytes: Number(body.sizeBytes ?? 0),
+  });
+  res.status(result.ok ? 200 : 400).json(result);
+});
+
+sociviRouter.post("/media-storage/organize", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const body = req.body as { filenames?: string[] };
+  const names = Array.isArray(body.filenames) && body.filenames.length > 0
+    ? body.filenames.map(String)
+    : bucket.mediaAssets.map((a) => a.filename);
+  const organized = names.map((fn) => organizeMediaFilename(fn));
+  const orphanAssets = findOrphanMediaAssets(bucket.mediaAssets);
+  res.json({
+    workspaceId: ws,
+    organized,
+    orphanCount: orphanAssets.length,
+    orphanAssets: orphanAssets.map((a) => ({ assetId: a.assetId, filename: a.filename })),
+  });
+});
+
+// ─── MP13: Scheduler 2.0 Modes & Pause/Resume ───────────────────────────────
+sociviRouter.get("/scheduler/modes", (_req, res) => {
+  res.json({
+    modes: SELECTABLE_SCHEDULER_MODES,
+    pauseState: getSchedulerPauseState(),
+  });
+});
+
+sociviRouter.post("/scheduler/pause", (req, res) => {
+  const reason = typeof (req.body as { reason?: unknown }).reason === "string"
+    ? (req.body as { reason: string }).reason
+    : "Paused via SOCIVI Command Center";
+  res.json({ pauseState: setSchedulerPaused(true, reason) });
+});
+
+sociviRouter.post("/scheduler/resume", (_req, res) => {
+  res.json({ pauseState: setSchedulerPaused(false) });
+});
+
+// ─── MP14: Manual Publish Fallback & Capability Detection ───────────────────
+sociviRouter.post("/publisher/manual-package", (req, res) => {
+  const body = req.body as {
+    contentCode?: string;
+    channel?: string;
+    title?: string;
+    caption?: string;
+    hashtags?: string[];
+    mediaFilenames?: string[];
+    ctaLink?: string | null;
+    scheduledHint?: string | null;
+  };
+  if (!body.channel || !body.caption) {
+    res.status(400).json({ error: "channel and caption are required." });
+    return;
+  }
+  res.json(
+    buildManualPublishPackage({
+      contentCode: body.contentCode || "POST001",
+      channel: body.channel,
+      title: body.title,
+      caption: body.caption,
+      hashtags: body.hashtags,
+      mediaFilenames: body.mediaFilenames,
+      ctaLink: body.ctaLink,
+      scheduledHint: body.scheduledHint,
+    }),
+  );
+});
+
+sociviRouter.get("/publisher/capability/:providerId", (req, res) => {
+  res.json(getProviderCapabilitySummary(req.params.providerId));
+});
+
+// ─── MP15: Creative Studio ──────────────────────────────────────────────────
+sociviRouter.get("/creative-studio/presets", (_req, res) => {
+  res.json({
+    aspectPresets: CREATIVE_ASPECT_PRESETS,
+    brandKits: CREATIVE_BRAND_KITS,
+  });
+});
+
+sociviRouter.post("/creative-studio/storyboard", (req, res) => {
+  const body = req.body as Partial<Parameters<typeof buildVideoStoryboard>[0]>;
+  if (!body.title || !body.brandName) {
+    res.status(400).json({ error: "title and brandName are required." });
+    return;
+  }
+  res.json(
+    buildVideoStoryboard({
+      title: body.title,
+      brandName: body.brandName,
+      keyMessage: body.keyMessage || body.title,
+      ctaText: body.ctaText || "Learn more today",
+      language: body.language,
+      aspectRatio: body.aspectRatio,
+      sceneCount: body.sceneCount,
+      sceneDurationSec: body.sceneDurationSec,
+    }),
+  );
+});
+
+sociviRouter.post("/creative-studio/prompts", (req, res) => {
+  const body = req.body as Partial<Parameters<typeof buildCreativePrompts>[0]>;
+  res.json(
+    buildCreativePrompts({
+      brandName: body.brandName || "SOCIVI",
+      productOrTopic: body.productOrTopic || "Product Story",
+      pillar: body.pillar || "Education",
+      aspectRatio: body.aspectRatio,
+      palette: body.palette,
+    }),
+  );
+});
+
+// ─── MP17: AI Daily Briefing ────────────────────────────────────────────────
+sociviRouter.get("/agents/daily-briefing", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  const orphanMediaCount = findOrphanMediaAssets(bucket.mediaAssets).length;
+  res.json(
+    buildAiDailyBriefing({
+      workspaceId: ws,
+      contentCount: bucket.contentItems.length,
+      pendingApprovalCount: bucket.contentItems.filter((c) => c.approvalStatus === "pending_approval").length,
+      scheduledCount: bucket.contentItems.filter((c) => c.publishStatus === "scheduled").length,
+      failedCount: bucket.workflowRuns.filter((r) => r.status === "failed").length,
+      deadLetterCount: bucket.workflowRuns.filter((r) => r.status === "dead_letter").length,
+      orphanMediaCount,
+      executionMode: bucket.settings.executionMode,
+    }),
+  );
+});
+
+// ─── MP18: Social Commerce & Honest Attribution ─────────────────────────────
+sociviRouter.post("/commerce/utm", (req, res) => {
+  const body = req.body as Partial<Parameters<typeof buildUtmUrl>[0]>;
+  if (!body.baseUrl || !body.source || !body.campaign) {
+    res.status(400).json({ error: "baseUrl, source, and campaign are required." });
+    return;
+  }
+  const built = buildUtmUrl({
+    baseUrl: body.baseUrl,
+    source: body.source,
+    medium: body.medium,
+    campaign: body.campaign,
+    content: body.content,
+    term: body.term,
+  });
+  res.status(built.ok ? 200 : 400).json(built);
+});
+
+sociviRouter.post("/commerce/sla-check", (req, res) => {
+  const body = req.body as Partial<Parameters<typeof evaluateLeadSla>[0]>;
+  if (!body.leadId || !body.createdAt) {
+    res.status(400).json({ error: "leadId and createdAt are required." });
+    return;
+  }
+  res.json(
+    evaluateLeadSla({
+      leadId: body.leadId,
+      createdAt: body.createdAt,
+      firstResponseAt: body.firstResponseAt,
+      targetMinutes: body.targetMinutes,
+    }),
+  );
+});
+
+sociviRouter.get("/commerce/attribution", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
+  const bucket = defaultPlatformStore.ensureWorkspace(ws);
+  res.json(
+    summarizeAttributionHonest({
+      postsTracked: bucket.contentItems.length,
+      measuredReach: bucket.contentItems.map((c) => c.metrics.reach),
+      measuredClicks: bucket.contentItems.map((c) => c.metrics.clicks),
+    }),
+  );
 });
 
 // Mount legacy /api/platform routes transparently under /api/socivi as well

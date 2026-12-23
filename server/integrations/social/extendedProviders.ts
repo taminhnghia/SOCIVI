@@ -159,3 +159,111 @@ export function listAllSocialProvidersWithExtended(
     totalProviders: coreCatalog.length + extended.length,
   };
 }
+
+// ─── MP14: Manual Publish Package & Capability Detection ────────────────────
+export interface ManualPublishPackage {
+  packageVersion: "2.2.0";
+  mode: "MANUAL_FALLBACK";
+  generatedAt: string;
+  contentCode: string;
+  channel: string;
+  title: string;
+  caption: string;
+  hashtags: string[];
+  mediaFilenames: string[];
+  ctaLink: string | null;
+  scheduledHint: string | null;
+  charCount: number;
+  maxRecommendedChars: number | null;
+  withinCharLimit: boolean;
+  instructions: string[];
+  autoPublished: false;
+}
+
+const CHANNEL_MAX_CHARS: Record<string, number> = {
+  facebook_pages: 63206,
+  instagram_professional: 2200,
+  tiktok: 2200,
+  youtube: 5000,
+  linkedin_org: 3000,
+  zalo_oa: 2000,
+  threads: 500,
+  x_twitter: 280,
+  pinterest: 500,
+  telegram: 4096,
+  wordpress: 100000,
+};
+
+export function buildManualPublishPackage(input: {
+  contentCode: string;
+  channel: string;
+  title?: string;
+  caption: string;
+  hashtags?: string[];
+  mediaFilenames?: string[];
+  ctaLink?: string | null;
+  scheduledHint?: string | null;
+}): ManualPublishPackage {
+  const tags = (input.hashtags ?? []).map((t) => (t.startsWith("#") ? t : `#${t.trim()}`)).filter(Boolean);
+  const fullCaption = tags.length > 0 ? `${input.caption.trim()}\n\n${tags.join(" ")}` : input.caption.trim();
+  const maxChars = CHANNEL_MAX_CHARS[input.channel] ?? null;
+  const charCount = fullCaption.length;
+  return {
+    packageVersion: "2.2.0",
+    mode: "MANUAL_FALLBACK",
+    generatedAt: new Date().toISOString(),
+    contentCode: input.contentCode,
+    channel: input.channel,
+    title: input.title ?? input.contentCode,
+    caption: fullCaption,
+    hashtags: tags,
+    mediaFilenames: input.mediaFilenames ?? [],
+    ctaLink: input.ctaLink ?? null,
+    scheduledHint: input.scheduledHint ?? null,
+    charCount,
+    maxRecommendedChars: maxChars,
+    withinCharLimit: maxChars === null ? true : charCount <= maxChars,
+    instructions: [
+      `Copy caption (${charCount} chars) into ${input.channel}.`,
+      input.mediaFilenames?.length
+        ? `Upload media in exact order: ${input.mediaFilenames.join(", ")}.`
+        : "Attach approved visual asset before posting.",
+      "Verify aspect ratio and CTA link preview, then confirm live publication.",
+      "Record the external post URL/ID back in SOCIVI Publisher history.",
+    ],
+    autoPublished: false,
+  };
+}
+
+export function getProviderCapabilitySummary(
+  providerId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): {
+  providerId: string;
+  tier: "extended" | "core_or_unknown";
+  configured: boolean;
+  classification: "CONFIGURATION_REQUIRED" | "IMPLEMENTED" | "PLANNED";
+  requiresManualFallback: boolean;
+  capabilities: ExtendedProviderDescriptor["capabilities"] | null;
+} {
+  const ext = EXTENDED_SOCIAL_PROVIDERS.find((p) => p.id === providerId);
+  if (!ext) {
+    return {
+      providerId,
+      tier: "core_or_unknown",
+      configured: false,
+      classification: "CONFIGURATION_REQUIRED",
+      requiresManualFallback: true,
+      capabilities: null,
+    };
+  }
+  const configured = isExtendedProviderConfigured(ext, env);
+  return {
+    providerId,
+    tier: "extended",
+    configured,
+    classification: configured ? "IMPLEMENTED" : ext.status === "pending_review" ? "PLANNED" : "CONFIGURATION_REQUIRED",
+    requiresManualFallback: !configured || ext.status === "pending_review",
+    capabilities: ext.capabilities,
+  };
+}

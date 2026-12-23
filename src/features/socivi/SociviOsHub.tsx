@@ -54,6 +54,7 @@ import { MediaLibraryView } from "../platform/MediaLibraryView";
 import { BrandCenterFactory } from "../platform/BrandCenterFactory";
 import { EcosystemIntegrationsView } from "../platform/EcosystemIntegrationsView";
 import { SociviLandingShowcase } from "./SociviLandingShowcase";
+import { SociviCreativeStudio } from "./SociviCreativeStudio";
 
 const VisualWorkflowStudio = lazy(() =>
   import("../platform/VisualWorkflowStudio").then((m) => ({ default: m.VisualWorkflowStudio })),
@@ -206,6 +207,8 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const [complianceResult, setComplianceResult] = useState<{ compliant: boolean; score: number; flaggedWords: string[]; recommendations: string[] } | null>(null);
   const [autopilotResult, setAutopilotResult] = useState<{ strategySummary: string; plannedTotalPosts: number; previewReturned: number } | null>(null);
   const [pkgMsg, setPkgMsg] = useState<string | null>(null);
+  const [schedulerPaused, setSchedulerPausedState] = useState(false);
+  const [dailyBriefing, setDailyBriefing] = useState<{ summary: string; topPriorities: string[] } | null>(null);
 
   const headers = useMemo(() => ({ "x-workspace-id": workspaceId }), [workspaceId]);
 
@@ -264,6 +267,15 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
       if (stRes.ok) setStorageAdapters(((await stRes.json()) as { adapters?: StorageAdapterStatus[] }).adapters ?? []);
       if (schRes.ok) setSchedulerHealth((await schRes.json()) as SchedulerHealthResponse);
       if (qRes.ok) setQuotaStatus((await qRes.json()) as QuotaStatusResponse);
+      const [modeRes, briefRes] = await Promise.all([
+        fetch("/api/socivi/scheduler/modes"),
+        fetch("/api/socivi/agents/daily-briefing", { headers: { "x-workspace-id": workspaceId } }),
+      ]);
+      if (modeRes.ok) {
+        const mJson = (await modeRes.json()) as { pauseState?: { paused?: boolean } };
+        setSchedulerPausedState(Boolean(mJson.pauseState?.paused));
+      }
+      if (briefRes.ok) setDailyBriefing((await briefRes.json()) as { summary: string; topPriorities: string[] });
     } finally {
       setLoading(false);
     }
@@ -383,6 +395,21 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
     await fetch("/api/socivi/pilot/roar/seed", { method: "POST" });
     setWorkspaceId("roar-coffee-pilot");
     await loadAll();
+  };
+
+  const seedNexo = async () => {
+    await fetch("/api/socivi/pilot/nexo/seed", { method: "POST" });
+    setWorkspaceId("nexo-pilot");
+    await loadAll();
+  };
+
+  const toggleSchedulerPause = async () => {
+    const endpoint = schedulerPaused ? "/api/socivi/scheduler/resume" : "/api/socivi/scheduler/pause";
+    const res = await fetch(endpoint, { method: "POST" });
+    if (res.ok) {
+      const json = (await res.json()) as { pauseState?: { paused?: boolean } };
+      setSchedulerPausedState(Boolean(json.pauseState?.paused));
+    }
   };
 
   const executionMode = (info?.executionMode as "DEMO" | "SANDBOX" | "LIVE") || "DEMO";
@@ -555,8 +582,9 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 onChange={(e) => setWorkspaceId(e.target.value)}
                 className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[#101C35] font-semibold"
               >
-                <option value="roar-coffee-pilot">Org / WS: roar-coffee-pilot (DEMO)</option>
-                <option value="default">Org / WS: default</option>
+                <option value="roar-coffee-pilot">WS: roar-coffee-pilot (DEMO)</option>
+                <option value="nexo-pilot">WS: nexo-pilot (DEMO)</option>
+                <option value="default">WS: default</option>
               </select>
 
               <button
@@ -711,36 +739,74 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                           : "Default timezone: Asia/Ho_Chi_Minh. No recent heartbeat recorded.")}
                     </p>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 shrink-0">
-                    TZ: {schedulerHealth?.workspaceTimezone || SOCIVI_BRAND.defaultTimezone}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void toggleSchedulerPause()}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${
+                        schedulerPaused ? "bg-[#2DD4BF] text-[#101C35]" : "bg-[#101C35] text-white"
+                      }`}
+                    >
+                      {schedulerPaused ? (lang === "vi" ? "Tiếp tục" : "Resume") : (lang === "vi" ? "Tạm dừng" : "Pause")}
+                    </button>
+                    <div className="text-[11px] font-mono text-slate-500">
+                      TZ: {schedulerHealth?.workspaceTimezone || SOCIVI_BRAND.defaultTimezone}
+                    </div>
                   </div>
                 </div>
 
-                {/* ROAR Coffee & NEXO Pilot Card */}
+                {/* AI Daily Briefing (Live Workspace Facts Only) */}
+                {dailyBriefing && (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1.5 text-xs">
+                    <div className="font-bold text-[#101C35] inline-flex items-center gap-2">
+                      <Bot className="w-4 h-4 text-[#6366F1]" />
+                      {lang === "vi" ? "Điểm tin vận hành AI hôm nay" : "AI Daily Briefing"}
+                    </div>
+                    <p className="text-[11px] text-slate-600">{dailyBriefing.summary}</p>
+                    <ul className="list-disc pl-4 text-[11px] text-slate-700 space-y-0.5">
+                      {dailyBriefing.topPriorities.map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Isolated ROAR Coffee & NEXO ERP Pilot Cards */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <h3 className="text-sm font-bold text-[#101C35]">
-                      ROAR Coffee &amp; NEXO Pilot V2.1 (9 Series · 9 Codes incl. NX · DEMO Mode)
+                      ROAR Coffee &amp; NEXO ERP Isolated Pilots V2.2 (DEMO Mode)
                     </h3>
                     <p className="text-xs text-slate-600">
                       {lang === "vi"
-                        ? "Khơi bản lĩnh. Đậm chất riêng. Cô lập trong roar-coffee-pilot — không đăng thật lên mạng xã hội."
-                        : "Igniting Courage. Defining Character. Isolated inside roar-coffee-pilot (DEMO mode, no live posts)."}
+                        ? "Tách biệt hoàn toàn roar-coffee-pilot và nexo-pilot — không đăng thật lên mạng xã hội."
+                        : "Strictly isolated roar-coffee-pilot and nexo-pilot workspaces (DEMO mode, zero live posts)."}
                     </p>
                     <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
                       <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 01: 4:5</span>
                       <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 02: 1:1</span>
                       <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">Image 03: 1:1</span>
+                      <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-slate-200 text-[#101C35]">NP + NX</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void seedRoar()}
-                    className="px-4 py-2 rounded-xl bg-[#101C35] text-[#2DD4BF] text-xs font-bold inline-flex items-center gap-1.5 self-start md:self-center shrink-0"
-                  >
-                    <Coffee className="w-4 h-4" />
-                    {lang === "vi" ? "Đồng bộ ROAR & NEXO Pilot" : "Seed ROAR & NEXO Pilot"}
-                  </button>
+                  <div className="flex flex-wrap gap-2 self-start md:self-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void seedRoar()}
+                      className="px-3.5 py-2 rounded-xl bg-[#101C35] text-[#2DD4BF] text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Coffee className="w-4 h-4" />
+                      {lang === "vi" ? "ROAR Pilot" : "Seed ROAR"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void seedNexo()}
+                      className="px-3.5 py-2 rounded-xl bg-[#6366F1] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Layers className="w-4 h-4" />
+                      {lang === "vi" ? "NEXO Pilot" : "Seed NEXO"}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Favorites & Recently Used */}
@@ -923,6 +989,9 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                     </div>
                   )}
                 </div>
+                <div className="lg:col-span-2">
+                  <SociviCreativeStudio lang={lang} />
+                </div>
               </div>
             )}
 
@@ -1042,7 +1111,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#101C35]">SOCIVI V2.1 Diagnostics</h3>
+                    <h3 className="text-sm font-bold text-[#101C35]">SOCIVI V2.2 Diagnostics</h3>
                     <button
                       type="button"
                       onClick={() => void handleDownloadBackup()}

@@ -5,7 +5,8 @@ export type SchedulerMode =
   | "vercel-cron-daily"
   | "github-actions"
   | "external-cron"
-  | "dedicated-worker";
+  | "dedicated-worker"
+  | "manual";
 
 export const DEFAULT_SCHEDULER_TIMEZONE = "Asia/Ho_Chi_Minh";
 
@@ -97,6 +98,18 @@ export function resolveSchedulerAdapterConfig(): SchedulerAdapterConfig {
       maxExecutionMs,
       expectedFrequencySeconds: expectedSec,
       stallThresholdMs: expectedSec * 3 * 1000,
+      defaultTimezone,
+    };
+  }
+
+  if (envMode === "manual") {
+    return {
+      mode: "manual",
+      intervalMs: null,
+      maxJobsPerSweep,
+      maxExecutionMs,
+      expectedFrequencySeconds: null,
+      stallThresholdMs: Number.MAX_SAFE_INTEGER,
       defaultTimezone,
     };
   }
@@ -208,7 +221,7 @@ export function evaluateSchedulerAdapterStatus(
     );
   }
 
-  // Honest 24/7 Ready gate: requires BOTH durable storage AND a non-daily active scheduler.
+  // Honest 24/7 Ready gate: requires BOTH durable storage AND a non-daily, non-manual active scheduler.
   const externalMode = cfg.mode === "external-cron" || cfg.mode === "github-actions";
   const ready24x7 =
     input.queueStorage.durable &&
@@ -216,6 +229,7 @@ export function evaluateSchedulerAdapterStatus(
     !input.workerStopped &&
     !stalled &&
     cfg.mode !== "vercel-cron-daily" &&
+    cfg.mode !== "manual" &&
     (!externalMode || Boolean(input.lastSuccessfulExecution));
 
   return {
@@ -232,4 +246,71 @@ export function evaluateSchedulerAdapterStatus(
     limitationDisclosure,
     warning: warnings.length > 0 ? warnings.join(" ") : null,
   };
+}
+
+// ─── MP13: Autonomous Scheduler 2.0 Helpers ─────────────────────────────────
+export const SELECTABLE_SCHEDULER_MODES = [
+  { id: "vercel-cron-daily", label: "Vercel Daily", note: "Runs once daily (0 1 * * * UTC / 08:00 Asia/Ho_Chi_Minh)." },
+  { id: "github-actions", label: "GitHub Actions", note: "Optional, secret-gated best-effort ~5m cadence (no guaranteed uptime)." },
+  { id: "external-cron", label: "External Cron", note: "Authenticated external cron hitting /api/automation/cron/tick." },
+  { id: "dedicated-worker", label: "Dedicated Worker", note: "Standalone Node worker (server/scheduler/worker.ts) outside Vercel." },
+  { id: "manual", label: "Manual Execution", note: "On-demand execution only; zero background sweeps." },
+] as const;
+
+export function getLocalHourInTimezone(nowMs: number, timeZone = DEFAULT_SCHEDULER_TIMEZONE): number {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date(nowMs));
+    const h = Number(formatted);
+    return Number.isFinite(h) ? (h === 24 ? 0 : h) : 0;
+  } catch {
+    return new Date(nowMs).getUTCHours();
+  }
+}
+
+export function isWithinQuietHours(input: {
+  nowMs?: number;
+  timeZone?: string;
+  quietStartHour?: number; // e.g., 22
+  quietEndHour?: number;   // e.g., 7
+}): boolean {
+  const start = input.quietStartHour ?? 22;
+  const end = input.quietEndHour ?? 7;
+  if (start === end) return false;
+  const hour = getLocalHourInTimezone(input.nowMs ?? Date.now(), input.timeZone ?? DEFAULT_SCHEDULER_TIMEZONE);
+  return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
+export function isWithinPublishingWindow(input: {
+  nowMs?: number;
+  timeZone?: string;
+  windowStartHour: number;
+  windowEndHour: number;
+}): boolean {
+  const hour = getLocalHourInTimezone(input.nowMs ?? Date.now(), input.timeZone ?? DEFAULT_SCHEDULER_TIMEZONE);
+  return input.windowStartHour <= input.windowEndHour
+    ? hour >= input.windowStartHour && hour <= input.windowEndHour
+    : hour >= input.windowStartHour || hour <= input.windowEndHour;
+}
+
+export interface SchedulerPauseState {
+  paused: boolean;
+  pausedAt: string | null;
+  reason: string | null;
+}
+
+let manualPauseState: SchedulerPauseState = { paused: false, pausedAt: null, reason: null };
+
+export function setSchedulerPaused(paused: boolean, reason?: string): SchedulerPauseState {
+  manualPauseState = paused
+    ? { paused: true, pausedAt: new Date().toISOString(), reason: reason || "Paused by operator" }
+    : { paused: false, pausedAt: null, reason: null };
+  return { ...manualPauseState };
+}
+
+export function getSchedulerPauseState(): SchedulerPauseState {
+  return { ...manualPauseState };
 }

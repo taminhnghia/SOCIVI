@@ -1,5 +1,15 @@
 # Changelog
 
+## V2.2.0-rc.1 — Autonomous AI Social & Business Growth OS (2026-12-22)
+
+### Added & Upgraded (MP11–MP20)
+- **Durable Repositories & Hardened Security (MP11)**: 10 typed repositories over 15 collections (`server/persistence/repositories.ts`) supporting Firestore (durable, opt-in), atomic Local JSON, and explicit Demo Memory; non-destructive schema migration (`dryRun` + backup snapshot); 12 RBAC roles + legacy aliases; unauthenticated preview restricted to allowlisted demo workspaces (`default`, `demo`, `roar-coffee-pilot`, `nexo-pilot`, `403` otherwise); sliding-window rate limiting and replay-safe HMAC-SHA256 webhooks.
+- **Real Media Storage & Smart Organizer (MP12)**: Native-crypto AWS SigV4 presigned URLs for Cloudflare R2 & S3-compatible buckets (`server/services/mediaStorageAdapters.ts`), magic-byte file signature checks, SHA-256 checksum enforcement, Smart Organizer, and orphan asset detection.
+- **Scheduler 2.0 & Standalone Worker (MP13)**: 5 selectable modes (including `manual`), quiet hours, publishing windows, pause/resume endpoints, and standalone `server/scheduler/worker.ts` (`npm run worker`).
+- **Publisher Fallback & Creative Studio (MP14–MP15)**: Manual publish fallback package builder + capability summary, browser `<canvas>` Creative Studio (`SociviCreativeStudio.tsx`) with 5 aspect presets, 3 brand kits, real PNG download, 3-scene storyboard builder, and SRT subtitle export.
+- **Workflows, 10 AI Agents & Social Commerce (MP16–MP18)**: Added 4 business templates (**34 total**), expanded AI Agent Team to **10 governed roles** (`autonomousPublishAllowed: false`, daily execution limits), 7/30/90/365-day Campaign Autopilot, AI Daily Briefing, UTM builder, lead SLA evaluator, opt-out guard, and honest `null`/`N/A` attribution metrics.
+- **15 TIM Ecosystem Contracts & Isolated Pilots (MP19–MP20)**: Expanded catalog to all **15 TIM systems** with timestamped HMAC signing; added `NP` (`ROAR Nutrition 360`) and `validateCoffeeJourneySpec()` to `roar-coffee-pilot`; added strictly isolated `nexo-pilot` workspace (`NX` codes, 2 approved posts/day, `DEMO` mode). Kept `billingEnabled: false` across all 6 plans.
+
 ## V2.1.0-rc.1 — Unified AI Social Automation OS (2026-12-22)
 
 ### Security & Hardening (MP03)

@@ -36,6 +36,43 @@ export const ROAR_THREE_IMAGE_SPEC = {
   image03: "1:1",
 } as const;
 
+export const ROAR_NUTRITION_SERIES_CODE = "NP" as const;
+
+export const ROAR_REQUIRED_HASHTAGS = ["#ROARCoffee", "#CaPheRangMoc"] as const;
+
+export function validateCoffeeJourneySpec(input: {
+  contentCode: string;
+  captionVi: string;
+  mediaRatios: string[];
+  websiteUrl?: string;
+  hasNextPostTeaser?: boolean;
+}): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+  if (input.mediaRatios.length !== 3) {
+    issues.push(`Expected 3 images (4:5, 1:1, 1:1), got ${input.mediaRatios.length}.`);
+  } else {
+    if (input.mediaRatios[0] !== "4:5") issues.push(`Image 01 must be 4:5 (got ${input.mediaRatios[0]}).`);
+    if (input.mediaRatios[1] !== "1:1") issues.push(`Image 02 must be 1:1 (got ${input.mediaRatios[1]}).`);
+    if (input.mediaRatios[2] !== "1:1") issues.push(`Image 03 must be 1:1 (got ${input.mediaRatios[2]}).`);
+  }
+  const caption = input.captionVi || "";
+  if (/\*\*/.test(caption)) {
+    issues.push("Raw markdown bold (**) is not allowed in Facebook/social caption.");
+  }
+  for (const tag of ROAR_REQUIRED_HASHTAGS) {
+    if (!caption.toLowerCase().includes(tag.toLowerCase())) {
+      issues.push(`Missing required hashtag: ${tag}.`);
+    }
+  }
+  if (!input.websiteUrl && !/https?:\/\//i.test(caption)) {
+    issues.push("Missing website link in caption or websiteUrl field.");
+  }
+  if (input.hasNextPostTeaser === false) {
+    issues.push("Missing next-post teaser.");
+  }
+  return { valid: issues.length === 0, issues };
+}
+
 export function seedRoarCoffeePilot(store: WorkspacePlatformStore = defaultPlatformStore) {
   const bucket = store.ensureWorkspace(ROAR_PILOT_WORKSPACE_ID);
   const now = new Date().toISOString();

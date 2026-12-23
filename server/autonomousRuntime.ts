@@ -142,7 +142,8 @@ export type SchedulerMode =
   | "vercel-cron-daily"
   | "github-actions"
   | "external-cron"
-  | "dedicated-worker";
+  | "dedicated-worker"
+  | "manual";
 
 export interface SchedulerHealth {
   lastCronExecution: string | null;

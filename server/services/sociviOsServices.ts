@@ -5,18 +5,22 @@
  */
 import type { BrandDnaRecord } from "../persistence/workspacePlatformStore";
 
-// ─── 1. SOCIVI AI Agent Team (8 Configurable Agents) ────────────────────────
+// ─── 1. SOCIVI AI Agent Team (10 Governed Configurable Agents) ──────────────
 export interface SociviAiAgentDefinition {
   agentId: string;
   name: string;
   roleVi: string;
   roleEn: string;
+  assignedWorkspace: string;
+  assignedBrand: string;
   allowedTools: string[];
   permissionScopes: string[];
   knowledgeScope: string;
   generationType: "rule_based" | "ai_model_optional";
   costLimitUsd: number;
   monthlyBudgetUsd: number;
+  executionLimitPerDay: number;
+  humanApprovalPolicy: "mandatory_before_external_action" | "draft_only";
   requiresHumanApprovalFor: string[];
   autonomousPublishAllowed: false;
   enabled: boolean;
@@ -28,12 +32,16 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Strategist",
     roleVi: "Hoạch định chiến lược, content pillar & lịch chiến dịch",
     roleEn: "Plans campaign strategy, pillars, and content calendar",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["brand_brain.read", "campaign.plan", "analytics.read"],
     permissionScopes: ["strategy:draft"],
     knowledgeScope: "brand_brain + campaign_history",
     generationType: "rule_based",
     costLimitUsd: 0.25,
     monthlyBudgetUsd: 5,
+    executionLimitPerDay: 20,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["campaign.activate"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -43,12 +51,16 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Copywriter",
     roleVi: "Sáng tác caption song ngữ VI/EN, hook & CTA chuẩn Brand Brain",
     roleEn: "Writes bilingual VI/EN captions, hooks, and CTAs",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["brand_brain.read", "content.draft", "duplicate.check"],
     permissionScopes: ["content:draft"],
     knowledgeScope: "brand_brain + approved_templates",
     generationType: "ai_model_optional",
     costLimitUsd: 0.5,
     monthlyBudgetUsd: 8,
+    executionLimitPerDay: 40,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["content.approve", "content.publish"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -58,12 +70,16 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Designer",
     roleVi: "Đề xuất bố cục hình ảnh, tỉ lệ 4:5/1:1 & image prompt",
     roleEn: "Creates visual briefs, aspect ratios (4:5, 1:1), and image prompts",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["brand_brain.read", "media.read", "prompt.image"],
     permissionScopes: ["media:brief"],
     knowledgeScope: "brand_cip + media_ratios",
     generationType: "ai_model_optional",
     costLimitUsd: 0.5,
     monthlyBudgetUsd: 6,
+    executionLimitPerDay: 30,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["media.paid_generate"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -71,14 +87,18 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
   {
     agentId: "agent_video_director",
     name: "AI Video Director",
-    roleVi: "Xây kịch bản video 30s (3 cảnh x 10s), voiceover & phụ đề",
-    roleEn: "Scripts 30s (3x10s scene) videos, voiceovers, and subtitles",
+    roleVi: "Xây kịch bản video 30s (3 cảnh x 10s), voiceover & phụ đề SRT",
+    roleEn: "Scripts 30s (3x10s scene) videos, voiceovers, and SRT subtitles",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["brand_brain.read", "prompt.video", "storyboard.draft"],
     permissionScopes: ["video:storyboard"],
     knowledgeScope: "brand_brain + storyboard_templates",
     generationType: "ai_model_optional",
     costLimitUsd: 0.75,
     monthlyBudgetUsd: 6,
+    executionLimitPerDay: 15,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["video.paid_render"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -88,12 +108,16 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Publisher",
     roleVi: "Gợi ý khung giờ vàng, kiểm tra định dạng & chuẩn bị hàng đợi OnePost",
     roleEn: "Validates platform rules, suggests slots, queues OnePost drafts",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["channels.validate", "schedule.propose"],
     permissionScopes: ["publish:prepare"],
     knowledgeScope: "provider_specs + workspace_timezone",
     generationType: "rule_based",
     costLimitUsd: 0.1,
     monthlyBudgetUsd: 2,
+    executionLimitPerDay: 50,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["publish.execute", "publish.live"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -103,13 +127,36 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Editor",
     roleVi: "Kiểm duyệt từ cấm, tuyên bố hạn chế & tính nhất quán thương hiệu",
     roleEn: "Audits forbidden words, restricted claims, and brand consistency",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["brand_brain.read", "compliance.check", "duplicate.check"],
     permissionScopes: ["content:review"],
     knowledgeScope: "brand_forbidden_words + policy_rules",
     generationType: "rule_based",
     costLimitUsd: 0.15,
     monthlyBudgetUsd: 3,
+    executionLimitPerDay: 60,
+    humanApprovalPolicy: "draft_only",
     requiresHumanApprovalFor: ["content.reject_override"],
+    autonomousPublishAllowed: false,
+    enabled: true,
+  },
+  {
+    agentId: "agent_community",
+    name: "AI Community Manager",
+    roleVi: "Phân loại bình luận, phát hiện phản hồi tiêu cực & gợi ý phản hồi",
+    roleEn: "Triages comments, flags escalations, and drafts replies",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
+    allowedTools: ["inbox.read", "sentiment.classify", "kb.read_approved"],
+    permissionScopes: ["inbox:triage"],
+    knowledgeScope: "approved_kb_only",
+    generationType: "rule_based",
+    costLimitUsd: 0.15,
+    monthlyBudgetUsd: 3,
+    executionLimitPerDay: 80,
+    humanApprovalPolicy: "mandatory_before_external_action",
+    requiresHumanApprovalFor: ["comment.reply_send", "user.block"],
     autonomousPublishAllowed: false,
     enabled: true,
   },
@@ -118,27 +165,54 @@ export const SOCIVI_AI_AGENTS: SociviAiAgentDefinition[] = [
     name: "AI Sales Agent",
     roleVi: "Phân loại ý định, trích dẫn KB đã duyệt & gợi ý phản hồi cho nhân viên",
     roleEn: "Classifies buyer intent, cites approved KB, drafts replies",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["kb.read_approved", "crm.read_masked"],
     permissionScopes: ["inbox:suggest"],
     knowledgeScope: "approved_kb_only",
     generationType: "ai_model_optional",
     costLimitUsd: 0.25,
     monthlyBudgetUsd: 5,
+    executionLimitPerDay: 50,
+    humanApprovalPolicy: "mandatory_before_external_action",
     requiresHumanApprovalFor: ["message.send", "order.confirm", "refund.issue"],
+    autonomousPublishAllowed: false,
+    enabled: true,
+  },
+  {
+    agentId: "agent_crm_retention",
+    name: "AI CRM & Retention Specialist",
+    roleVi: "Theo dõi SLA khách hàng, gợi ý lịch chăm sóc sau mua & tôn trọng opt-out",
+    roleEn: "Monitors lead SLA, suggests follow-up sequences, enforces opt-out",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
+    allowedTools: ["crm.read_masked", "sla.check", "optout.verify"],
+    permissionScopes: ["crm:suggest"],
+    knowledgeScope: "workspace_crm_policy",
+    generationType: "rule_based",
+    costLimitUsd: 0.15,
+    monthlyBudgetUsd: 3,
+    executionLimitPerDay: 40,
+    humanApprovalPolicy: "mandatory_before_external_action",
+    requiresHumanApprovalFor: ["campaign.send_message"],
     autonomousPublishAllowed: false,
     enabled: true,
   },
   {
     agentId: "agent_analyst",
     name: "AI Analyst",
-    roleVi: "Tổng hợp hiệu suất thật/ước tính/demo & đề xuất 3 việc ưu tiên",
-    roleEn: "Summarizes real/estimated/demo metrics and top 3 priorities",
+    roleVi: "Tổng hợp hiệu suất thật/chưa khả dụng & đề xuất 3 việc ưu tiên mỗi ngày",
+    roleEn: "Summarizes real/unavailable metrics and top 3 daily priorities",
+    assignedWorkspace: "workspace_scoped",
+    assignedBrand: "brand_scoped",
     allowedTools: ["analytics.read", "queue.health"],
     permissionScopes: ["analytics:summarize"],
     knowledgeScope: "workspace_metrics_only",
     generationType: "rule_based",
     costLimitUsd: 0.15,
     monthlyBudgetUsd: 3,
+    executionLimitPerDay: 20,
+    humanApprovalPolicy: "draft_only",
     requiresHumanApprovalFor: ["budget.adjust"],
     autonomousPublishAllowed: false,
     enabled: true,
@@ -193,7 +267,7 @@ export interface CampaignAutopilotInput {
 }
 
 export function buildCampaignAutopilotPlan(input: CampaignAutopilotInput) {
-  const days = Math.max(1, Math.min(90, Number(input.durationDays || 7)));
+  const days = Math.max(1, Math.min(365, Number(input.durationDays || 7)));
   const perDay = Math.max(1, Math.min(4, Number(input.postsPerDay || 2)));
   const totalSlots = Math.min(days * perDay, 30); // bounded preview batch
   const pillars = ["Awareness", "Education", "Product Proof", "Community", "Conversion"];
@@ -223,6 +297,7 @@ export function buildCampaignAutopilotPlan(input: CampaignAutopilotInput) {
   return {
     strategySummary: `Kế hoạch ${days} ngày (${perDay} bài/ngày) cho ${input.brandName} — mục tiêu: ${input.objective}. Tách biệt rõ Planning → Generation → Approval → Publish.`,
     durationDays: days,
+    horizonPreset: days <= 7 ? "7d" : days <= 30 ? "30d" : days <= 90 ? "90d" : "365d",
     postsPerDay: perDay,
     plannedTotalPosts: days * perDay,
     previewReturned: items.length,
@@ -232,6 +307,47 @@ export function buildCampaignAutopilotPlan(input: CampaignAutopilotInput) {
       approvalRequired: true,
     },
     items,
+  };
+}
+
+// ─── 3b. AI Daily Briefing (Honest Workspace Snapshot) ──────────────────────
+export function buildAiDailyBriefing(input: {
+  workspaceId: string;
+  contentCount: number;
+  pendingApprovalCount: number;
+  scheduledCount: number;
+  failedCount: number;
+  deadLetterCount: number;
+  orphanMediaCount: number;
+  executionMode: string;
+}) {
+  const priorities: string[] = [];
+  if (input.deadLetterCount > 0 || input.failedCount > 0) {
+    priorities.push(`Review ${input.failedCount} failed job(s) and ${input.deadLetterCount} dead-letter item(s) before retry.`);
+  }
+  if (input.pendingApprovalCount > 0) {
+    priorities.push(`Approve or revise ${input.pendingApprovalCount} pending content item(s) awaiting human sign-off.`);
+  }
+  if (input.orphanMediaCount > 0) {
+    priorities.push(`Assign or clean up ${input.orphanMediaCount} unreferenced media asset(s).`);
+  }
+  if (priorities.length === 0) {
+    priorities.push("Queue and approval backlog are clear — prepare the next 7-day content batch.");
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    workspaceId: input.workspaceId,
+    executionMode: input.executionMode,
+    dataProvenance: "live_workspace_records",
+    summary: `${input.contentCount} content item(s), ${input.scheduledCount} scheduled, ${input.pendingApprovalCount} pending approval.`,
+    topPriorities: priorities.slice(0, 3),
+    alerts: {
+      failedJobs: input.failedCount,
+      deadLetterJobs: input.deadLetterCount,
+      orphanMedia: input.orphanMediaCount,
+    },
+    autoPublished: false,
   };
 }
 
@@ -267,18 +383,23 @@ export const UNIVERSAL_CONNECT_ADAPTERS: UniversalConnectAdapter[] = [
   { id: "webhooks", name: "Signed HMAC Webhooks", category: "api", status: "sandbox_ready", authType: "webhook_hmac", ssrfGuarded: true },
 ];
 
-// ─── 5. Business Ecosystem (10 Named Contracts) ─────────────────────────────
+// ─── 5. Business Ecosystem (15 TIM Ecosystem Contracts) ─────────────────────
 export const SOCIVI_ECOSYSTEM_CONTRACTS = [
-  { systemKey: "roar_coffee", displayName: "ROAR Coffee", domain: "Specialty Coffee", status: "mock_sandbox" },
   { systemKey: "nexo_erp", displayName: "NEXO ERP", domain: "ERP & Finance", status: "contract_ready" },
   { systemKey: "nexo_one", displayName: "NEXO One", domain: "Unified Suite", status: "contract_ready" },
   { systemKey: "vinaoffice", displayName: "VinaOffice", domain: "Office & Approvals", status: "contract_ready" },
+  { systemKey: "roar_coffee", displayName: "ROAR Coffee", domain: "Specialty Coffee", status: "demo_pilot" },
+  { systemKey: "roar_erp_suite", displayName: "ROAR ERP Suite", domain: "Roastery ERP", status: "contract_ready" },
   { systemKey: "ntrip", displayName: "NTrip", domain: "Travel", status: "contract_ready" },
   { systemKey: "ntrip_pro", displayName: "NTrip Pro", domain: "Travel Enterprise", status: "contract_ready" },
   { systemKey: "nestra", displayName: "NESTRA", domain: "Hospitality / Real Estate", status: "contract_ready" },
   { systemKey: "nestra_pro", displayName: "NESTRA Pro", domain: "Property Enterprise", status: "contract_ready" },
-  { systemKey: "bizbox", displayName: "BIZBOX", domain: "SME Operations", status: "contract_ready" },
+  { systemKey: "bizbox", displayName: "BizBox", domain: "SME Operations", status: "contract_ready" },
+  { systemKey: "vietsource", displayName: "VietSource", domain: "Sourcing & Supply Chain", status: "contract_ready" },
   { systemKey: "vista24", displayName: "Vista24", domain: "Media & Monitoring", status: "contract_ready" },
+  { systemKey: "hoc_hanh", displayName: "Học Hành", domain: "EdTech & Learning", status: "contract_ready" },
+  { systemKey: "viec_ai", displayName: "ViecAI", domain: "AI Talent & Jobs", status: "contract_ready" },
+  { systemKey: "imix", displayName: "iMix", domain: "Creative & Community", status: "contract_ready" },
 ] as const;
 
 // ─── 5b. Standardized Business Ecosystem Events (9 Events) ──────────────────

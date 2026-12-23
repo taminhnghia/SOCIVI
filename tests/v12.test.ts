@@ -318,6 +318,8 @@ test("RBAC role mapping, workspace isolation, and secret verification", () => {
     member: viewerMember,
     canonicalRole: "viewer" as const,
     workspaceId: "ws-a",
+    organizationId: "org-default",
+    authorizedWorkspaceIds: ["ws-a"],
   };
   assert.equal(canAccessWorkspace(viewerCtx, "ws-a"), true);
   assert.equal(canAccessWorkspace(viewerCtx, "ws-b"), false);

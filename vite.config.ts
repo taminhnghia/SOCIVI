@@ -18,7 +18,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['apple-touch-icon.png', 'icon.svg', 'favicon-32x32.png', 'favicon.ico', 'og-image.png'],
         manifest: {
           id: '/',
           name: 'SOCIVI — AI Social Automation OS',
