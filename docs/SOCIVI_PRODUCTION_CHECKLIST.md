@@ -1,13 +1,23 @@
-# SOCIVI V2.4 Production Readiness Checklist
+# SOCIVI V2.5.0-rc.1 — Production Readiness Checklist
 
-- [x] `billingEnabled = false` enforced globally
-- [x] Flat brand identity (`#101C35`, `#2DD4BF`, `#6366F1`, `#F8FAFC`) with zero gradients
-- [x] Bilingual VI/EN localization preserved
-- [x] Legacy routes (`/api/platform/*`, `/api/v13/*`, `/api/socivi/v23/*`) preserved
-- [x] Volatile heartbeats and manual confirmations migrated to `defaultV24OperationalStore`
-- [x] Workspace guards and rate limits applied to seed/migrate/heartbeat routes
-- [x] 11/11 runnable automated test suites passing (75/75 PASS)
-- [ ] Configure production Firestore credentials (`durable: true`) before LIVE publishing
-- [ ] Set `REQUIRE_BACKEND_AUTH=true` and `CRON_SECRET` on deployment environment
-- [ ] Run `npm run test:emulator` in a Java 11+ CI runner
-- [ ] Configure official OAuth tokens for target social channels before switching from `MANUAL` to `LIVE`
+## Ready & Verified (DEMO / MANUAL Operation)
+- [x] `npm run build` succeeds cleanly (Vite production bundle)
+- [x] `npm run lint` (`eslint firestore.rules && tsc --noEmit`) passes cleanly
+- [x] 12/12 runnable automated test suites pass (**81/81 PASS**)
+- [x] `billingEnabled = false` invariant verified across all commercial plans
+- [x] Aggregated `/api/socivi/v25/dashboard` replaces 14-request startup fan-out
+- [x] Canonical 8+6 navigation preserves all legacy route deep links
+- [x] Flat Light/Dark design tokens, focus rings, and reduced motion verified
+- [x] Rate limiting and `resolveVerifiedWorkspace` enforced on `/api/socivi/v25/*`
+- [x] Secret-stripping local draft backup export/import implemented
+- [x] Honest `DEMO` / `MANUAL` / `LIVE` / `CONFIGURATION_REQUIRED` disclosures active
+
+## Required Before Enabling LIVE Mode
+- [ ] Provision durable Cloud Firestore Admin credentials on deployment target
+- [ ] Configure signed object storage (R2/S3/GCS) for binary media uploads
+- [ ] Configure OAuth apps & callback URLs for target social providers (Meta, TikTok, YouTube, LinkedIn, X, Threads)
+- [ ] Add authorized production domains (e.g., `socivi.vercel.app`) to Firebase Auth Console
+- [ ] Set `CRON_SECRET` for scheduled heartbeat/worker invocations on Vercel
+- [ ] Run `npm run test:emulator` on a CI runner with Java 11+ installed
+- [ ] Complete dry-run migration check via `POST /api/socivi/v24/migrations/dry-run`
+- [ ] Review external API terms and operator maker-checker SOP before flipping any workspace to `LIVE`

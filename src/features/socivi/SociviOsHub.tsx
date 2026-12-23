@@ -63,6 +63,14 @@ import { SociviOnboardingModal } from "./SociviOnboardingModal";
 import { SociviOnePost } from "./SociviOnePost";
 import { SociviAiCopilotDrawer } from "./SociviAiCopilotDrawer";
 import { SociviOperationalWorkbenches } from "./SociviOperationalWorkbenches";
+import {
+  SociviLifecycleStrip,
+  SociviManualAnalyticsPanel,
+  SociviPersistenceBackupPanel,
+  SociviPlanningGapsPanel,
+  SociviTeamPermissionsPanel,
+} from "./SociviV25Panels";
+import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
   import("../platform/VisualWorkflowStudio").then((m) => ({ default: m.VisualWorkflowStudio })),
@@ -73,17 +81,19 @@ const V13GrowthHubView = lazy(() =>
 
 const PRIMARY_ICON_MAP: Record<SociviPrimaryNavId, React.ComponentType<{ className?: string }>> = {
   home: Home,
-  "content-hub": FolderKanban,
+  planning: CalendarDays,
+  content: FolderKanban,
   "creative-studio": Wand2,
-  "calendar-publisher": CalendarDays,
-  "social-inbox": Inbox,
+  publishing: Layers,
+  engagement: Inbox,
   automation: Workflow,
-  "social-crm": Users,
   analytics: BarChart3,
+  "brand-management": Sparkles,
   connections: Plug,
   settings: Settings,
-  "help-center": HelpCircle,
+  "team-permissions": Users,
   "agency-center": Building2,
+  "help-center": HelpCircle,
 };
 
 interface SociviAgent {
@@ -244,6 +254,8 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const [checklist, setChecklist] = useState<SetupChecklistResponse | null>(null);
   const [catalog, setCatalog] = useState<CatalogSummaryResponse | null>(null);
   const [summaryWindow, setSummaryWindow] = useState<"today" | "week" | "month">("month");
+  const [dashboard, setDashboard] = useState<DashboardAggregateResponse | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [v24Summary, setV24Summary] = useState<{
     kpis: Record<string, number>;
     brands: Array<{ brandId: string; name: string }>;
@@ -301,61 +313,109 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [infoRes, cntRes, agRes, ucRes, ecoRes, evRes, plRes, stRes, schRes, qRes, chkRes, catRes, modeRes, briefRes] = await Promise.all([
-        fetch("/api/socivi/info", { headers: { "x-workspace-id": workspaceId } }),
+      // Single aggregated dashboard request replaces old 14-request startup fan-out (MP45/MP55)
+      const [agg, cntRes] = await Promise.all([
+        fetchDashboardAggregate({ workspaceId, window: summaryWindow }),
         fetch("/api/socivi/content", { headers: { "x-workspace-id": workspaceId } }),
-        fetch("/api/socivi/agents"),
-        fetch("/api/socivi/universal-connect"),
-        fetch("/api/socivi/ecosystem-contracts"),
-        fetch("/api/socivi/ecosystem/events"),
-        fetch("/api/socivi/plans"),
-        fetch("/api/socivi/media/storage-adapters"),
-        fetch("/api/socivi/scheduler/health", { headers: { "x-workspace-id": workspaceId } }),
-        fetch(`/api/socivi/quotas?planId=${encodeURIComponent(selectedPlanId)}`, { headers: { "x-workspace-id": workspaceId } }),
-        fetch("/api/socivi/v23/workspace/setup-checklist", { headers: { "x-workspace-id": workspaceId } }),
-        fetch("/api/socivi/v23/catalog/summary"),
-        fetch("/api/socivi/scheduler/modes"),
-        fetch("/api/socivi/agents/daily-briefing", { headers: { "x-workspace-id": workspaceId } }),
       ]);
-      if (infoRes.ok) setInfo((await infoRes.json()) as typeof info);
-      if (cntRes.ok) setContentItems(((await cntRes.json()) as { items?: PlatformContentItem[] }).items ?? []);
-      if (agRes.ok) setAgents(((await agRes.json()) as { agents?: SociviAgent[] }).agents ?? []);
-      if (ucRes.ok) setAdapters(((await ucRes.json()) as { adapters?: UniversalAdapter[] }).adapters ?? []);
-      if (ecoRes.ok) setEcosystemContracts(((await ecoRes.json()) as { contracts?: typeof ecosystemContracts }).contracts ?? []);
-      if (evRes.ok) setEcosystemEvents(((await evRes.json()) as { events?: typeof ecosystemEvents }).events ?? []);
-      if (plRes.ok) setPlans(((await plRes.json()) as { plans?: CommercialPlan[] }).plans ?? []);
-      if (stRes.ok) setStorageAdapters(((await stRes.json()) as { adapters?: StorageAdapterStatus[] }).adapters ?? []);
-      if (schRes.ok) setSchedulerHealth((await schRes.json()) as SchedulerHealthResponse);
-      if (qRes.ok) setQuotaStatus((await qRes.json()) as QuotaStatusResponse);
-      if (chkRes.ok) setChecklist((await chkRes.json()) as SetupChecklistResponse);
-      if (catRes.ok) setCatalog((await catRes.json()) as CatalogSummaryResponse);
-      if (modeRes.ok) setSchedulerPausedState(Boolean(((await modeRes.json()) as { pauseState?: { paused?: boolean } }).pauseState?.paused));
-      if (briefRes.ok) setDailyBriefing((await briefRes.json()) as { summary: string; topPriorities: string[] });
+      setDashboard(agg);
+      setInfo({
+        executionMode: agg.executionMode,
+        timezone: agg.timezone,
+        store: {
+          backend: agg.store.backend,
+          durable: agg.store.durable,
+          warning: agg.store.warning,
+        },
+      });
+      setChecklist(agg.setupChecklist as SetupChecklistResponse);
+      setCatalog({
+        counts: {
+          aiAgents: agg.catalogCounts.aiAgents,
+          workflowTemplates: agg.catalogCounts.workflowTemplates,
+          workflowCategories: 0,
+          ecosystemContracts: agg.catalogCounts.ecosystemContracts,
+          ecosystemEvents: 0,
+          universalConnectors: agg.catalogCounts.universalConnectors,
+          socialProviders: agg.catalogCounts.socialProviders,
+          commercialPlans: 6,
+          importTemplates: 3,
+          schedulerModes: 4,
+        },
+      });
+      setSchedulerPausedState(agg.scheduler.paused);
+      setV24Summary({
+        kpis: {
+          scheduled: agg.kpis.scheduled,
+          drafts: agg.kpis.drafts,
+          pendingApprovals: agg.kpis.inReview,
+          failedJobs: agg.kpis.failedJobs,
+        },
+        brands: agg.brands,
+      });
+      if (cntRes.ok) {
+        setContentItems(((await cntRes.json()) as { items?: PlatformContentItem[] }).items ?? []);
+      }
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, selectedPlanId]);
+  }, [workspaceId, summaryWindow]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
+  // On-demand module loading to keep initial load lean (MP42 / MP55)
   useEffect(() => {
-    let active = true;
-    fetch(`/api/socivi/v24/command-center/summary?workspaceId=${encodeURIComponent(workspaceId)}&window=${encodeURIComponent(summaryWindow)}`, {
-      headers: { "x-workspace-id": workspaceId },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.kpis) setV24Summary({ kpis: data.kpis, brands: data.brands || [] });
-      })
-      .catch(() => {
-        // Keep local computed counts as fallback
-      });
-    return () => {
-      active = false;
-    };
-  }, [workspaceId, summaryWindow, contentItems.length]);
+    const controller = new AbortController();
+    if (section === "ai-agents" && agents.length === 0) {
+      fetch("/api/socivi/agents", { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.agents && setAgents(d.agents))
+        .catch(() => {});
+    }
+    if (section === "integrations" && adapters.length === 0) {
+      Promise.all([
+        fetch("/api/socivi/universal-connect", { signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/socivi/ecosystem-contracts", { signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/socivi/ecosystem/events", { signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([uc, eco, ev]) => {
+          if (uc?.adapters) setAdapters(uc.adapters);
+          if (eco?.contracts) setEcosystemContracts(eco.contracts);
+          if (ev?.events) setEcosystemEvents(ev.events);
+        })
+        .catch(() => {});
+    }
+    if (section === "settings") {
+      Promise.all([
+        fetch("/api/socivi/plans", { signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/socivi/media/storage-adapters", { signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/socivi/quotas?planId=${encodeURIComponent(selectedPlanId)}`, {
+          headers: { "x-workspace-id": workspaceId },
+          signal: controller.signal,
+        }).then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([pl, st, q]) => {
+          if (pl?.plans) setPlans(pl.plans);
+          if (st?.adapters) setStorageAdapters(st.adapters);
+          if (q) setQuotaStatus(q);
+        })
+        .catch(() => {});
+    }
+    if (section === "overview" && !schedulerHealth) {
+      Promise.all([
+        fetch("/api/socivi/scheduler/health", { headers: { "x-workspace-id": workspaceId }, signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/socivi/agents/daily-briefing", { headers: { "x-workspace-id": workspaceId }, signal: controller.signal }).then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([sch, br]) => {
+          if (sch) setSchedulerHealth(sch);
+          if (br) setDailyBriefing(br);
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [section, workspaceId, selectedPlanId, agents.length, adapters.length, schedulerHealth]);
 
   // Global keyboard shortcuts (Ctrl/Cmd+K search, Escape close drawers)
   useEffect(() => {
@@ -510,13 +570,13 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   };
 
   const seedRoar = async () => {
-    await fetch("/api/socivi/pilot/roar/seed", { method: "POST" });
+    await fetch("/api/socivi/pilot/roar/seed", { method: "POST", headers: { "x-workspace-id": "roar-coffee-pilot" } });
     setWorkspaceId("roar-coffee-pilot");
     await loadAll();
   };
 
   const seedNexo = async () => {
-    await fetch("/api/socivi/pilot/nexo/seed", { method: "POST" });
+    await fetch("/api/socivi/pilot/nexo/seed", { method: "POST", headers: { "x-workspace-id": "nexo-pilot" } });
     setWorkspaceId("nexo-pilot");
     await loadAll();
   };
@@ -755,6 +815,45 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 <option value="demo">demo (DEMO)</option>
                 <option value="default">default (DEMO)</option>
               </select>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-slate-600 hover:text-[#101C35] whitespace-nowrap"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 text-[#6366F1]" />
+                  <span className="font-mono tabular-nums">{dashboard?.notifications.length ?? 0}</span>
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 z-30 mt-1 w-72 rounded-md border border-slate-200 bg-white p-2 text-xs">
+                    <div className="mb-1.5 flex items-center justify-between px-1 font-semibold text-[#101C35]">
+                      <span>{lang === "vi" ? "Thông báo vận hành" : "Notifications"}</span>
+                      <button type="button" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-700">×</button>
+                    </div>
+                    {(dashboard?.notifications ?? []).length === 0 ? (
+                      <p className="px-1 py-2 text-slate-500">{lang === "vi" ? "Không có cảnh báo mới." : "No active alerts."}</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {dashboard?.notifications.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                navigateTo(n.targetView as SociviSubViewId);
+                              }}
+                              className="w-full rounded px-2 py-1.5 text-left text-[11px] hover:bg-slate-50"
+                            >
+                              {n.title}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -1283,20 +1382,30 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* CONTENT HUB / CALENDAR + V2.4 APPROVALS & CAMPAIGNS */}
-            {(section === "content" || section === "calendar") && (
+            {/* CONTENT HUB / PLANNING CALENDAR + CAMPAIGNS */}
+            {(section === "content" || section === "calendar" || section === "campaigns") && (
               <div className="space-y-6">
-                <ContentMasterData
-                  workspaceId={workspaceId}
-                  items={contentItems}
-                  lang={lang}
-                  initialView={section === "calendar" ? "calendar" : "table"}
-                  onRefresh={() => void loadAll()}
-                />
+                <SociviLifecycleStrip workspaceId={workspaceId} lang={lang} />
+                {(section === "calendar" || section === "campaigns") && (
+                  <SociviPlanningGapsPanel
+                    workspaceId={workspaceId}
+                    lang={lang}
+                    onCreatePost={() => navigateTo("publish")}
+                  />
+                )}
+                {section !== "campaigns" && (
+                  <ContentMasterData
+                    workspaceId={workspaceId}
+                    items={contentItems}
+                    lang={lang}
+                    initialView={section === "calendar" ? "calendar" : "table"}
+                    onRefresh={() => void loadAll()}
+                  />
+                )}
                 <SociviOperationalWorkbenches
                   lang={lang}
                   workspaceId={workspaceId}
-                  initialTab={section === "calendar" ? "campaigns" : "approvals"}
+                  initialTab={section === "calendar" || section === "campaigns" ? "campaigns" : "approvals"}
                 />
               </div>
             )}
@@ -1349,20 +1458,28 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* ONEPOST 3.0 PUBLISHER + V2.4 MANUAL PUBLISHING WORKBENCH */}
-            {section === "publish" && (
+            {/* ONEPOST 4.0 PUBLISHER + V2.5 MANUAL PUBLISHING & APPROVALS */}
+            {(section === "publish" || section === "manual-publish" || section === "approvals") && (
               <div className="space-y-6">
-                <SociviOnePost
-                  workspaceId={workspaceId}
+                {section === "publish" && (
+                  <SociviOnePost
+                    workspaceId={workspaceId}
+                    lang={lang}
+                    items={contentItems}
+                    executionMode={executionMode}
+                    onRefresh={() => void loadAll()}
+                  />
+                )}
+                <SociviOperationalWorkbenches
                   lang={lang}
-                  items={contentItems}
-                  executionMode={executionMode}
-                  onRefresh={() => void loadAll()}
+                  workspaceId={workspaceId}
+                  initialTab={section === "approvals" ? "approvals" : "manual-publish"}
                 />
-                <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="manual-publish" />
-                <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Channel Hub...</div>}>
-                  <V13GrowthHubView workspaceId={workspaceId} />
-                </Suspense>
+                {section === "publish" && (
+                  <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Channel Hub...</div>}>
+                    <V13GrowthHubView workspaceId={workspaceId} />
+                  </Suspense>
+                )}
               </div>
             )}
 
@@ -1395,6 +1512,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                     ))}
                   </div>
                 </div>
+                <SociviManualAnalyticsPanel workspaceId={workspaceId} lang={lang} />
                 <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Growth Hub...</div>}>
                   <V13GrowthHubView workspaceId={workspaceId} />
                 </Suspense>
@@ -1481,14 +1599,20 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
+            {/* TEAM & PERMISSIONS */}
+            {section === "team" && (
+              <SociviTeamPermissionsPanel workspaceId={workspaceId} lang={lang} />
+            )}
+
             {/* SETTINGS */}
             {section === "settings" && (
               <div className="space-y-5 text-xs">
+                <SociviPersistenceBackupPanel workspaceId={workspaceId} lang={lang} />
                 <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="data-health" />
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.4 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.5 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"

@@ -127,8 +127,24 @@ export interface ContentFactoryBatchRecord {
   createdAt: string;
 }
 
+export interface PersistedManualAnalyticsReport {
+  id: string;
+  workspaceId: string;
+  brandId: string;
+  channel: string;
+  periodLabel: string;
+  reach: number | null;
+  engagement: number | null;
+  clicks: number | null;
+  leads: number | null;
+  source: "MANUAL_REPORTED";
+  recordedAt: string;
+  recordedBy: string;
+  notes: string;
+}
+
 interface OperationalSnapshot {
-  schemaVersion: 4;
+  schemaVersion: 5;
   lastSuccessfulWriteAt: string | null;
   manualConfirmations: PersistedManualConfirmation[];
   workerHeartbeats: Record<string, PersistedWorkerHeartbeat>;
@@ -136,11 +152,12 @@ interface OperationalSnapshot {
   campaignPlans: PersistedCampaignPlan[];
   brandKnowledge: PersistedBrandKnowledge[];
   factoryBatches: ContentFactoryBatchRecord[];
+  manualAnalyticsReports: PersistedManualAnalyticsReport[];
   migrationHistory: Array<{ fromVersion: number; toVersion: number; at: string; mode: "dry_run" | "applied"; note: string }>;
 }
 
 const DEFAULT_SNAPSHOT = (): OperationalSnapshot => ({
-  schemaVersion: 4,
+  schemaVersion: 5,
   lastSuccessfulWriteAt: null,
   manualConfirmations: [],
   workerHeartbeats: {},
@@ -148,6 +165,7 @@ const DEFAULT_SNAPSHOT = (): OperationalSnapshot => ({
   campaignPlans: [],
   brandKnowledge: [],
   factoryBatches: [],
+  manualAnalyticsReports: [],
   migrationHistory: [],
 });
 
@@ -182,12 +200,13 @@ export class V24OperationalStore {
       return {
         ...DEFAULT_SNAPSHOT(),
         ...parsed,
-        schemaVersion: 4,
+        schemaVersion: 5,
         manualConfirmations: Array.isArray(parsed.manualConfirmations) ? parsed.manualConfirmations : [],
         approvalRequests: Array.isArray(parsed.approvalRequests) ? parsed.approvalRequests : [],
         campaignPlans: Array.isArray(parsed.campaignPlans) ? parsed.campaignPlans : [],
         brandKnowledge: Array.isArray(parsed.brandKnowledge) ? parsed.brandKnowledge : [],
         factoryBatches: Array.isArray(parsed.factoryBatches) ? parsed.factoryBatches : [],
+        manualAnalyticsReports: Array.isArray(parsed.manualAnalyticsReports) ? parsed.manualAnalyticsReports : [],
         migrationHistory: Array.isArray(parsed.migrationHistory) ? parsed.migrationHistory : [],
         workerHeartbeats: parsed.workerHeartbeats && typeof parsed.workerHeartbeats === "object" ? parsed.workerHeartbeats : {},
       };
@@ -443,6 +462,25 @@ export class V24OperationalStore {
     this.persist();
   }
 
+  recordManualAnalyticsReport(
+    input: Omit<PersistedManualAnalyticsReport, "id" | "recordedAt" | "source">,
+  ): PersistedManualAnalyticsReport {
+    const entry: PersistedManualAnalyticsReport = {
+      ...input,
+      id: `rpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      source: "MANUAL_REPORTED",
+      recordedAt: new Date().toISOString(),
+    };
+    this.state.manualAnalyticsReports.unshift(entry);
+    if (this.state.manualAnalyticsReports.length > 200) this.state.manualAnalyticsReports.length = 200;
+    this.persist();
+    return entry;
+  }
+
+  listManualAnalyticsReports(workspaceId: string): PersistedManualAnalyticsReport[] {
+    return this.state.manualAnalyticsReports.filter((r) => r.workspaceId === workspaceId);
+  }
+
   getHealthSummary(workspaceId: string) {
     return {
       backend: this.backend,
@@ -456,6 +494,7 @@ export class V24OperationalStore {
         campaignPlans: this.listCampaignPlans(workspaceId).length,
         brandKnowledge: this.listBrandKnowledge(workspaceId).length,
         factoryBatches: this.listFactoryBatches(workspaceId).length,
+        manualAnalyticsReports: this.listManualAnalyticsReports(workspaceId).length,
       },
       migrationHistory: this.state.migrationHistory.slice(0, 10),
     };

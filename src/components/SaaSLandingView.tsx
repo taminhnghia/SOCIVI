@@ -1961,7 +1961,7 @@ export function SaaSLandingView({
             />
             <span className="font-bold text-[#101C35]">SOCIVI</span>
             <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
-              v2.4.0-rc.1
+              v2.5.0-rc.1
             </span>
             <span aria-hidden="true">·</span>
             <span>© {new Date().getFullYear()} AI Social Automation OS · One Platform. Infinite Possibilities.</span>

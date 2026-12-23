@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "savedAt": "2026-12-22T01:04:43.183Z",
+  "schemaVersion": 2,
+  "savedAt": "2026-12-23T08:37:41.963Z",
   "workspaces": {
     "roar-coffee-pilot": {
       "settings": {
@@ -800,6 +800,27 @@
         }
       ],
       "auditLogs": [
+        {
+          "id": "aud_1798015061963_7oxt",
+          "at": "2026-12-23T08:37:41.963Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798014912688_3goy",
+          "at": "2026-12-23T08:35:12.688Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798014885525_wcsm",
+          "at": "2026-12-23T08:34:45.525Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
         {
           "id": "aud_1797901483182_9qeb",
           "at": "2026-12-22T01:04:43.182Z",

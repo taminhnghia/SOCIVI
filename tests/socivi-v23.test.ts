@@ -36,13 +36,13 @@ import { SOCIVI_BRAND } from "../src/config/brand";
 import { WORKFLOW_TEMPLATES } from "../server/workflows/workflowTemplates";
 import { SOCIVI_AI_AGENTS, SOCIVI_COMMERCIAL_PLANS, SOCIVI_ECOSYSTEM_CONTRACTS } from "../server/services/sociviOsServices";
 
-test("V2.3 MP21: 8 primary + 4 admin nav items, Universal Create, legacy aliases & brand version", () => {
+test("V2.3 MP21 (V2.5 nav): 8 primary + 6 admin nav items, Universal Create, legacy aliases & brand version", () => {
   const primary = SOCIVI_PRIMARY_NAV.filter((n) => n.section === "primary");
   const admin = SOCIVI_PRIMARY_NAV.filter((n) => n.section === "admin");
   assert.equal(primary.length, 8);
-  assert.equal(admin.length, 4);
+  assert.equal(admin.length, 6);
   assert.equal(UNIVERSAL_CREATE_OPTIONS.length, 7);
-  assert.equal(SOCIVI_BRAND.version, "2.4.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.5.0-rc.1");
 
   // Legacy route deep-link preservation
   assert.equal(resolveSociviRouteAlias("content-studio"), "ai-studio");

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-23T02:30:57.840Z",
-  "lastSuccessfulExecution": "2026-12-23T02:30:57.840Z",
+  "lastCronExecution": "2026-12-23T08:37:37.768Z",
+  "lastSuccessfulExecution": "2026-12-23T08:37:37.768Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,21 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-23T02:30:57.840Z",
-      "lastSuccessfulCronAt": "2026-12-23T02:30:57.840Z",
+      "lastSweepAt": "2026-12-23T08:37:37.768Z",
+      "lastSuccessfulCronAt": "2026-12-23T08:37:37.768Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1798014637758-n3cd",
+          "timestamp": "08:30:37",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 12:00] Kích hoạt: Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới."
+        },
         {
           "id": "clog-1797991776878-o8td",
           "timestamp": "02:09:36",
@@ -120,9 +127,9 @@
           "labelVi": "Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới",
           "labelEn": "Auto-fill multi-page social queue, cross-share & discover target leads",
           "enabled": true,
-          "lastRunDate": "2026-12-20",
-          "lastRunAt": "2026-12-20T08:03:12.821Z",
-          "runCount": 1
+          "lastRunDate": "2026-12-23",
+          "lastRunAt": "2026-12-23T08:30:37.756Z",
+          "runCount": 2
         },
         {
           "id": "receivables_1700",

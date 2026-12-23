@@ -73,6 +73,7 @@ import {
 import { platformRouter } from "./platformRoutes";
 import { sociviV23Router } from "./sociviV23Routes";
 import { sociviV24Router } from "./sociviV24Routes";
+import { sociviV25Router } from "./sociviV25Routes";
 import { createRateLimiter } from "../middleware/workspaceGuard";
 
 export const sociviRouter = express.Router();
@@ -83,6 +84,8 @@ const adminActionLimiter = createRateLimiter({ maxRequests: 60, windowMs: 60_000
 sociviRouter.use("/v23", sociviV23Router);
 // Mount V2.4 Operational Excellence & Command Center routes under /api/socivi/v24
 sociviRouter.use("/v24", sociviV24Router);
+// Mount V2.5 Ultimate Experience & Aggregated Dashboard routes under /api/socivi/v25
+sociviRouter.use("/v25", sociviV25Router);
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
@@ -96,7 +99,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI Unified Social & Content OS",
-    version: "2.4.0-rc.1",
+    version: "2.5.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -336,7 +339,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.4.0-rc.1",
+    version: "2.5.0-rc.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,

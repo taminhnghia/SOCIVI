@@ -1,60 +1,68 @@
 /**
- * SOCIVI V2.3.0-rc.1 — Unified Intention-Based Navigation & Experience Modes (MP21).
+ * SOCIVI V2.5.0-rc.1 — Canonical Navigation & Experience Modes (MP44).
  *
- * 8 Primary Navigation Workspaces:
+ * 8 Primary Workspaces:
  *   1. Home / Tổng quan
- *   2. Content Hub / Nội dung
- *   3. Creative Studio / Sáng tạo
- *   4. Calendar & Publisher / Lịch & Xuất bản
- *   5. Social Inbox / Tương tác
- *   6. Automation / Tự động hóa
- *   7. Social CRM / Khách hàng
- *   8. Analytics / Phân tích
+ *   2. Planning / Kế hoạch (Calendar, Campaigns, Series & Content Gaps)
+ *   3. Content / Nội dung (Canonical Content Hub, Magic Import 4.0, Media Library)
+ *   4. Creative Studio / Sáng tạo (Content, Image, Video, Templates)
+ *   5. Publishing / Xuất bản (OnePost 4.0, Manual Publishing Workbench, Approvals)
+ *   6. Engagement / Tương tác (Unified Inbox, Lead CRM & ERP Handoff)
+ *   7. Automation / Tự động hóa (Simple WHEN→CONDITION→ACTION, XYFlow Builder, Templates, AI Workforce)
+ *   8. Analytics / Phân tích (Honest Metrics, Source Timestamps, Manual Reporting)
  *
- * Administration Section:
+ * 6 Administration Workspaces:
+ *   - Brand Management
  *   - Connections
  *   - Workspace Settings
+ *   - Team & Permissions
+ *   - Agency Center
  *   - Help Center
- *   - Agency Center (multi-brand presentation view; server always enforces authorization)
  *
  * Experience modes (Simple, Professional, Agency) are presentation preferences only —
- * NEVER authorization mechanisms. All legacy subView IDs remain valid deep-link aliases.
+ * NEVER authorization mechanisms. All V2.0–V2.4 route IDs remain valid deep-link aliases.
  */
 export type SociviExperienceMode = "simple" | "professional" | "agency";
 
 export type SociviPrimaryNavId =
   | "home"
-  | "content-hub"
+  | "planning"
+  | "content"
   | "creative-studio"
-  | "calendar-publisher"
-  | "social-inbox"
+  | "publishing"
+  | "engagement"
   | "automation"
-  | "social-crm"
   | "analytics"
+  | "brand-management"
   | "connections"
   | "settings"
-  | "help-center"
-  | "agency-center";
+  | "team-permissions"
+  | "agency-center"
+  | "help-center";
 
 export type SociviSubViewId =
   | "overview"
+  | "calendar"
+  | "campaigns"
   | "content"
   | "magic-upload"
   | "media"
   | "ai-studio"
   | "brand"
   | "publish"
-  | "calendar"
+  | "manual-publish"
+  | "approvals"
   | "inbox"
+  | "commerce"
   | "workflows"
   | "templates"
   | "ai-agents"
-  | "commerce"
   | "analytics"
   | "integrations"
   | "settings"
-  | "help"
-  | "agency";
+  | "team"
+  | "agency"
+  | "help";
 
 export interface SociviSubTab {
   id: SociviSubViewId;
@@ -86,15 +94,27 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
     ],
   },
   {
-    id: "content-hub",
+    id: "planning",
+    section: "primary",
+    vi: "Kế hoạch",
+    en: "Planning",
+    modes: ["simple", "professional", "agency"],
+    defaultSubView: "calendar",
+    subTabs: [
+      { id: "calendar", vi: "Lịch nội dung", en: "Calendar", modes: ["simple", "professional", "agency"] },
+      { id: "campaigns", vi: "Chiến dịch & Chuỗi bài", en: "Campaigns & Series", modes: ["simple", "professional", "agency"] },
+    ],
+  },
+  {
+    id: "content",
     section: "primary",
     vi: "Nội dung",
-    en: "Content Hub",
+    en: "Content",
     modes: ["simple", "professional", "agency"],
     defaultSubView: "content",
     subTabs: [
-      { id: "content", vi: "Kho nội dung hợp nhất", en: "Unified Content Hub", modes: ["simple", "professional", "agency"] },
-      { id: "magic-upload", vi: "Magic Upload 3.0", en: "Magic Upload 3.0", modes: ["simple", "professional", "agency"] },
+      { id: "content", vi: "Kho nội dung chuẩn", en: "Canonical Content Hub", modes: ["simple", "professional", "agency"] },
+      { id: "magic-upload", vi: "Magic Import 4.0", en: "Magic Import 4.0", modes: ["simple", "professional", "agency"] },
       { id: "media", vi: "Thư viện Media", en: "Media Library", modes: ["simple", "professional", "agency"] },
     ],
   },
@@ -106,31 +126,32 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
     modes: ["simple", "professional", "agency"],
     defaultSubView: "ai-studio",
     subTabs: [
-      { id: "ai-studio", vi: "Studio nội dung, ảnh & video", en: "Content, Image & Video Studio", modes: ["simple", "professional", "agency"] },
-      { id: "brand", vi: "Brand DNA", en: "Brand DNA", modes: ["simple", "professional", "agency"] },
+      { id: "ai-studio", vi: "Nội dung, Ảnh, Video & Mẫu", en: "Content, Image, Video & Templates", modes: ["simple", "professional", "agency"] },
     ],
   },
   {
-    id: "calendar-publisher",
+    id: "publishing",
     section: "primary",
-    vi: "Lịch & Xuất bản",
-    en: "Calendar & Publisher",
+    vi: "Xuất bản",
+    en: "Publishing",
     modes: ["simple", "professional", "agency"],
     defaultSubView: "publish",
     subTabs: [
-      { id: "publish", vi: "OnePost 3.0", en: "OnePost 3.0", modes: ["simple", "professional", "agency"] },
-      { id: "calendar", vi: "Lịch nội dung", en: "Calendar", modes: ["simple", "professional", "agency"] },
+      { id: "publish", vi: "OnePost 4.0", en: "OnePost 4.0", modes: ["simple", "professional", "agency"] },
+      { id: "manual-publish", vi: "Đăng thủ công", en: "Manual Workbench", modes: ["simple", "professional", "agency"] },
+      { id: "approvals", vi: "Kiểm duyệt", en: "Approvals", modes: ["simple", "professional", "agency"] },
     ],
   },
   {
-    id: "social-inbox",
+    id: "engagement",
     section: "primary",
     vi: "Tương tác",
-    en: "Social Inbox",
+    en: "Engagement",
     modes: ["simple", "professional", "agency"],
     defaultSubView: "inbox",
     subTabs: [
-      { id: "inbox", vi: "Hộp thư hợp nhất", en: "Unified Inbox", modes: ["simple", "professional", "agency"] },
+      { id: "inbox", vi: "Hộp thư hợp nhất", en: "Social Inbox", modes: ["simple", "professional", "agency"] },
+      { id: "commerce", vi: "Khách hàng & ERP", en: "Leads & CRM", modes: ["professional", "agency"] },
     ],
   },
   {
@@ -143,18 +164,7 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
     subTabs: [
       { id: "workflows", vi: "Đơn giản & Flow Builder", en: "Simple & Flow Builder", modes: ["professional", "agency"] },
       { id: "templates", vi: "Mẫu tự động hóa", en: "Templates", modes: ["professional", "agency"] },
-      { id: "ai-agents", vi: "Đội ngũ AI", en: "AI Workforce", modes: ["professional", "agency"] },
-    ],
-  },
-  {
-    id: "social-crm",
-    section: "primary",
-    vi: "Khách hàng",
-    en: "Social CRM",
-    modes: ["professional", "agency"],
-    defaultSubView: "commerce",
-    subTabs: [
-      { id: "commerce", vi: "CRM, Lead & Commerce", en: "CRM, Leads & Commerce", modes: ["professional", "agency"] },
+      { id: "ai-agents", vi: "Vai trò AI", en: "AI Workforce", modes: ["professional", "agency"] },
     ],
   },
   {
@@ -162,10 +172,21 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
     section: "primary",
     vi: "Phân tích",
     en: "Analytics",
-    modes: ["professional", "agency"],
+    modes: ["simple", "professional", "agency"],
     defaultSubView: "analytics",
     subTabs: [
-      { id: "analytics", vi: "Hiệu suất & Đo lường", en: "Performance & Reporting", modes: ["professional", "agency"] },
+      { id: "analytics", vi: "Hiệu suất & Báo cáo", en: "Performance & Reporting", modes: ["simple", "professional", "agency"] },
+    ],
+  },
+  {
+    id: "brand-management",
+    section: "admin",
+    vi: "Thương hiệu",
+    en: "Brand Management",
+    modes: ["professional", "agency"],
+    defaultSubView: "brand",
+    subTabs: [
+      { id: "brand", vi: "Brand DNA & Tri thức", en: "Brand DNA & Knowledge", modes: ["professional", "agency"] },
     ],
   },
   {
@@ -187,7 +208,29 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
     modes: ["simple", "professional", "agency"],
     defaultSubView: "settings",
     subTabs: [
-      { id: "settings", vi: "Hệ thống, Kho lưu trữ & Hạn mức", en: "System, Storage & Quotas", modes: ["simple", "professional", "agency"] },
+      { id: "settings", vi: "Hệ thống, Dữ liệu & Sao lưu", en: "System, Data & Backups", modes: ["simple", "professional", "agency"] },
+    ],
+  },
+  {
+    id: "team-permissions",
+    section: "admin",
+    vi: "Nhóm & Quyền",
+    en: "Team & Permissions",
+    modes: ["professional", "agency"],
+    defaultSubView: "team",
+    subTabs: [
+      { id: "team", vi: "Thành viên & Vai trò", en: "Members & Roles", modes: ["professional", "agency"] },
+    ],
+  },
+  {
+    id: "agency-center",
+    section: "admin",
+    vi: "Agency Center",
+    en: "Agency Center",
+    modes: ["agency"],
+    defaultSubView: "agency",
+    subTabs: [
+      { id: "agency", vi: "Đa công ty & 15 Pilot", en: "Multi-Brand & 15 Pilots", modes: ["agency"] },
     ],
   },
   {
@@ -201,17 +244,6 @@ export const SOCIVI_PRIMARY_NAV: readonly SociviPrimaryNavItem[] = [
       { id: "help", vi: "Hướng dẫn & Phím tắt", en: "Guides & Shortcuts", modes: ["simple", "professional", "agency"] },
     ],
   },
-  {
-    id: "agency-center",
-    section: "admin",
-    vi: "Agency Center",
-    en: "Agency Center",
-    modes: ["agency"],
-    defaultSubView: "agency",
-    subTabs: [
-      { id: "agency", vi: "Đa thương hiệu & Nhóm", en: "Multi-Brand & Teams", modes: ["agency"] },
-    ],
-  },
 ] as const;
 
 export interface UniversalCreateOption {
@@ -223,38 +255,42 @@ export interface UniversalCreateOption {
 }
 
 export const UNIVERSAL_CREATE_OPTIONS: readonly UniversalCreateOption[] = [
-  { id: "create-post", labelVi: "Tạo bài đăng", labelEn: "Create post", targetView: "publish", shortcut: "P" },
-  { id: "create-campaign", labelVi: "Tạo chiến dịch", labelEn: "Create campaign", targetView: "content" },
-  { id: "upload-content", labelVi: "Tải nội dung lên", labelEn: "Upload content", targetView: "magic-upload", shortcut: "U" },
-  { id: "generate-ai", labelVi: "Tạo bằng AI", labelEn: "Generate with AI", targetView: "ai-studio" },
+  { id: "create-post", labelVi: "Tạo bài đăng (3 bước)", labelEn: "Create post (3 steps)", targetView: "publish", shortcut: "P" },
+  { id: "create-campaign", labelVi: "Tạo chiến dịch", labelEn: "Create campaign", targetView: "campaigns" },
+  { id: "upload-content", labelVi: "Magic Import 4.0", labelEn: "Magic Import 4.0", targetView: "magic-upload", shortcut: "U" },
+  { id: "generate-ai", labelVi: "Sáng tạo nội dung & ảnh", labelEn: "Open Creative Studio", targetView: "ai-studio" },
   { id: "create-automation", labelVi: "Tạo tự động hóa", labelEn: "Create automation", targetView: "workflows" },
-  { id: "create-design", labelVi: "Tạo thiết kế", labelEn: "Create design", targetView: "ai-studio" },
-  { id: "import-spreadsheet", labelVi: "Nhập bảng tính (XLSX/CSV)", labelEn: "Import spreadsheet", targetView: "magic-upload" },
+  { id: "manual-publish", labelVi: "Mở bàn đăng thủ công", labelEn: "Manual publish package", targetView: "manual-publish" },
+  { id: "submit-approval", labelVi: "Gửi duyệt Maker-Checker", labelEn: "Submit for approval", targetView: "approvals" },
 ];
 
 export const EXPERIENCE_MODE_META: Record<SociviExperienceMode, { labelVi: string; labelEn: string; descVi: string; descEn: string }> = {
   simple: {
     labelVi: "Simple",
     labelEn: "Simple",
-    descVi: "Tùy chọn hiển thị tối giản (không thay đổi phân quyền)",
-    descEn: "Minimal presentation preference (not an authorization control)",
+    descVi: "Tùy chọn hiển thị tinh gọn (không thay đổi phân quyền server)",
+    descEn: "Minimal presentation preference (never changes server authorization)",
   },
   professional: {
     labelVi: "Pro",
     labelEn: "Professional",
-    descVi: "Đầy đủ mô-đun vận hành, tự động hóa & AI",
-    descEn: "Full operational, automation & AI modules",
+    descVi: "Đầy đủ công cụ vận hành, tự động hóa, thương hiệu & nhóm",
+    descEn: "Full operational, automation, brand & collaboration modules",
   },
   agency: {
     labelVi: "Agency",
     labelEn: "Agency",
-    descVi: "Hiển thị thêm quản trị đa thương hiệu & báo cáo tổng hợp",
-    descEn: "Adds multi-brand, team, quota & consolidated views",
+    descVi: "Hiển thị thêm quản trị đa công ty, 15 pilot & báo cáo tổng hợp",
+    descEn: "Adds multi-company, 15 pilot templates & consolidated reporting",
   },
 };
 
-/** Backward-compatible route alias resolution for V2.0/V2.1/V2.2 deep links. */
+/** Backward-compatible route alias resolution for V2.0–V2.4 deep links. */
 export const LEGACY_VIEW_ALIASES: Record<string, SociviSubViewId> = {
+  "content-hub": "content",
+  "calendar-publisher": "publish",
+  "social-inbox": "inbox",
+  "social-crm": "commerce",
   "content-studio": "ai-studio",
   library: "content",
   "publish-calendar": "publish",
@@ -262,6 +298,11 @@ export const LEGACY_VIEW_ALIASES: Record<string, SociviSubViewId> = {
   "inbox-crm": "inbox",
   "analytics-revenue": "analytics",
   integrations: "integrations",
+  planning: "calendar",
+  publishing: "publish",
+  engagement: "inbox",
+  "brand-management": "brand",
+  "team-permissions": "team",
 };
 
 export function resolveSociviRouteAlias(raw: string): SociviSubViewId {
