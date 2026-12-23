@@ -3661,7 +3661,7 @@ export default function App() {
                 {brandConfig.enabled ? brandConfig.brandName : "SOCIVI"}
               </span>
               <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
-                v2.6.0-rc.1
+                v2.7.0-rc.1
               </span>
               <span>·</span>
               <span>

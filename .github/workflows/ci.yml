@@ -1,4 +1,4 @@
-name: SOCIVI V2.6 CI & Deployment Gate
+name: SOCIVI V2.7 CI & Production Promotion Gate
 
 on:
   push:
@@ -9,9 +9,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: socivi-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    name: Typecheck, Lint, Tests & Build
+    name: Typecheck, Lint, Full Tests & Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,14 +24,16 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.2.5"
-      - name: Reproducible dependency install (bun.lock)
-        run: bun install --frozen-lockfile
+          bun-version: "1.4.5"
+      - name: Verify Bun version matches bun.lock (lockfileVersion 2)
+        run: |
+          bun --version
+          bun install --frozen-lockfile
       - name: Typecheck
         run: npm run typecheck
       - name: Lint (ESLint + Firestore rules + tsc)
         run: npm run lint
-      - name: Run full test suites (V1.2–V2.6, integration, smoke, e2e)
+      - name: Run full test suites (V1.2–V2.7, integration, smoke, e2e)
         run: npm run test:all
       - name: Production Vite build
         run: npm run build
@@ -42,8 +48,8 @@ jobs:
           node-version: "22"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.2.5"
-      - name: Install dependencies (frozen lockfile)
+          bun-version: "1.4.5"
+      - name: Frozen lockfile install
         run: bun install --frozen-lockfile
       - name: Repository secret & code hygiene scan
         run: npm run security:scan
@@ -64,16 +70,26 @@ jobs:
           java-version: "21"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.2.5"
-      - name: Install dependencies (frozen lockfile)
+          bun-version: "1.4.5"
+      - name: Frozen lockfile install
         run: bun install --frozen-lockfile
-      - name: Run Firestore emulator tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-socivi-ci "npm run test:emulator"
+      - name: Run Firestore emulator tests with pinned firebase-tools
+        run: npx --yes firebase-tools@14.3.1 emulators:exec --only firestore --project demo-socivi-ci "npm run test:emulator"
 
   deploy-gate:
-    name: Deployment Gate
+    name: Production Promotion Gate
     needs: [verify, security, firebase-emulator]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     steps:
-      - name: Confirm all critical gates passed
-        run: echo "SOCIVI V2.6 CI gates passed — safe to proceed with deployment."
+      - name: Trigger controlled Vercel production promotion when configured
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "All mandatory CI checks passed. Production deploy hook not configured (VERCEL_DEPLOY_HOOK_URL unset); promote manually in Vercel after review."
+            exit 0
+          fi
+          curl -fsS --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL"
+          echo "Vercel production promotion triggered after all mandatory checks passed."

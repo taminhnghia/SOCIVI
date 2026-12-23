@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "savedAt": "2026-12-23T09:03:20.778Z",
+  "savedAt": "2026-12-23T09:39:53.701Z",
   "workspaces": {
     "roar-coffee-pilot": {
       "settings": {
@@ -800,6 +800,48 @@
         }
       ],
       "auditLogs": [
+        {
+          "id": "aud_1798018787733_456s",
+          "at": "2026-12-23T09:39:47.733Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798018785035_7yut",
+          "at": "2026-12-23T09:39:45.035Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798018680731_tnx7",
+          "at": "2026-12-23T09:38:00.731Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798018677951_npvy",
+          "at": "2026-12-23T09:37:57.951Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798018564929_nzqt",
+          "at": "2026-12-23T09:36:04.929Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798018561977_mp0v",
+          "at": "2026-12-23T09:36:01.977Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
         {
           "id": "aud_1798016600776_6d49",
           "at": "2026-12-23T09:03:20.776Z",
@@ -1835,6 +1877,27 @@
       ],
       "auditLogs": [
         {
+          "id": "aud_1798018787736_8dir",
+          "at": "2026-12-23T09:39:47.736Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
+          "id": "aud_1798018680733_t4wt",
+          "at": "2026-12-23T09:38:00.733Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
+          "id": "aud_1798018564931_9e6y",
+          "at": "2026-12-23T09:36:04.931Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
           "id": "aud_1798016600778_kufb",
           "at": "2026-12-23T09:03:20.778Z",
           "actor": "system",
@@ -1847,6 +1910,384 @@
           "actor": "system",
           "action": "pilot.seeded",
           "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        }
+      ]
+    },
+    "socivi-v27-test-ws": {
+      "settings": {
+        "workspaceId": "socivi-v27-test-ws",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-23T09:36:17.670Z"
+      },
+      "contentItems": [
+        {
+          "id": "cnt_1798018793699_l049",
+          "workspaceId": "socivi-v27-test-ws",
+          "brandId": "default-brand",
+          "contentCode": "CAL-B",
+          "campaign": "studio-drafts",
+          "series": "CAL-B",
+          "pillar": "General",
+          "title": "Calendar B",
+          "captionVi": "B",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2027-01-11T10:00:00.000Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "draft",
+          "publishStatus": "unscheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:39:53.699Z",
+              "actor": "operator",
+              "note": "Created via Studio Draft",
+              "snapshotTitle": "Calendar B"
+            }
+          ],
+          "createdAt": "2026-12-23T09:39:53.699Z",
+          "updatedAt": "2026-12-23T09:39:53.700Z"
+        },
+        {
+          "id": "cnt_1798018793698_dw8w",
+          "workspaceId": "socivi-v27-test-ws",
+          "brandId": "default-brand",
+          "contentCode": "CAL-A",
+          "campaign": "studio-drafts",
+          "series": "CAL-A",
+          "pillar": "General",
+          "title": "Calendar A",
+          "captionVi": "A",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": null,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "draft",
+          "publishStatus": "unscheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:39:53.698Z",
+              "actor": "operator",
+              "note": "Created via Studio Draft",
+              "snapshotTitle": "Calendar A"
+            }
+          ],
+          "createdAt": "2026-12-23T09:39:53.698Z",
+          "updatedAt": "2026-12-23T09:39:53.701Z"
+        },
+        {
+          "id": "cnt_1798018793697_y5u0",
+          "workspaceId": "socivi-v27-test-ws",
+          "brandId": "default-brand",
+          "contentCode": "V27-APP-01-COPY",
+          "campaign": "studio-drafts",
+          "series": "V",
+          "pillar": "General",
+          "title": "Approved Anchor Post (Copy)",
+          "captionVi": "Nội dung đã duyệt không được ghi đè",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": null,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "draft",
+          "publishStatus": "unscheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:39:53.697Z",
+              "actor": "operator",
+              "note": "Duplicated from V27-APP-01",
+              "snapshotTitle": "Approved Anchor Post (Copy)"
+            }
+          ],
+          "createdAt": "2026-12-23T09:39:53.697Z",
+          "updatedAt": "2026-12-23T09:39:53.697Z"
+        },
+        {
+          "id": "cnt_1798018793695_a8fy",
+          "workspaceId": "socivi-v27-test-ws",
+          "brandId": "default-brand",
+          "contentCode": "V27-APP-01",
+          "campaign": "studio-drafts",
+          "series": "V",
+          "pillar": "General",
+          "title": "Approved Anchor Post",
+          "captionVi": "Nội dung đã duyệt không được ghi đè",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": null,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "unscheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:39:53.695Z",
+              "actor": "operator",
+              "note": "Created via Studio Draft",
+              "snapshotTitle": "Approved Anchor Post"
+            }
+          ],
+          "createdAt": "2026-12-23T09:39:53.695Z",
+          "updatedAt": "2026-12-23T09:39:53.695Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": [
+        {
+          "id": "aud_1798018793701_5tmc",
+          "at": "2026-12-23T09:39:53.701Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798018793700_15d1",
+          "at": "2026-12-23T09:39:53.700Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798018793699_dupf",
+          "at": "2026-12-23T09:39:53.699Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798018793698_2lm0",
+          "at": "2026-12-23T09:39:53.698Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798018793697_ites",
+          "at": "2026-12-23T09:39:53.697Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798018793696_efxr",
+          "at": "2026-12-23T09:39:53.696Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
+        {
+          "id": "aud_1798018685626_cuqm",
+          "at": "2026-12-23T09:38:05.626Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798018685626_iyeo",
+          "at": "2026-12-23T09:38:05.626Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798018685624_e1z0",
+          "at": "2026-12-23T09:38:05.624Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798018685624_li3f",
+          "at": "2026-12-23T09:38:05.624Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798018685622_gar3",
+          "at": "2026-12-23T09:38:05.622Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798018685621_o7ug",
+          "at": "2026-12-23T09:38:05.621Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
+        {
+          "id": "aud_1798018600481_ziw6",
+          "at": "2026-12-23T09:36:40.481Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798018600480_87dc",
+          "at": "2026-12-23T09:36:40.480Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798018600479_oubp",
+          "at": "2026-12-23T09:36:40.479Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798018600478_i18v",
+          "at": "2026-12-23T09:36:40.478Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798018600477_ydn2",
+          "at": "2026-12-23T09:36:40.477Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798018600476_v06f",
+          "at": "2026-12-23T09:36:40.476Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
+        {
+          "id": "aud_1798018577675_g4t9",
+          "at": "2026-12-23T09:36:17.675Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798018577675_3p15",
+          "at": "2026-12-23T09:36:17.675Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798018577673_blf8",
+          "at": "2026-12-23T09:36:17.673Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798018577673_5wjl",
+          "at": "2026-12-23T09:36:17.673Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798018577671_2ap9",
+          "at": "2026-12-23T09:36:17.672Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798018577671_g2eq",
+          "at": "2026-12-23T09:36:17.671Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
         }
       ]
     }

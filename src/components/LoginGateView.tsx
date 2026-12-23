@@ -710,7 +710,7 @@ export function LoginGateView({
           <div className="flex items-center gap-2">
             <span>© {new Date().getFullYear()} SOCIVI</span>
             <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
-              v2.6.0-rc.1
+              v2.7.0-rc.1
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">

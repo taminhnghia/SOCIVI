@@ -144,7 +144,7 @@ sociviV25Router.get("/dashboard", (req, res) => {
   const contentGapsDetected = scheduled === 0 && campaigns.filter((c) => c.status === "ACTIVE").length === 0;
 
   res.json({
-    version: "2.6.0-rc.1",
+    version: "2.7.0-rc.1",
     billingEnabled: false,
     workspaceId: ws,
     brandId,
@@ -212,7 +212,7 @@ sociviV25Router.get("/persistence-matrix", (req, res) => {
   const onVercel = Boolean(process.env.VERCEL);
 
   res.json({
-    version: "2.6.0-rc.1",
+    version: "2.7.0-rc.1",
     workspaceId: ws,
     runtime: onVercel ? "vercel-serverless" : "node-server",
     durableCloudReady: defaultRepositoryBundle.durable,

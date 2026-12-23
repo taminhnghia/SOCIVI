@@ -203,7 +203,7 @@ test("SOCIVI-5: Flow Studio AI Mode, 30 templates, 8 AI Agents, 19 Universal Con
 
 test("SOCIVI-6: Brand Brain compliance, Campaign Autopilot, ROAR V2.0 Pilot & Brand Config", () => {
   assert.equal(SOCIVI_BRAND.name, "SOCIVI");
-  assert.equal(SOCIVI_BRAND.version, "2.6.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.7.0-rc.1");
   assert.equal(SOCIVI_BRAND.colors.primary, "#101C35");
   assert.equal(SOCIVI_BRAND.colors.accent, "#2DD4BF");
 

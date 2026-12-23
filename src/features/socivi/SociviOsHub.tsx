@@ -77,6 +77,14 @@ import {
   SociviSocialConnectionCenter,
   SociviUniversalComposer,
 } from "./SociviV26Panels";
+import {
+  SociviAiContentFactoryPanel,
+  SociviContentMasterSyncPanel,
+  SociviPilotsV27Panel,
+  SociviReadinessV27Panel,
+  SociviSmartCalendarV27Panel,
+  SociviSocialMatrixV27Panel,
+} from "./SociviV27Panels";
 import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
@@ -1284,7 +1292,9 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
 
             {/* 3. CREATIVE STUDIO (MP25) */}
             {section === "ai-studio" && (
-              <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
+              <div className="space-y-4">
+                <SociviAiContentFactoryPanel workspaceId={workspaceId} lang={lang} />
+                <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
                   <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[#101C35]">
                     <Workflow className="h-4 w-4 text-[#6366F1]" /> Flow Studio — Rule-Based Draft Generator
@@ -1346,6 +1356,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 <div className="lg:col-span-2">
                   <SociviCreativeStudio lang={lang} />
                 </div>
+                </div>
               </div>
             )}
 
@@ -1397,6 +1408,16 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {(section === "content" || section === "calendar" || section === "campaigns") && (
               <div className="space-y-6">
                 <SociviLifecycleStrip workspaceId={workspaceId} lang={lang} />
+                {section === "calendar" && (
+                  <SociviSmartCalendarV27Panel
+                    workspaceId={workspaceId}
+                    lang={lang}
+                    onMutated={() => void loadAll()}
+                  />
+                )}
+                {section === "content" && (
+                  <SociviContentMasterSyncPanel workspaceId={workspaceId} lang={lang} />
+                )}
                 {(section === "calendar" || section === "campaigns") && (
                   <SociviPlanningGapsPanel
                     workspaceId={workspaceId}
@@ -1537,6 +1558,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {section === "integrations" && (
               <div className="space-y-4">
                 <SociviSocialConnectionCenter workspaceId={workspaceId} lang={lang} />
+                <SociviSocialMatrixV27Panel workspaceId={workspaceId} lang={lang} />
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
                   <h3 className="text-sm font-semibold text-[#101C35]">
                     Universal Connect ({adapters.length} Adapters · {ecosystemEvents.length} Standardized Events)
@@ -1615,6 +1637,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   lang={lang}
                   onSelectWorkspace={(ws) => setWorkspaceId(ws)}
                 />
+                <SociviPilotsV27Panel workspaceId={workspaceId} lang={lang} />
                 <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="ecosystem-pilots" />
               </div>
             )}
@@ -1627,13 +1650,14 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* SETTINGS */}
             {section === "settings" && (
               <div className="space-y-5 text-xs">
+                <SociviReadinessV27Panel workspaceId={workspaceId} lang={lang} />
                 <SociviOpsControlCenter workspaceId={workspaceId} lang={lang} />
                 <SociviPersistenceBackupPanel workspaceId={workspaceId} lang={lang} />
                 <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="data-health" />
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.6 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.7 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"
