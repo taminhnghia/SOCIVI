@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-23T08:37:37.768Z",
-  "lastSuccessfulExecution": "2026-12-23T08:37:37.768Z",
+  "lastCronExecution": "2026-12-23T09:03:28.855Z",
+  "lastSuccessfulExecution": "2026-12-23T09:03:28.855Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,8 +10,8 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-23T08:37:37.768Z",
-      "lastSuccessfulCronAt": "2026-12-23T08:37:37.768Z",
+      "lastSweepAt": "2026-12-23T09:03:28.855Z",
+      "lastSuccessfulCronAt": "2026-12-23T09:03:28.855Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,

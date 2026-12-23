@@ -1,7 +1,7 @@
 {
   "name": "socivi",
   "private": true,
-  "version": "2.5.0-rc.1",
+  "version": "2.6.0-rc.1",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -15,6 +15,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "npx eslint firestore.rules && tsc --noEmit",
     "typecheck": "tsc --noEmit",
+    "security:scan": "node scripts/security-scan.mjs",
     "test": "NODE_ENV=test tsx --test tests/v12.test.ts",
     "test:v13": "NODE_ENV=test tsx --test tests/v13.test.ts",
     "test:mp02": "NODE_ENV=test tsx --test tests/sf-mp02.test.ts",
@@ -24,6 +25,8 @@
     "test:v23": "NODE_ENV=test tsx --test tests/socivi-v23.test.ts",
     "test:v24": "NODE_ENV=test tsx --test tests/socivi-v24.test.ts",
     "test:v25": "NODE_ENV=test tsx --test tests/socivi-v25.test.ts",
+    "test:v26": "NODE_ENV=test tsx --test tests/socivi-v26.test.ts",
+    "test:all": "npm run test && npm run test:v13 && npm run test:mp02 && npm run test:socivi && npm run test:v21 && npm run test:v22 && npm run test:v23 && npm run test:v24 && npm run test:v25 && npm run test:v26 && npm run test:integration && npm run test:smoke && npm run test:e2e",
     "test:integration": "NODE_ENV=test tsx --test tests/integration/firestoreQueue.integration.test.ts",
     "test:emulator": "tsx --test tests/emulator/firestoreQueue.emulator.test.ts",
     "test:smoke": "tsx --test tests/smoke/serverSmoke.test.ts",

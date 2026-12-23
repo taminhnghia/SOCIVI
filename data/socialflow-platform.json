@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "savedAt": "2026-12-23T08:37:41.963Z",
+  "savedAt": "2026-12-23T09:03:20.778Z",
   "workspaces": {
     "roar-coffee-pilot": {
       "settings": {
@@ -801,6 +801,27 @@
       ],
       "auditLogs": [
         {
+          "id": "aud_1798016600776_6d49",
+          "at": "2026-12-23T09:03:20.776Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798016477154_yf12",
+          "at": "2026-12-23T09:01:17.154Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798016470162_m1np",
+          "at": "2026-12-23T09:01:10.162Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
           "id": "aud_1798015061963_7oxt",
           "at": "2026-12-23T08:37:41.963Z",
           "actor": "operator",
@@ -827,6 +848,1005 @@
           "actor": "system",
           "action": "pilot.seeded",
           "detail": "ROAR Coffee Pilot workspace initialized in DEMO mode."
+        }
+      ]
+    },
+    "nexo-pilot": {
+      "settings": {
+        "workspaceId": "nexo-pilot",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-23T09:01:10.163Z"
+      },
+      "contentItems": [
+        {
+          "id": "nexo_NX001",
+          "contentCode": "NX001",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "campaign": "NEXO Pilot V2.2",
+          "series": "NEXO ERP Core",
+          "pillar": "Automation",
+          "title": "Đồng bộ đơn hàng & kho theo thời gian thực",
+          "captionVi": "Giảm sai sót nhập liệu thủ công khi kết nối bán hàng, kho vận và kế toán trên NEXO ERP. #NEXOERP #QuanTriDoanhNghiep",
+          "captionEn": "Eliminate manual re-entry by connecting sales, inventory, and accounting in NEXO ERP. #NEXOERP",
+          "otherLanguages": {},
+          "imagePrompt": "Clean flat B2B SaaS editorial graphic for Đồng bộ đơn hàng & kho theo thời gian thực, Navy #0F172A & Teal #0EA5E9, 4:5",
+          "videoPrompt": "30s B2B explainer storyboard (3x10s scenes) for Đồng bộ đơn hàng & kho theo thời gian thực, 9:16",
+          "mediaFilenames": [
+            "NX001_1.jpg",
+            "NX001_2.jpg",
+            "NX001_3.jpg"
+          ],
+          "matchedMediaIds": [
+            "nexo_media_1",
+            "nexo_media_2",
+            "nexo_media_3"
+          ],
+          "targetChannels": [
+            "linkedin_org",
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-24T09:00:00+07:00",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "nexo-pilot",
+            "NEXO ERP Core"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:01:10.163Z",
+              "actor": "nexo_pilot_seed",
+              "note": "Seeded NEXO Pilot V2.2 (2 approved posts/day, DEMO mode)",
+              "snapshotTitle": "Đồng bộ đơn hàng & kho theo thời gian thực"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "id": "nexo_NX002",
+          "contentCode": "NX002",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "campaign": "NEXO Pilot V2.2",
+          "series": "NEXO ERP Core",
+          "pillar": "Finance",
+          "title": "Báo cáo dòng tiền gọn nhẹ mỗi sáng",
+          "captionVi": "Nắm rõ công nợ, tồn kho và biên lợi nhuận chỉ trong một bảng điều khiển hợp nhất. #NEXOERP #SOCIVI",
+          "captionEn": "Track receivables, stock levels, and margin inside one unified dashboard. #NEXOERP",
+          "otherLanguages": {},
+          "imagePrompt": "Clean flat B2B SaaS editorial graphic for Báo cáo dòng tiền gọn nhẹ mỗi sáng, Navy #0F172A & Teal #0EA5E9, 4:5",
+          "videoPrompt": "30s B2B explainer storyboard (3x10s scenes) for Báo cáo dòng tiền gọn nhẹ mỗi sáng, 9:16",
+          "mediaFilenames": [
+            "NX002_1.jpg",
+            "NX002_2.jpg",
+            "NX002_3.jpg"
+          ],
+          "matchedMediaIds": [
+            "nexo_media_4",
+            "nexo_media_5",
+            "nexo_media_6"
+          ],
+          "targetChannels": [
+            "linkedin_org",
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-24T16:00:00+07:00",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "nexo-pilot",
+            "NEXO ERP Core"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:01:10.163Z",
+              "actor": "nexo_pilot_seed",
+              "note": "Seeded NEXO Pilot V2.2 (2 approved posts/day, DEMO mode)",
+              "snapshotTitle": "Báo cáo dòng tiền gọn nhẹ mỗi sáng"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "id": "nexo_NXO001",
+          "contentCode": "NXO001",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "campaign": "NEXO Pilot V2.2",
+          "series": "NEXO One Operations",
+          "pillar": "CRM",
+          "title": "Quy trình phê duyệt nội bộ không đứt gãy",
+          "captionVi": "Kết nối đề xuất, phê duyệt và lưu vết audit log rõ ràng giữa các phòng ban. #NEXOERP #QuanTriDoanhNghiep",
+          "captionEn": "Keep internal approvals fast and auditable across every team. #NEXOERP",
+          "otherLanguages": {},
+          "imagePrompt": "Clean flat B2B SaaS editorial graphic for Quy trình phê duyệt nội bộ không đứt gãy, Navy #0F172A & Teal #0EA5E9, 4:5",
+          "videoPrompt": "30s B2B explainer storyboard (3x10s scenes) for Quy trình phê duyệt nội bộ không đứt gãy, 9:16",
+          "mediaFilenames": [
+            "NXO001_1.jpg",
+            "NXO001_2.jpg",
+            "NXO001_3.jpg"
+          ],
+          "matchedMediaIds": [
+            "nexo_media_7",
+            "nexo_media_8",
+            "nexo_media_9"
+          ],
+          "targetChannels": [
+            "facebook_pages",
+            "zalo_oa"
+          ],
+          "scheduledAt": "2026-12-25T09:00:00+07:00",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "nexo-pilot",
+            "NEXO One Operations"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:01:10.163Z",
+              "actor": "nexo_pilot_seed",
+              "note": "Seeded NEXO Pilot V2.2 (2 approved posts/day, DEMO mode)",
+              "snapshotTitle": "Quy trình phê duyệt nội bộ không đứt gãy"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "id": "nexo_NXF001",
+          "contentCode": "NXF001",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "campaign": "NEXO Pilot V2.2",
+          "series": "NEXO Finance & Inventory",
+          "pillar": "Inventory",
+          "title": "Cảnh báo tồn kho tối thiểu tự động",
+          "captionVi": "Chủ động kế hoạch nhập hàng và tránh đứt gãy chuỗi cung ứng mùa cao điểm. #NEXOERP #SOCIVI",
+          "captionEn": "Stay ahead of peak demand with automated low-stock alerts. #NEXOERP",
+          "otherLanguages": {},
+          "imagePrompt": "Clean flat B2B SaaS editorial graphic for Cảnh báo tồn kho tối thiểu tự động, Navy #0F172A & Teal #0EA5E9, 4:5",
+          "videoPrompt": "30s B2B explainer storyboard (3x10s scenes) for Cảnh báo tồn kho tối thiểu tự động, 9:16",
+          "mediaFilenames": [
+            "NXF001_1.jpg",
+            "NXF001_2.jpg",
+            "NXF001_3.jpg"
+          ],
+          "matchedMediaIds": [
+            "nexo_media_10",
+            "nexo_media_11",
+            "nexo_media_12"
+          ],
+          "targetChannels": [
+            "linkedin_org",
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-25T16:00:00+07:00",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [
+            "nexo-pilot",
+            "NEXO Finance & Inventory"
+          ],
+          "version": 1,
+          "versionHistory": [
+            {
+              "version": 1,
+              "at": "2026-12-23T09:01:10.163Z",
+              "actor": "nexo_pilot_seed",
+              "note": "Seeded NEXO Pilot V2.2 (2 approved posts/day, DEMO mode)",
+              "snapshotTitle": "Cảnh báo tồn kho tối thiểu tự động"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [
+        {
+          "assetId": "nexo_media_1",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX001_1.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "nexo-pilot",
+            "NX001",
+            "slide-1",
+            "ratio-4:5"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX001_1.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_2",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX001_2.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NX001",
+            "slide-2",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX001_2.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_3",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX001_3.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NX001",
+            "slide-3",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX001_3.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_4",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX002_1.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "nexo-pilot",
+            "NX002",
+            "slide-1",
+            "ratio-4:5"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX002_1.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX002"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_5",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX002_2.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NX002",
+            "slide-2",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX002_2.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX002"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_6",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NX002_3.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NX002",
+            "slide-3",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NX002_3.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NX002"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_7",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXO001_1.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "nexo-pilot",
+            "NXO001",
+            "slide-1",
+            "ratio-4:5"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXO001_1.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXO001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_8",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXO001_2.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NXO001",
+            "slide-2",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXO001_2.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXO001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_9",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXO001_3.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NXO001",
+            "slide-3",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXO001_3.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXO001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_10",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXF001_1.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "4:5",
+          "tags": [
+            "nexo-pilot",
+            "NXF001",
+            "slide-1",
+            "ratio-4:5"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXF001_1.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXF001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_11",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXF001_2.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NXF001",
+            "slide-2",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXF001_2.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXF001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "assetId": "nexo_media_12",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "folder": "NEXO-Pilot",
+          "filename": "NXF001_3.jpg",
+          "mediaType": "image",
+          "mimeType": "image/jpeg",
+          "sizeBytes": 980000,
+          "aspectRatio": "1:1",
+          "tags": [
+            "nexo-pilot",
+            "NXF001",
+            "slide-3",
+            "ratio-1:1"
+          ],
+          "url": "https://assets.example.invalid/nexo/NXF001_3.jpg",
+          "watermarkPreset": "NEXO_CORNER_DARK",
+          "version": 1,
+          "usedByContentIds": [
+            "nexo_NXF001"
+          ],
+          "storageBackend": "local_meta",
+          "createdAt": "2026-12-23T09:01:10.163Z"
+        }
+      ],
+      "brands": [
+        {
+          "brandId": "nexo-erp",
+          "workspaceId": "nexo-pilot",
+          "name": "NEXO ERP",
+          "tagline": "Operate Smarter. Scale Without Chaos.",
+          "toneOfVoice": "Chuyên nghiệp, dữ liệu rõ ràng, tập trung hiệu quả vận hành cho doanh nghiệp SME.",
+          "cipColors": [
+            "#0F172A",
+            "#0EA5E9",
+            "#6366F1",
+            "#F1F5F9"
+          ],
+          "forbiddenWords": [
+            "cam kết tăng doanh thu 10x",
+            "không bao giờ lỗi"
+          ],
+          "contentPillars": [
+            "Automation",
+            "Finance",
+            "Inventory",
+            "CRM",
+            "Case Studies"
+          ],
+          "defaultHashtags": [
+            "#NEXOERP",
+            "#QuanTriDoanhNghiep",
+            "#SOCIVI"
+          ],
+          "productKnowledge": "Hệ thống quản trị doanh nghiệp hợp nhất ERP, CRM, tồn kho và báo cáo thời gian thực.",
+          "defaultPromptPrefix": "Viết theo phong cách chuyên gia chuyển đổi số súc tích, minh bạch, không phóng đại.",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        }
+      ],
+      "workflows": [
+        {
+          "workflowId": "wf_tpl-weekly-business-reporting_mxzwkzgz",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "name": "Báo cáo vận hành kinh doanh hàng tuần",
+          "description": "Aggregate real workspace publishing, lead, and queue metrics every Monday morning.",
+          "category": "Analytics",
+          "version": 1,
+          "status": "draft",
+          "triggerType": "schedule",
+          "cronExpression": "0 8 * * 1",
+          "nodes": [
+            {
+              "id": "n1",
+              "type": "schedule_trigger",
+              "label": "Monday 08:00",
+              "position": {
+                "x": 50,
+                "y": 120
+              },
+              "config": {
+                "cronExpression": "0 8 * * 1"
+              }
+            },
+            {
+              "id": "n2",
+              "type": "json_transform",
+              "label": "Compile Real KPIs",
+              "position": {
+                "x": 280,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n3",
+              "type": "email_notification",
+              "label": "Send Executive Digest",
+              "position": {
+                "x": 520,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n4",
+              "type": "execution_logger",
+              "label": "Archive Report",
+              "position": {
+                "x": 760,
+                "y": 120
+              },
+              "config": {}
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_1",
+              "source": "n1",
+              "target": "n2"
+            },
+            {
+              "id": "e_2",
+              "source": "n2",
+              "target": "n3"
+            },
+            {
+              "id": "e_3",
+              "source": "n3",
+              "target": "n4"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "workflowId": "wf_tpl-crm-sync_mxzwkzgz",
+          "workspaceId": "nexo-pilot",
+          "brandId": "nexo-erp",
+          "name": "Đồng bộ dữ liệu CRM / ERP",
+          "description": "Sync approved contact updates to NEXO ERP / CRM webhook.",
+          "category": "Ecosystem",
+          "version": 1,
+          "status": "draft",
+          "triggerType": "schedule",
+          "cronExpression": "*/30 * * * *",
+          "nodes": [
+            {
+              "id": "n1",
+              "type": "schedule_trigger",
+              "label": "Every 30m",
+              "position": {
+                "x": 50,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n2",
+              "type": "json_transform",
+              "label": "Map Schema",
+              "position": {
+                "x": 280,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n3",
+              "type": "crm_webhook",
+              "label": "Sync Webhook",
+              "position": {
+                "x": 520,
+                "y": 120
+              },
+              "config": {}
+            },
+            {
+              "id": "n4",
+              "type": "execution_logger",
+              "label": "Audit",
+              "position": {
+                "x": 760,
+                "y": 120
+              },
+              "config": {}
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_1",
+              "source": "n1",
+              "target": "n2"
+            },
+            {
+              "id": "e_2",
+              "source": "n2",
+              "target": "n3"
+            },
+            {
+              "id": "e_3",
+              "source": "n3",
+              "target": "n4"
+            }
+          ],
+          "createdAt": "2026-12-23T09:01:10.163Z",
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        }
+      ],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [
+        {
+          "integrationId": "eco_nexo-pilot_nexo_erp",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "nexo_erp",
+          "displayName": "NEXO ERP",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:read",
+            "orders:write",
+            "webhooks:receive"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_nexo_one",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "nexo_one",
+          "displayName": "NEXO One",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "crm:read",
+            "crm:write",
+            "analytics:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_vinaoffice",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "vinaoffice",
+          "displayName": "VinaOffice",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "approvals:read",
+            "approvals:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_roar_coffee",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "roar_coffee",
+          "displayName": "ROAR Coffee",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "media:read",
+            "catalog:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_roar_erp_suite",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "roar_erp_suite",
+          "displayName": "ROAR ERP Suite",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "catalog:read",
+            "inventory:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_ntrip",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "ntrip",
+          "displayName": "NTrip",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "leads:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_ntrip_pro",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "ntrip_pro",
+          "displayName": "NTrip Pro",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "crm:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_nestra",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "nestra",
+          "displayName": "NESTRA",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "crm:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_nestra_pro",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "nestra_pro",
+          "displayName": "NESTRA Pro",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "analytics:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_bizbox",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "bizbox",
+          "displayName": "BizBox",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "analytics:read",
+            "tasks:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_vietsource",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "vietsource",
+          "displayName": "VietSource",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "catalog:read",
+            "content:write"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_vista24",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "vista24",
+          "displayName": "Vista24",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:read",
+            "webhooks:send"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_hoc_hanh",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "hoc_hanh",
+          "displayName": "Học Hành",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "leads:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_viec_ai",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "viec_ai",
+          "displayName": "ViecAI",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "content:write",
+            "webhooks:receive"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        },
+        {
+          "integrationId": "eco_nexo-pilot_imix",
+          "workspaceId": "nexo-pilot",
+          "systemKey": "imix",
+          "displayName": "iMix",
+          "status": "not_configured",
+          "endpointUrl": "",
+          "webhookUrl": "",
+          "scopes": [
+            "media:read",
+            "content:read"
+          ],
+          "lastDeliveryAt": null,
+          "deliveryLogs": [],
+          "updatedAt": "2026-12-23T09:01:10.163Z"
+        }
+      ],
+      "auditLogs": [
+        {
+          "id": "aud_1798016600778_kufb",
+          "at": "2026-12-23T09:03:20.778Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
+          "id": "aud_1798016470163_8fs9",
+          "at": "2026-12-23T09:01:10.163Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
         }
       ]
     }

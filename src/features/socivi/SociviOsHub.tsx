@@ -70,6 +70,13 @@ import {
   SociviPlanningGapsPanel,
   SociviTeamPermissionsPanel,
 } from "./SociviV25Panels";
+import {
+  SociviAiOpsAssistantPanel,
+  SociviEcosystemPilotsV26Panel,
+  SociviOpsControlCenter,
+  SociviSocialConnectionCenter,
+  SociviUniversalComposer,
+} from "./SociviV26Panels";
 import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
@@ -1096,6 +1103,10 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   </div>
                 </div>
 
+                {/* V2.6 Operations Control Center & Contextual AI Operations Assistant */}
+                <SociviOpsControlCenter workspaceId={workspaceId} lang={lang} />
+                <SociviAiOpsAssistantPanel workspaceId={workspaceId} lang={lang} />
+
                 {/* Scheduler Health & AI Daily Briefing */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5 text-xs">
@@ -1458,9 +1469,12 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* ONEPOST 4.0 PUBLISHER + V2.5 MANUAL PUBLISHING & APPROVALS */}
+            {/* ONEPOST 4.0 PUBLISHER + V2.6 UNIVERSAL COMPOSER + V2.5 MANUAL PUBLISHING & APPROVALS */}
             {(section === "publish" || section === "manual-publish" || section === "approvals") && (
               <div className="space-y-6">
+                {section === "publish" && (
+                  <SociviUniversalComposer workspaceId={workspaceId} lang={lang} />
+                )}
                 {section === "publish" && (
                   <SociviOnePost
                     workspaceId={workspaceId}
@@ -1522,6 +1536,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* CONNECTIONS & ECOSYSTEM */}
             {section === "integrations" && (
               <div className="space-y-4">
+                <SociviSocialConnectionCenter workspaceId={workspaceId} lang={lang} />
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
                   <h3 className="text-sm font-semibold text-[#101C35]">
                     Universal Connect ({adapters.length} Adapters · {ecosystemEvents.length} Standardized Events)
@@ -1595,6 +1610,11 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                     ))}
                   </div>
                 </div>
+                <SociviEcosystemPilotsV26Panel
+                  workspaceId={workspaceId}
+                  lang={lang}
+                  onSelectWorkspace={(ws) => setWorkspaceId(ws)}
+                />
                 <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="ecosystem-pilots" />
               </div>
             )}
@@ -1607,12 +1627,13 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* SETTINGS */}
             {section === "settings" && (
               <div className="space-y-5 text-xs">
+                <SociviOpsControlCenter workspaceId={workspaceId} lang={lang} />
                 <SociviPersistenceBackupPanel workspaceId={workspaceId} lang={lang} />
                 <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="data-health" />
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.5 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.6 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"

@@ -42,7 +42,7 @@ test("V2.3 MP21 (V2.5 nav): 8 primary + 6 admin nav items, Universal Create, leg
   assert.equal(primary.length, 8);
   assert.equal(admin.length, 6);
   assert.equal(UNIVERSAL_CREATE_OPTIONS.length, 7);
-  assert.equal(SOCIVI_BRAND.version, "2.5.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.6.0-rc.1");
 
   // Legacy route deep-link preservation
   assert.equal(resolveSociviRouteAlias("content-studio"), "ai-studio");
