@@ -1,4 +1,4 @@
-# Optional External Scheduler for SOCIVI V2.7 (Vercel-compatible)
+# Optional External Scheduler for SOCIVI V2.8 (Vercel-compatible)
 # Runs only when BOTH SOCIVI_SCHEDULER_URL and CRON_SECRET repository secrets are configured.
 # Note: GitHub Actions scheduled workflows have ~5-minute minimum cadence and may experience brief jitter.
 name: SOCIVI External Scheduler Tick

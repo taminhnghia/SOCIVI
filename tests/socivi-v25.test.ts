@@ -30,7 +30,7 @@ import { V24OperationalStore } from "../server/persistence/v24OperationalStore";
 import { SOCIVI_COMMERCIAL_PLANS } from "../server/services/sociviOsServices";
 
 test("V2.5 MP41/MP44: Brand version, API alias & billingEnabled=false invariant", () => {
-  assert.equal(SOCIVI_BRAND.version, "2.7.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.8.0-rc.1");
   assert.equal(SOCIVI_BRAND.apiAliases.sociviV25, "/api/socivi/v25");
   assert.equal(SOCIVI_BRAND.colors.primary, "#101C35");
   assert.equal(SOCIVI_BRAND.colors.accent, "#2DD4BF");
@@ -216,7 +216,7 @@ test("V2.5 MP45/MP50/MP52/MP54: /api/socivi/v25 HTTP endpoints respond with hone
       setupChecklist: { totalCount: number };
       notifications: unknown[];
     };
-    assert.equal(dash.version, "2.7.0-rc.1");
+    assert.equal(dash.version, "2.8.0-rc.1");
     assert.equal(dash.billingEnabled, false);
     assert.equal(dash.dataHonesty, "REAL_WORKSPACE_RECORDS");
     assert.equal(dash.setupChecklist.totalCount, 5);

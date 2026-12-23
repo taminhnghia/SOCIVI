@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import * as XLSX from "xlsx";
+import { downloadWorkbookXlsx } from "../utils/spreadsheetCompat";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -183,7 +183,6 @@ export function MiniPnlLedgerTab({ lang }: MiniPnlLedgerTabProps) {
   };
 
   const handleExportPnlExcel = () => {
-    const wb = XLSX.utils.book_new();
     const summaryRows = [
       { Chi_Tieu: "Tổng Doanh thu Sổ Đơn (VNĐ)", Gia_Tri: summary.totalRevenue },
       { Chi_Tieu: "Doanh thu Đã thu tiền (VNĐ)", Gia_Tri: summary.collectedRevenue },
@@ -195,9 +194,6 @@ export function MiniPnlLedgerTab({ lang }: MiniPnlLedgerTabProps) {
       { Chi_Tieu: "Biên lãi ròng (%)", Gia_Tri: summary.netMarginPct },
       { Chi_Tieu: "ROAS (Doanh thu / Chi phí Ads)", Gia_Tri: summary.roas },
     ];
-    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-    XLSX.utils.book_append_sheet(wb, wsSummary, "Bang_Lai_Lo_PnL");
-
     const expRows = expenses.map((e) => ({
       Ngay: e.date,
       Hang_Muc: CATEGORY_META[e.category].labelVi,
@@ -205,13 +201,13 @@ export function MiniPnlLedgerTab({ lang }: MiniPnlLedgerTabProps) {
       So_Tien_VND: e.amountVnd,
       Ghi_Chu: e.note || "",
     }));
-    const wsExp = XLSX.utils.json_to_sheet(expRows);
-    XLSX.utils.book_append_sheet(wb, wsExp, "So_Chi_Phi");
-
-    XLSX.writeFile(wb, `SocialFlow-PnL-${todayIso()}.xlsx`);
+    void downloadWorkbookXlsx(`SOCIVI-PnL-${todayIso()}.xlsx`, [
+      { name: "Bang_Lai_Lo_PnL", rows: summaryRows },
+      { name: "So_Chi_Phi", rows: expRows },
+    ]);
     setExportMsg(
       isVi
-        ? `Đã xuất file Excel Lãi/Lỗ (SocialFlow-PnL-${todayIso()}.xlsx)!`
+        ? `Đã xuất file Excel Lãi/Lỗ (SOCIVI-PnL-${todayIso()}.xlsx)!`
         : "Exported P&L Excel file!",
     );
     window.setTimeout(() => setExportMsg(null), 3000);

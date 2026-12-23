@@ -273,13 +273,8 @@ export async function parseBulkOrdersFromSpreadsheet(
   file: File,
   catalog: CatalogProduct[],
 ): Promise<BulkOrderDraft[]> {
-  const XLSX = await import("xlsx");
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-  if (!firstSheet) return [];
-
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "" });
+  const { readSpreadsheetFileRows } = await import("./spreadsheetCompat");
+  const rows = await readSpreadsheetFileRows(file);
   const drafts: BulkOrderDraft[] = [];
 
   rows.forEach((row, idx) => {

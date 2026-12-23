@@ -6,7 +6,7 @@
  * - Automatic media filename matching against workspace Media Library.
  * - Duplicate detection, error reporting, partial import, rollback by batchId, templates.
  */
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { unzipSync, strFromU8 } from "fflate";
 import crypto from "crypto";
 import {
@@ -82,6 +82,165 @@ function normalizeColumnMap(raw: Record<string, unknown>, rowIndex: number, cust
   };
 }
 
+function decodeXmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+export function parseCsvRowsSafe(csvText: string): Array<Record<string, unknown>> {
+  const text = String(csvText || "").replace(/^\uFEFF/, "");
+  if (!text.trim()) return [];
+  const matrix: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r") {
+      row.push(field);
+      matrix.push(row);
+      row = [];
+      field = "";
+      if (text[i + 1] === "\n") i += 1;
+    } else if (ch === "\n") {
+      row.push(field);
+      matrix.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    matrix.push(row);
+  }
+  const nonEmpty = matrix.filter((r) => r.some((cell) => cell.trim() !== ""));
+  if (nonEmpty.length < 2) return [];
+  const headers = nonEmpty[0].map((h, idx) => h.trim() || `column_${idx + 1}`);
+  return nonEmpty.slice(1).map((cells) => {
+    const rec: Record<string, unknown> = {};
+    headers.forEach((h, idx) => {
+      rec[h] = (cells[idx] ?? "").trim();
+    });
+    return rec;
+  });
+}
+
+function columnLettersToIndex(letters: string): number {
+  let idx = 0;
+  for (let i = 0; i < letters.length; i += 1) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return Math.max(0, idx - 1);
+}
+
+/**
+ * Synchronous, zip-safe XLSX first-sheet parser powered by fflate (zero SheetJS dependency).
+ */
+function parseXlsxBufferSync(buf: Buffer): Array<Record<string, unknown>> {
+  const files = unzipSync(new Uint8Array(buf));
+  const sharedStringsXml = files["xl/sharedStrings.xml"] ? strFromU8(files["xl/sharedStrings.xml"]) : "";
+  const sharedStrings: string[] = [];
+  for (const match of sharedStringsXml.matchAll(/<si[\s\S]*?<\/si>/g)) {
+    const textParts = Array.from(match[0].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)).map((m) =>
+      decodeXmlEntities(m[1] || ""),
+    );
+    sharedStrings.push(textParts.join(""));
+  }
+
+  const sheetKey =
+    Object.keys(files)
+      .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
+      .sort()[0] || "xl/worksheets/sheet1.xml";
+  if (!files[sheetKey]) return [];
+  const sheetXml = strFromU8(files[sheetKey]);
+
+  const grid: string[][] = [];
+  for (const rowMatch of sheetXml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const cells: string[] = [];
+    for (const cellMatch of rowMatch[1].matchAll(/<c\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = cellMatch[1] || "";
+      const body = cellMatch[2] || "";
+      const refMatch = attrs.match(/r="([A-Z]+)\d+"/i);
+      const colIdx = refMatch ? columnLettersToIndex(refMatch[1].toUpperCase()) : cells.length;
+      const typeMatch = attrs.match(/t="([^"]+)"/);
+      const cellType = typeMatch ? typeMatch[1] : "";
+      let value = "";
+      if (cellType === "inlineStr") {
+        value = Array.from(body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g))
+          .map((m) => decodeXmlEntities(m[1] || ""))
+          .join("");
+      } else {
+        const vMatch = body.match(/<v>([\s\S]*?)<\/v>/);
+        const raw = vMatch ? decodeXmlEntities(vMatch[1]) : "";
+        value = cellType === "s" ? sharedStrings[Number(raw)] ?? "" : raw;
+      }
+      cells[colIdx] = value.trim();
+    }
+    if (cells.some((c) => Boolean(c))) grid.push(cells);
+  }
+  if (grid.length < 2) return [];
+  const headers = grid[0].map((h, i) => (h || "").trim() || `column_${i + 1}`);
+  return grid.slice(1).map((cells) => {
+    const rec: Record<string, unknown> = {};
+    headers.forEach((h, i) => {
+      rec[h] = cells[i] ?? "";
+    });
+    return rec;
+  });
+}
+
+/**
+ * Full-featured async XLSX reader powered by ExcelJS.
+ */
+export async function parseXlsxRowsAsync(buffer: Buffer): Promise<Array<Record<string, unknown>>> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer as unknown as Parameters<typeof wb.xlsx.load>[0]);
+  const ws = wb.worksheets[0];
+  if (!ws) return [];
+  const headers: string[] = [];
+  ws.getRow(1).eachCell({ includeEmpty: true }, (cell, colNumber) => {
+    headers[colNumber] = String(cell.text ?? "").trim() || `column_${colNumber}`;
+  });
+  const rows: Array<Record<string, unknown>> = [];
+  ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const rec: Record<string, unknown> = {};
+    let hasData = false;
+    for (let c = 1; c < headers.length; c += 1) {
+      const key = headers[c];
+      if (!key) continue;
+      const val = row.getCell(c).text ?? "";
+      rec[key] = val;
+      if (val.trim()) hasData = true;
+    }
+    if (hasData) rows.push(rec);
+  });
+  return rows;
+}
+
 export function parseImportPayload(input: {
   sourceType: ImportBatchRecord["sourceType"];
   rawText?: string;
@@ -92,10 +251,7 @@ export function parseImportPayload(input: {
 
   if (input.sourceType === "xlsx" && input.base64Data) {
     const buf = Buffer.from(input.base64Data, "base64");
-    const wb = XLSX.read(buf, { type: "buffer" });
-    const firstSheet = wb.SheetNames[0];
-    if (!firstSheet) return { rows: [], zipMediaFiles };
-    const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[firstSheet], { defval: "" });
+    const json = parseXlsxBufferSync(buf);
     return {
       rows: json.map((r, i) => normalizeColumnMap(r, i, input.columnMap)),
       zipMediaFiles,
@@ -134,9 +290,7 @@ export function parseImportPayload(input: {
   }
 
   if (input.sourceType === "csv" || input.sourceType === "google_sheets") {
-    const wb = XLSX.read(text, { type: "string" });
-    const first = wb.SheetNames[0];
-    const json = first ? XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[first], { defval: "" }) : [];
+    const json = parseCsvRowsSafe(text);
     return {
       rows: json.map((r, i) => normalizeColumnMap(r, i, input.columnMap)),
       zipMediaFiles,

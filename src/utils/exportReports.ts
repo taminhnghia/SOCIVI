@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import * as XLSX from "xlsx";
+import { downloadWorkbookXlsx, readSpreadsheetFileRows } from "./spreadsheetCompat";
 import type { ContactLead, FanpageAccount, ScheduledPost } from "../types/app";
 
 function removeVietnameseDiacriticsForPdf(input: string): string {
@@ -108,51 +108,47 @@ export function exportPerformanceExcel(params: {
   posts: ScheduledPost[];
   contacts: ContactLead[];
 }) {
-  const wb = XLSX.utils.book_new();
-
-  const pagesSheet = XLSX.utils.json_to_sheet(
-    params.fanpages.map((p) => ({
-      "Tên Fanpage / Kênh": p.name,
-      "Nền tảng": p.platform,
-      Handle: p.handle,
-      "Người theo dõi": p.followers,
-      "Lượt xem / ngày": p.dailyViews,
-      "Tỷ lệ tương tác (%)": p.engagementRate,
-      "Điểm an toàn": p.safetyScore,
-      "Kéo view chéo": p.crossShareEnabled ? "Bật" : "Tắt",
-      "Trạng thái": p.status,
-    })),
-  );
-  XLSX.utils.book_append_sheet(wb, pagesSheet, "Fanpages");
-
-  const postsSheet = XLSX.utils.json_to_sheet(
-    params.posts.map((post) => ({
-      "Tiêu đề": post.title,
-      "Loại nội dung": post.contentType,
-      "Nền tảng": post.platform,
-      "Kênh đích": post.targetPage,
-      "Khung giờ đăng": post.scheduledAt,
-      "Kéo chéo tới": post.crossSharePages.join(", "),
-      "Trạng thái": post.status,
-      "Dự kiến tiếp cận": post.estimatedReach,
-    })),
-  );
-  XLSX.utils.book_append_sheet(wb, postsSheet, "LichDangBai");
-
-  const contactsSheet = XLSX.utils.json_to_sheet(
-    params.contacts.map((c) => ({
-      "Họ và tên": c.fullName,
-      "Số điện thoại": c.phone,
-      "Tỉnh / Thành": c.city,
-      "Sở thích / Ngành": c.interest,
-      "Nguồn hội nhóm": c.sourceGroup,
-      "Trạng thái kết bạn": c.friendStatus,
-      "Ghi nhớ tương tác AI": c.lastInteractionSummary,
-    })),
-  );
-  XLSX.utils.book_append_sheet(wb, contactsSheet, "DanhBaKetBan");
-
-  XLSX.writeFile(wb, `SocialFlow-Analytics-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  void downloadWorkbookXlsx(`SOCIVI-Analytics-${new Date().toISOString().slice(0, 10)}.xlsx`, [
+    {
+      name: "Fanpages",
+      rows: params.fanpages.map((p) => ({
+        "Tên Fanpage / Kênh": p.name,
+        "Nền tảng": p.platform,
+        Handle: p.handle,
+        "Người theo dõi": p.followers,
+        "Lượt xem / ngày": p.dailyViews,
+        "Tỷ lệ tương tác (%)": p.engagementRate,
+        "Điểm an toàn": p.safetyScore,
+        "Kéo view chéo": p.crossShareEnabled ? "Bật" : "Tắt",
+        "Trạng thái": p.status,
+      })),
+    },
+    {
+      name: "LichDangBai",
+      rows: params.posts.map((post) => ({
+        "Tiêu đề": post.title,
+        "Loại nội dung": post.contentType,
+        "Nền tảng": post.platform,
+        "Kênh đích": post.targetPage,
+        "Khung giờ đăng": post.scheduledAt,
+        "Kéo chéo tới": post.crossSharePages.join(", "),
+        "Trạng thái": post.status,
+        "Dự kiến tiếp cận": post.estimatedReach,
+      })),
+    },
+    {
+      name: "DanhBaKetBan",
+      rows: params.contacts.map((c) => ({
+        "Họ và tên": c.fullName,
+        "Số điện thoại": c.phone,
+        "Tỉnh / Thành": c.city,
+        "Sở thích / Ngành": c.interest,
+        "Nguồn hội nhóm": c.sourceGroup,
+        "Trạng thái kết bạn": c.friendStatus,
+        "Ghi nhớ tương tác AI": c.lastInteractionSummary,
+      })),
+    },
+  ]);
 }
 
 function escapeHtml(input: string): string {
@@ -340,7 +336,6 @@ export function exportRoiReport(
   const dateStamp = new Date().toISOString().slice(0, 10);
 
   if (format === "excel") {
-    const wb = XLSX.utils.book_new();
     const summaryRows = [
       { "Chỉ số ROI": "Ngày lập báo cáo", "Giá trị": dateStamp },
       { "Chỉ số ROI": "CPM Quảng cáo tham chiếu (VND / 1.000 view)", "Giá trị": params.cpmVnd },
@@ -352,16 +347,16 @@ export function exportRoiReport(
       { "Chỉ số ROI": "Doanh thu dự kiến từ CRM / tháng (VND)", "Giá trị": params.estCrmRevenueVnd },
       { "Chỉ số ROI": "Tổng giá trị tạo ra / tháng (VND)", "Giá trị": params.totalMonthlyValueVnd },
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "TongHop_ROI");
-
     const breakdownRows = params.perPageBreakdown.map((p) => ({
       "Kênh / Fanpage": p.fullName,
       "Tiết kiệm Ads (Triệu VND)": p.adSavedTr,
       "Doanh thu CRM (Triệu VND)": p.revenueTr,
       "Tổng giá trị (Triệu VND)": Number((p.adSavedTr + p.revenueTr).toFixed(2)),
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(breakdownRows), "ChiTietTheoKenh");
-    XLSX.writeFile(wb, `SocialFlow-BaoCao-ROI-${dateStamp}.xlsx`);
+    void downloadWorkbookXlsx(`SOCIVI-BaoCao-ROI-${dateStamp}.xlsx`, [
+      { name: "TongHop_ROI", rows: summaryRows },
+      { name: "ChiTietTheoKenh", rows: breakdownRows },
+    ]);
     return;
   }
 
@@ -480,7 +475,6 @@ export function exportSaaSCustomersReport(
   const dateStamp = new Date().toISOString().slice(0, 10);
 
   if (format === "excel") {
-    const wb = XLSX.utils.book_new();
     const kpiRows = [
       { "Chỉ số kinh doanh SaaS": "Ngày xuất báo cáo", "Giá trị": dateStamp },
       { "Chỉ số kinh doanh SaaS": "Tổng khách hàng phần mềm", "Giá trị": summary.totalCustomers },
@@ -489,8 +483,6 @@ export function exportSaaSCustomersReport(
       { "Chỉ số kinh doanh SaaS": "Doanh thu định kỳ tháng (MRR - VND)", "Giá trị": summary.mrrVnd },
       { "Chỉ số kinh doanh SaaS": "Tổng doanh thu đã ghi nhận (VND)", "Giá trị": summary.totalCollectedVnd },
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(kpiRows), "TongHop_SaaS");
-
     const listRows = rows.map((r, i) => ({
       STT: i + 1,
       "Khách hàng": r.customerName,
@@ -505,8 +497,10 @@ export function exportSaaSCustomersReport(
       "Hạn sử dụng": r.expiresAt,
       "Tên miền riêng": r.domain || "",
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(listRows), "KhachHang_SaaS");
-    XLSX.writeFile(wb, `SocialFlow-KhachHang-SaaS-${dateStamp}.xlsx`);
+    void downloadWorkbookXlsx(`SOCIVI-KhachHang-SaaS-${dateStamp}.xlsx`, [
+      { name: "TongHop_SaaS", rows: kpiRows },
+      { name: "KhachHang_SaaS", rows: listRows },
+    ]);
     return;
   }
 
@@ -601,7 +595,6 @@ export function exportSaaSCustomersReport(
 }
 
 export function downloadPhoneImportTemplate() {
-  const wb = XLSX.utils.book_new();
   const sampleRows = [
     {
       fullName: "Nguyễn Minh Tuấn",
@@ -618,16 +611,13 @@ export function downloadPhoneImportTemplate() {
       sourceGroup: "Tệp SĐT Sự kiện Q4",
     },
   ];
-  const sheet = XLSX.utils.json_to_sheet(sampleRows);
-  XLSX.utils.book_append_sheet(wb, sheet, "MauNhapSDT");
-  XLSX.writeFile(wb, "SocialFlow-Mau-Danh-Sach-SDT.xlsx");
+  void downloadWorkbookXlsx("SOCIVI-Mau-Danh-Sach-SDT.xlsx", [
+    { name: "MauNhapSDT", rows: sampleRows },
+  ]);
 }
 
 export async function parsePhoneContactsFile(file: File, ownerId: string): Promise<ContactLead[]> {
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet);
+  const rows = await readSpreadsheetFileRows(file);
 
   return rows
     .map((row, idx): ContactLead | null => {

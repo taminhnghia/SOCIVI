@@ -1,6 +1,6 @@
 {
   "schemaVersion": 5,
-  "lastSuccessfulWriteAt": "2026-12-23T09:39:45.034Z",
+  "lastSuccessfulWriteAt": "2026-12-23T10:23:15.792Z",
   "manualConfirmations": [],
   "workerHeartbeats": {},
   "approvalRequests": [],
@@ -8,6 +8,21 @@
   "brandKnowledge": [],
   "factoryBatches": [],
   "manualAnalyticsReports": [
+    {
+      "workspaceId": "roar-coffee-pilot",
+      "brandId": "roar",
+      "channel": "instagram_professional",
+      "periodLabel": "2026-W51",
+      "reach": 1800,
+      "engagement": 120,
+      "clicks": null,
+      "leads": null,
+      "recordedBy": "operator",
+      "notes": "",
+      "id": "rpt_1798021395792_hq244",
+      "source": "MANUAL_REPORTED",
+      "recordedAt": "2026-12-23T10:23:15.792Z"
+    },
     {
       "workspaceId": "roar-coffee-pilot",
       "brandId": "roar",

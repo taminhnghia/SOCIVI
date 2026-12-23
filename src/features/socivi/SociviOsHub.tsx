@@ -85,6 +85,12 @@ import {
   SociviSmartCalendarV27Panel,
   SociviSocialMatrixV27Panel,
 } from "./SociviV27Panels";
+import {
+  SociviV28AiFactoryPanel,
+  SociviV28ConnectionCenterPanel,
+  SociviV28SyncPanel,
+  SociviV28WorkflowDryRunPanel,
+} from "./SociviV28Panels";
 import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
@@ -1293,6 +1299,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* 3. CREATIVE STUDIO (MP25) */}
             {section === "ai-studio" && (
               <div className="space-y-4">
+                <SociviV28AiFactoryPanel workspaceId={workspaceId} lang={lang} />
                 <SociviAiContentFactoryPanel workspaceId={workspaceId} lang={lang} />
                 <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
@@ -1416,7 +1423,10 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   />
                 )}
                 {section === "content" && (
-                  <SociviContentMasterSyncPanel workspaceId={workspaceId} lang={lang} />
+                  <>
+                    <SociviV28SyncPanel workspaceId={workspaceId} lang={lang} onSynced={() => void loadAll()} />
+                    <SociviContentMasterSyncPanel workspaceId={workspaceId} lang={lang} />
+                  </>
                 )}
                 {(section === "calendar" || section === "campaigns") && (
                   <SociviPlanningGapsPanel
@@ -1447,6 +1457,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* AUTOMATION: Simple (WHEN->CONDITION->ACTION) + Advanced Flow Builder */}
             {(section === "workflows" || section === "templates") && (
               <div className="space-y-4">
+                <SociviV28WorkflowDryRunPanel workspaceId={workspaceId} lang={lang} />
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-xs">
                   <div className="font-semibold text-[#101C35]">
                     {lang === "vi" ? "Tự động hóa đơn giản (WHEN → CONDITION → ACTION)" : "Simple Automation (WHEN → CONDITION → ACTION)"}
@@ -1557,6 +1568,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* CONNECTIONS & ECOSYSTEM */}
             {section === "integrations" && (
               <div className="space-y-4">
+                <SociviV28ConnectionCenterPanel workspaceId={workspaceId} lang={lang} />
                 <SociviSocialConnectionCenter workspaceId={workspaceId} lang={lang} />
                 <SociviSocialMatrixV27Panel workspaceId={workspaceId} lang={lang} />
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
@@ -1657,7 +1669,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.7 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.8 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"

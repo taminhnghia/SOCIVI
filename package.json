@@ -1,7 +1,7 @@
 {
   "name": "socivi",
   "private": true,
-  "version": "2.7.0-rc.1",
+  "version": "2.8.0-rc.1",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -27,7 +27,8 @@
     "test:v25": "NODE_ENV=test tsx --test tests/socivi-v25.test.ts",
     "test:v26": "NODE_ENV=test tsx --test tests/socivi-v26.test.ts",
     "test:v27": "NODE_ENV=test tsx --test tests/socivi-v27.test.ts",
-    "test:all": "npm run test && npm run test:v13 && npm run test:mp02 && npm run test:socivi && npm run test:v21 && npm run test:v22 && npm run test:v23 && npm run test:v24 && npm run test:v25 && npm run test:v26 && npm run test:v27 && npm run test:integration && npm run test:smoke && npm run test:e2e",
+    "test:v28": "NODE_ENV=test tsx --test tests/socivi-v28.test.ts",
+    "test:all": "npm run test && npm run test:v13 && npm run test:mp02 && npm run test:socivi && npm run test:v21 && npm run test:v22 && npm run test:v23 && npm run test:v24 && npm run test:v25 && npm run test:v26 && npm run test:v27 && npm run test:v28 && npm run test:integration && npm run test:smoke && npm run test:e2e",
     "test:integration": "NODE_ENV=test tsx --test tests/integration/firestoreQueue.integration.test.ts",
     "test:emulator": "tsx --test tests/emulator/firestoreQueue.emulator.test.ts",
     "test:smoke": "tsx --test tests/smoke/serverSmoke.test.ts",
@@ -42,6 +43,7 @@
     "@xyflow/react": "^13.1.0",
     "dotenv": "^17.2.3",
     "eslint": "^10.16.0",
+    "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "fflate": "^0.8.4",
     "firebase": "^13.4.0",
@@ -54,8 +56,11 @@
     "react-dom": "^19.0.1",
     "react-is": "^19.3.1",
     "recharts": "^3.11.3",
-    "vite": "^8.3.0",
-    "xlsx": "^0.18.5"
+    "vite": "^8.3.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7",
+    "unzipper": "0.12.5"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

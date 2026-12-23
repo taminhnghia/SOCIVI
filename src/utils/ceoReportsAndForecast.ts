@@ -380,13 +380,11 @@ export async function exportCeoMonthlyReportPdf(brandName = "ROAR COFFEE"): Prom
 }
 
 export async function exportCeoMonthlyReportExcel(): Promise<void> {
-  const XLSX = await import("xlsx");
+  const { downloadWorkbookXlsx } = await import("./spreadsheetCompat");
   const orders = loadOrders();
   const summary = buildCeoFinancialSummary(orders);
   const forecast = computeSevenDayRoastForecast();
   const monthStamp = new Date().toISOString().slice(0, 7);
-
-  const wb = XLSX.utils.book_new();
 
   // Sheet 1: TongQuan_CEO
   const overviewRows = [
@@ -403,7 +401,7 @@ export async function exportCeoMonthlyReportExcel(): Promise<void> {
     { "Chỉ số điều hành": "Nhu cầu nhân xanh 7 ngày (kg, hao hụt 18%)", "Giá trị": forecast.requiredGreenBeansKg },
     { "Chỉ số điều hành": "Thiếu hụt nhân xanh cần nhập (kg)", "Giá trị": forecast.greenShortageKg },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overviewRows), "TongQuan_CEO");
+  const sheets = [{ name: "TongQuan_CEO", rows: overviewRows as Array<Record<string, unknown>> }];
 
   // Sheet 2: SoDonHang
   const orderRows = orders.map((o) => {
@@ -431,7 +429,7 @@ export async function exportCeoMonthlyReportExcel(): Promise<void> {
       "Vận đơn": o.trackingCode ? `${o.carrier || ""} ${o.trackingCode}` : "",
     };
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(orderRows), "SoDonHang");
+  sheets.push({ name: "SoDonHang", rows: orderRows as Array<Record<string, unknown>> });
 
   // Sheet 3: KhachVIP_CTV
   const vipRows = summary.topClients.map((c) => ({
@@ -442,7 +440,7 @@ export async function exportCeoMonthlyReportExcel(): Promise<void> {
     "Tổng chi tiêu (VND)": c.total,
     "Hiển thị": formatVnd(c.total),
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(vipRows), "KhachVIP");
+  sheets.push({ name: "KhachVIP", rows: vipRows as Array<Record<string, unknown>> });
 
   if (summary.affiliatesReport.length > 0) {
     const ctvRows = summary.affiliatesReport.map((a) => ({
@@ -452,10 +450,10 @@ export async function exportCeoMonthlyReportExcel(): Promise<void> {
       "Doanh số (VND)": a.revenue,
       "Hoa hồng (VND)": a.commission,
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ctvRows), "HoaHong_CTV");
+    sheets.push({ name: "HoaHong_CTV", rows: ctvRows as Array<Record<string, unknown>> });
   }
 
-  XLSX.writeFile(wb, `ROAR-CEO-SoKeToan-${monthStamp}.xlsx`);
+  await downloadWorkbookXlsx(`ROAR-CEO-SoKeToan-${monthStamp}.xlsx`, sheets);
 }
 
 export async function exportCeoMonthlyReportWord(brandName = "ROAR COFFEE®"): Promise<void> {

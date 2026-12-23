@@ -1,4 +1,4 @@
-name: SOCIVI V2.7 CI & Production Promotion Gate
+name: SOCIVI V2.8 CI & Production Promotion Gate
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
         run: npm run typecheck
       - name: Lint (ESLint + Firestore rules + tsc)
         run: npm run lint
-      - name: Run full test suites (V1.2–V2.7, integration, smoke, e2e)
+      - name: Run full test suites (V1.2–V2.8, integration, smoke, e2e)
         run: npm run test:all
       - name: Production Vite build
         run: npm run build
