@@ -25,7 +25,7 @@ test("E2E V1.3: Server routes cover social hub, demo publish, inbox webhook, KB 
         const res = await fetch(`${base}/api/health`);
         if (res.status === 200) {
           const data = (await res.json()) as { version?: string };
-          assert.equal(data.version, "2.8.0-rc.1");
+          assert.equal(data.version, "2.9.0-rc.1");
           ready = true;
           break;
         }

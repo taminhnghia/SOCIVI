@@ -28,11 +28,11 @@ import { seedRoarCoffeePilot, ROAR_PILOT_WORKSPACE_ID } from "../server/services
 import { seedNexoPilot, NEXO_PILOT_WORKSPACE_ID } from "../server/services/nexoPilot";
 
 test("V2.6 MP56: CI workflow modernized, Java 21 emulator configured & brand version aligned", () => {
-  assert.equal(SOCIVI_BRAND.version, "2.8.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.9.0-rc.1");
   assert.equal(SOCIVI_BRAND.apiAliases.sociviV26, "/api/socivi/v26");
   const ciYaml = fs.readFileSync(path.resolve(".github/workflows/ci.yml"), "utf8");
   assert.equal(/SocialFlow V1\.2/i.test(ciYaml), false);
-  assert.ok(ciYaml.includes("SOCIVI V2.8 CI"));
+  assert.ok(ciYaml.includes("SOCIVI V2.9 CI"));
   assert.ok(ciYaml.includes("setup-java@v4"));
   assert.ok(ciYaml.includes('java-version: "21"'));
   assert.ok(ciYaml.includes("security:scan"));
@@ -123,7 +123,7 @@ test("V2.6 MP66/MP67/MP69: ROAR series, NEXO 10 brands & 10-point Operations Con
   const health = buildOperationsControlHealth("roar-coffee-pilot", "Asia/Ho_Chi_Minh");
   assert.equal(health.billingEnabled, false);
   assert.equal(health.dataHonesty, "REAL_DIAGNOSTICS_ONLY");
-  assert.equal(health.checks.deployment.version, "2.8.0-rc.1");
+  assert.equal(health.checks.deployment.version, "2.9.0-rc.1");
   assert.equal(health.checks.pendingApprovals.makerCheckerEnforced, true);
 });
 
@@ -157,7 +157,7 @@ test("V2.6 HTTP E2E: /api/socivi/v26 routes enforce workspace isolation & return
     const opsRes = await fetch(`${base}/api/socivi/v26/operations/health`, { headers: wsHeaders });
     assert.equal(opsRes.status, 200);
     const ops = (await opsRes.json()) as { version: string; billingEnabled: boolean };
-    assert.equal(ops.version, "2.8.0-rc.1");
+    assert.equal(ops.version, "2.9.0-rc.1");
     assert.equal(ops.billingEnabled, false);
 
     // Cross-workspace brand denied

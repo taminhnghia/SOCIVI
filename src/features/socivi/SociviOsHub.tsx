@@ -91,6 +91,11 @@ import {
   SociviV28SyncPanel,
   SociviV28WorkflowDryRunPanel,
 } from "./SociviV28Panels";
+import {
+  SociviV29EnterpriseOpsPanel,
+  SociviV29OAuthAndVaultPanel,
+  SociviV29WorkflowEnginePanel,
+} from "./SociviV29Panels";
 import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
@@ -1457,6 +1462,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* AUTOMATION: Simple (WHEN->CONDITION->ACTION) + Advanced Flow Builder */}
             {(section === "workflows" || section === "templates") && (
               <div className="space-y-4">
+                <SociviV29WorkflowEnginePanel workspaceId={workspaceId} lang={lang} />
                 <SociviV28WorkflowDryRunPanel workspaceId={workspaceId} lang={lang} />
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-xs">
                   <div className="font-semibold text-[#101C35]">
@@ -1568,6 +1574,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* CONNECTIONS & ECOSYSTEM */}
             {section === "integrations" && (
               <div className="space-y-4">
+                <SociviV29OAuthAndVaultPanel workspaceId={workspaceId} lang={lang} />
                 <SociviV28ConnectionCenterPanel workspaceId={workspaceId} lang={lang} />
                 <SociviSocialConnectionCenter workspaceId={workspaceId} lang={lang} />
                 <SociviSocialMatrixV27Panel workspaceId={workspaceId} lang={lang} />
@@ -1617,6 +1624,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* AGENCY CENTER */}
             {section === "agency" && (
               <div className="space-y-4 text-xs">
+                <SociviV29EnterpriseOpsPanel workspaceId={workspaceId} lang={lang} />
                 <div className="rounded-lg border border-slate-200 bg-white p-5">
                   <h3 className="text-sm font-semibold text-[#101C35]">
                     {lang === "vi" ? "Agency Center — Đa thương hiệu & Cô lập Workspace" : "Agency Center — Multi-Brand & Workspace Isolation"}
@@ -1662,6 +1670,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* SETTINGS */}
             {section === "settings" && (
               <div className="space-y-5 text-xs">
+                <SociviV29EnterpriseOpsPanel workspaceId={workspaceId} lang={lang} />
                 <SociviReadinessV27Panel workspaceId={workspaceId} lang={lang} />
                 <SociviOpsControlCenter workspaceId={workspaceId} lang={lang} />
                 <SociviPersistenceBackupPanel workspaceId={workspaceId} lang={lang} />
@@ -1669,7 +1678,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.8 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.9 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"

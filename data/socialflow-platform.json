@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "savedAt": "2026-12-23T10:24:22.027Z",
+  "savedAt": "2026-12-23T12:07:41.746Z",
   "workspaces": {
     "roar-coffee-pilot": {
       "settings": {
@@ -800,6 +800,20 @@
         }
       ],
       "auditLogs": [
+        {
+          "id": "aud_1798027649507_5zc8",
+          "at": "2026-12-23T12:07:29.507Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798027646599_c02y",
+          "at": "2026-12-23T12:07:26.599Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
         {
           "id": "aud_1798021398715_at6s",
           "at": "2026-12-23T10:23:18.715Z",
@@ -1891,6 +1905,13 @@
       ],
       "auditLogs": [
         {
+          "id": "aud_1798027649509_zihz",
+          "at": "2026-12-23T12:07:29.509Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
           "id": "aud_1798021398717_er00",
           "at": "2026-12-23T10:23:18.717Z",
           "actor": "system",
@@ -1955,7 +1976,7 @@
       },
       "contentItems": [
         {
-          "id": "cnt_1798021403669_ff6f",
+          "id": "cnt_1798027655106_9vps",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "CAL-B",
@@ -1990,17 +2011,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:23:23.669Z",
+              "at": "2026-12-23T12:07:35.106Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Calendar B"
             }
           ],
-          "createdAt": "2026-12-23T10:23:23.669Z",
-          "updatedAt": "2026-12-23T10:23:23.671Z"
+          "createdAt": "2026-12-23T12:07:35.106Z",
+          "updatedAt": "2026-12-23T12:07:35.107Z"
         },
         {
-          "id": "cnt_1798021403669_bwzj",
+          "id": "cnt_1798027655105_g2g8",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "CAL-A",
@@ -2035,17 +2056,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:23:23.668Z",
+              "at": "2026-12-23T12:07:35.105Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Calendar A"
             }
           ],
-          "createdAt": "2026-12-23T10:23:23.668Z",
-          "updatedAt": "2026-12-23T10:23:23.672Z"
+          "createdAt": "2026-12-23T12:07:35.105Z",
+          "updatedAt": "2026-12-23T12:07:35.108Z"
         },
         {
-          "id": "cnt_1798021403667_2o9f",
+          "id": "cnt_1798027655103_4wh8",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "V27-APP-01-COPY",
@@ -2080,17 +2101,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:23:23.667Z",
+              "at": "2026-12-23T12:07:35.103Z",
               "actor": "operator",
               "note": "Duplicated from V27-APP-01",
               "snapshotTitle": "Approved Anchor Post (Copy)"
             }
           ],
-          "createdAt": "2026-12-23T10:23:23.667Z",
-          "updatedAt": "2026-12-23T10:23:23.667Z"
+          "createdAt": "2026-12-23T12:07:35.103Z",
+          "updatedAt": "2026-12-23T12:07:35.103Z"
         },
         {
-          "id": "cnt_1798021403666_qvnn",
+          "id": "cnt_1798027655102_ms72",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "V27-APP-01",
@@ -2125,14 +2146,14 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:23:23.666Z",
+              "at": "2026-12-23T12:07:35.102Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Approved Anchor Post"
             }
           ],
-          "createdAt": "2026-12-23T10:23:23.666Z",
-          "updatedAt": "2026-12-23T10:23:23.666Z"
+          "createdAt": "2026-12-23T12:07:35.102Z",
+          "updatedAt": "2026-12-23T12:07:35.102Z"
         }
       ],
       "importBatches": [],
@@ -2142,6 +2163,48 @@
       "workflowRuns": [],
       "ecosystemIntegrations": [],
       "auditLogs": [
+        {
+          "id": "aud_1798027655108_3e3j",
+          "at": "2026-12-23T12:07:35.108Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798027655107_c54r",
+          "at": "2026-12-23T12:07:35.107Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798027655106_k8x2",
+          "at": "2026-12-23T12:07:35.106Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798027655105_hhkc",
+          "at": "2026-12-23T12:07:35.105Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798027655103_d6zc",
+          "at": "2026-12-23T12:07:35.103Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798027655102_f3tu",
+          "at": "2026-12-23T12:07:35.102Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
         {
           "id": "aud_1798021403672_2lqc",
           "at": "2026-12-23T10:23:23.672Z",
@@ -2375,7 +2438,7 @@
       },
       "contentItems": [
         {
-          "id": "cnt_1798021462027_1cb02a",
+          "id": "cnt_1798027658391_348f98",
           "workspaceId": "socivi-v28-unit-ws",
           "brandId": "default",
           "contentCode": "SCV-20261223-002",
@@ -2410,17 +2473,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:24:22.027Z",
+              "at": "2026-12-23T12:07:38.391Z",
               "actor": "operator",
               "note": "Created via Studio 3.0",
               "snapshotTitle": "Future FB 2"
             }
           ],
-          "createdAt": "2026-12-23T10:24:22.027Z",
-          "updatedAt": "2026-12-23T10:24:22.027Z"
+          "createdAt": "2026-12-23T12:07:38.391Z",
+          "updatedAt": "2026-12-23T12:07:38.391Z"
         },
         {
-          "id": "cnt_1798021462026_3110b9",
+          "id": "cnt_1798027658389_0bc9d6",
           "workspaceId": "socivi-v28-unit-ws",
           "brandId": "default",
           "contentCode": "SCV-20261223-001",
@@ -2455,14 +2518,14 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-23T10:24:22.026Z",
+              "at": "2026-12-23T12:07:38.389Z",
               "actor": "operator",
               "note": "Created via Studio 3.0",
               "snapshotTitle": "Future FB 1"
             }
           ],
-          "createdAt": "2026-12-23T10:24:22.026Z",
-          "updatedAt": "2026-12-23T10:24:22.026Z"
+          "createdAt": "2026-12-23T12:07:38.389Z",
+          "updatedAt": "2026-12-23T12:07:38.389Z"
         }
       ],
       "importBatches": [],
@@ -2472,6 +2535,13 @@
       "workflowRuns": [],
       "ecosystemIntegrations": [],
       "auditLogs": [
+        {
+          "id": "aud_1798027658371_hmqd",
+          "at": "2026-12-23T12:07:38.371Z",
+          "actor": "sync-v28",
+          "action": "content_master.sync_applied",
+          "detail": "Batch sync_1798027658371_264270: processed 507 rows (created=505, updated=0)."
+        },
         {
           "id": "aud_1798021462009_na12",
           "at": "2026-12-23T10:24:22.009Z",
@@ -2501,6 +2571,168 @@
           "detail": "Batch sync_1798021256369_2dc325: processed 507 rows (created=505, updated=0)."
         }
       ]
+    },
+    "v29-pub-ws": {
+      "settings": {
+        "workspaceId": "v29-pub-ws",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-23T12:04:52.777Z"
+      },
+      "contentItems": [
+        {
+          "id": "cnt-102",
+          "workspaceId": "v29-pub-ws",
+          "brandId": "roar",
+          "contentCode": "CJ-901",
+          "campaign": "pilot",
+          "series": "CJ",
+          "pillar": "Origin",
+          "title": "Single Origin Launch",
+          "captionVi": "Cà phê rang mộc",
+          "captionEn": "Artisan roast",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2027-04-01T02:00:00.000Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "published",
+          "externalPostIds": {
+            "fb-1": "fb_ext_777"
+          },
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-23T12:07:41.709Z",
+          "updatedAt": "2026-12-23T12:07:41.716Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "v29-rc-ws": {
+      "settings": {
+        "workspaceId": "v29-rc-ws",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-23T12:04:52.858Z"
+      },
+      "contentItems": [
+        {
+          "id": "cnt-rc",
+          "workspaceId": "v29-rc-ws",
+          "brandId": "roar",
+          "contentCode": "RWM-101",
+          "campaign": "pilot",
+          "series": "RWM",
+          "pillar": "Menu",
+          "title": "World Menu Drop",
+          "captionVi": "Thử món mới",
+          "captionEn": "Try new drink",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": null,
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "unscheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-23T12:07:41.719Z",
+          "updatedAt": "2026-12-23T12:07:41.726Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "v29-ops-ws": {
+      "settings": {
+        "workspaceId": "v29-ops-ws",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-23T12:04:52.983Z"
+      },
+      "contentItems": [],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
     }
   }
 }
