@@ -96,7 +96,7 @@ function makeMockReq(headers: Record<string, string> = {}, query: Record<string,
 
 test("V2.2 MP11: 15 collections, DemoMemory CRUD, pagination, optimistic concurrency & safe migration", async () => {
   assert.equal(SOCIVI_COLLECTIONS.length, 15);
-  assert.equal(SOCIVI_BRAND.version, "2.3.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.4.0-rc.1");
 
   const repo = new DemoMemoryDomainRepository("contentItems");
   const d1 = await repo.create("roar-coffee-pilot", { id: "c1", workspaceId: "roar-coffee-pilot", title: "Post 1", updatedAt: "2026-01-01T00:00:00Z" });

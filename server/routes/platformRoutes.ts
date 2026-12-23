@@ -72,7 +72,7 @@ platformRouter.get("/diagnostics", (req, res) => {
   if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({
-    version: "2.3.0-rc.1",
+    version: "2.4.0-rc.1",
     product: "SOCIVI AI Social Automation OS",
     tagline: "Create. Automate. Publish. Convert.",
     workspaceId: ws,
@@ -696,7 +696,9 @@ platformRouter.post("/ecosystem/:systemKey/test-webhook", (req, res) => {
 });
 
 // ─── ROAR Coffee Pilot Seed ─────────────────────────────────────────────────
-platformRouter.post("/pilot/roar/seed", (_req, res) => {
+platformRouter.post("/pilot/roar/seed", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = seedRoarCoffeePilot(defaultPlatformStore);
   res.json({
     workspaceId: ROAR_PILOT_WORKSPACE_ID,

@@ -1,13 +1,9 @@
-# SOCIVI Deferred Services (`billingEnabled: false`)
+# SOCIVI V2.4 Deferred & Feature-Gated Services
 
-The following external services remain intentionally disabled / `CONFIGURATION_REQUIRED` so no paid charges or fake live connections occur automatically:
+To keep internal operations stable and cost-free (`billingEnabled = false`), the following services remain intentionally disabled (`CONFIGURATION_REQUIRED` or `PLANNED`) until explicitly enabled:
 
-| Service | Status | Activation Requirement |
-| --- | --- | --- |
-| Cloud Object Storage (S3 / Cloudflare R2 / GCS) | `CONFIGURATION_REQUIRED` | Bucket credentials & CORS rules |
-| Cloud Video Rendering | `CONFIGURATION_REQUIRED` | External render worker API & billing opt-in |
-| Official Social Publishing OAuth (Meta, TikTok, YouTube, LinkedIn, Zalo OA, X, Threads, Pinterest, Telegram, WordPress) | `CONFIGURATION_REQUIRED` | Approved developer app keys & OAuth tokens |
-| Google Sheets / Drive Live Sync | `CONFIGURATION_REQUIRED` | Google OAuth client scopes |
-| Dedicated 24/7 Minute-Level Cron Worker | `CONFIGURATION_REQUIRED` | External worker host (`npm run worker`) + `CRON_SECRET` |
-| Paid AI Model Calls (Gemini text/TTS) | `CONFIGURATION_REQUIRED` | Server-side `GEMINI_API_KEY` |
-| Live Commercial Billing | `PLANNED` | Explicit merchant activation (`billingEnabled` stays `false`) |
+- **Paid Cloud Object Storage (S3 / R2 / GCS):** Disabled; local metadata indexing (`local_meta`) active.
+- **Commercial Billing / Payment Gateways:** Disabled (`billingEnabled = false`).
+- **Live Third-Party Social Auto-Publishing APIs:** Blocked without verified workspace tokens and explicit LIVE approval; use **Manual Publishing Workbench** (`MANUAL_REPORTED`) instead.
+- **Paid External LLM Inference:** Disabled by default in Copilot; local rule-based guidance runs with zero external spend.
+- **Firebase Emulator CI Suite:** Deferred in container environment pending Java 11+ runtime.

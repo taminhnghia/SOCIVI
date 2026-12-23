@@ -1,7 +1,7 @@
 {
   "name": "socivi",
   "private": true,
-  "version": "2.3.0-rc.1",
+  "version": "2.4.0-rc.1",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -22,6 +22,7 @@
     "test:v21": "NODE_ENV=test tsx --test tests/socivi-v21.test.ts",
     "test:v22": "NODE_ENV=test tsx --test tests/socivi-v22.test.ts",
     "test:v23": "NODE_ENV=test tsx --test tests/socivi-v23.test.ts",
+    "test:v24": "NODE_ENV=test tsx --test tests/socivi-v24.test.ts",
     "test:integration": "NODE_ENV=test tsx --test tests/integration/firestoreQueue.integration.test.ts",
     "test:emulator": "tsx --test tests/emulator/firestoreQueue.emulator.test.ts",
     "test:smoke": "tsx --test tests/smoke/serverSmoke.test.ts",

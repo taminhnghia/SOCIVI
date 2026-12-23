@@ -14,9 +14,10 @@
  * - Honest local rule-based AI Copilot (never auto-activates paid APIs or auto-publishes)
  */
 import express from "express";
-import { resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
+import { resolveVerifiedWorkspace, isCronTickAuthorized } from "../middleware/workspaceGuard";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
 import { defaultRepositoryBundle } from "../persistence/repositories";
+import { defaultV24OperationalStore } from "../persistence/v24OperationalStore";
 import {
   deriveCanonicalLifecycle,
   evaluateMeasurableContentQuality,
@@ -53,28 +54,7 @@ import { findOrphanMediaAssets } from "../services/mediaStorageAdapters";
 
 export const sociviV23Router = express.Router();
 
-interface WorkerHeartbeatRecord {
-  workerId: string;
-  mode: string;
-  lastBeatAt: string;
-  pid: number;
-  note?: string;
-}
-
-const workerHeartbeats = new Map<string, WorkerHeartbeatRecord>();
-
-interface ManualPublishConfirmation {
-  id: string;
-  workspaceId: string;
-  contentId: string;
-  channel: string;
-  publishedUrl: string | null;
-  confirmedBy: string;
-  confirmedAt: string;
-  verificationType: "manual_reported";
-}
-
-const manualConfirmations: ManualPublishConfirmation[] = [];
+// Heartbeats & manual publishing confirmations now live durably in defaultV24OperationalStore (MP31/MP36/MP40)
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
@@ -94,7 +74,7 @@ sociviV23Router.get("/catalog/summary", (_req, res) => {
   const providerBundle = listAllSocialProvidersWithExtended(defaultSocialHubService.getProviderCatalog());
   const categories = Array.from(new Set(WORKFLOW_TEMPLATES.map((t) => t.category)));
   res.json({
-    version: "2.3.0-rc.1",
+    version: "2.4.0-rc.1",
     billingEnabled: false,
     counts: {
       aiAgents: SOCIVI_AI_AGENTS.length,
@@ -357,25 +337,33 @@ sociviV23Router.post("/publisher/manual-confirm", (req, res) => {
     res.status(404).json({ error: "Content item not found in workspace." });
     return;
   }
-  const confirmation: ManualPublishConfirmation = {
-    id: `man_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+  const actor = (body.confirmedBy || "workspace_operator").slice(0, 80);
+  const persisted = defaultV24OperationalStore.recordManualConfirmation({
     workspaceId: ws,
     contentId: item.id,
+    contentCode: item.contentCode,
     channel: body.channel,
     publishedUrl: body.publishedUrl?.trim() || null,
-    confirmedBy: (body.confirmedBy || "workspace_operator").slice(0, 80),
-    confirmedAt: new Date().toISOString(),
-    verificationType: "manual_reported",
-  };
-  manualConfirmations.unshift(confirmation);
-  if (manualConfirmations.length > 200) manualConfirmations.length = 200;
+    notes: "",
+    confirmedBy: actor,
+  });
+  if (!persisted.ok) {
+    res.status(409).json({
+      ok: false,
+      duplicate: Boolean(persisted.duplicate),
+      error: persisted.error,
+      existing: persisted.confirmation,
+    });
+    return;
+  }
 
   // Record clearly as manual confirmation — NOT provider-verified externalPostId
-  item.externalPostIds[`${body.channel}:manual_reported`] = confirmation.publishedUrl || confirmation.id;
-  item.updatedAt = confirmation.confirmedAt;
+  item.externalPostIds[`${body.channel}:manual_reported`] =
+    persisted.confirmation!.publishedUrl || persisted.confirmation!.id;
+  item.updatedAt = persisted.confirmation!.confirmedAt;
   defaultPlatformStore.appendAudit(
     ws,
-    confirmation.confirmedBy,
+    actor,
     "publish.manual_confirmed",
     `${item.contentCode} manually reported on ${body.channel} (not provider-verified)`,
   );
@@ -385,7 +373,8 @@ sociviV23Router.post("/publisher/manual-confirm", (req, res) => {
     ok: true,
     verificationType: "manual_reported",
     providerVerified: false,
-    confirmation,
+    durable: defaultV24OperationalStore.durable,
+    confirmation: persisted.confirmation,
   });
 });
 
@@ -393,7 +382,8 @@ sociviV23Router.get("/publisher/manual-confirmations", (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   res.json({
-    items: manualConfirmations.filter((c) => c.workspaceId === ws),
+    durable: defaultV24OperationalStore.durable,
+    items: defaultV24OperationalStore.listManualConfirmations(ws),
   });
 });
 
@@ -453,17 +443,18 @@ sociviV23Router.post("/copilot/assist", (req, res) => {
 
 // ─── MP30: Worker Heartbeat & Non-Destructive Repository Sync ───────────────
 sociviV23Router.post("/scheduler/heartbeat", (req, res) => {
+  if (!isCronTickAuthorized(req.headers.authorization)) {
+    const ws = resolveWs(req, res);
+    if (!ws) return;
+  }
   const body = req.body as { workerId?: string; mode?: string; note?: string };
-  const workerId = String(body.workerId || "default-worker").slice(0, 64);
-  const record: WorkerHeartbeatRecord = {
-    workerId,
-    mode: String(body.mode || "vercel_cron"),
-    lastBeatAt: new Date().toISOString(),
+  const record = defaultV24OperationalStore.recordHeartbeat({
+    workerId: String(body.workerId || "default-worker").slice(0, 64),
+    mode: String(body.mode || "vercel_cron").slice(0, 40),
     pid: process.pid,
     note: body.note ? String(body.note).slice(0, 140) : undefined,
-  };
-  workerHeartbeats.set(workerId, record);
-  res.json({ ok: true, heartbeat: record, pauseState: getSchedulerPauseState() });
+  });
+  res.json({ ok: true, durable: defaultV24OperationalStore.durable, heartbeat: record, pauseState: getSchedulerPauseState() });
 });
 
 sociviV23Router.get("/scheduler/heartbeat", (req, res) => {
@@ -475,7 +466,8 @@ sociviV23Router.get("/scheduler/heartbeat", (req, res) => {
     quietEndHour: 7,
   });
   res.json({
-    heartbeats: Array.from(workerHeartbeats.values()),
+    durable: defaultV24OperationalStore.durable,
+    heartbeats: defaultV24OperationalStore.listHeartbeats(),
     pauseState: getSchedulerPauseState(),
     quietHoursActive: quiet,
     timezone: tz,

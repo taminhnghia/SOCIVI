@@ -7,8 +7,8 @@ export const SOCIVI_BRAND = {
   name: "SOCIVI",
   productName: "SOCIVI Unified Social & Content OS",
   shortName: "SOCIVI",
-  version: "2.3.0-rc.1",
-  releaseLabel: "V2.3 Unified Experience, Smart Content Factory & Operational Excellence",
+  version: "2.4.0-rc.1",
+  releaseLabel: "V2.4 Operational Excellence, Content Factory & Multi-Brand Marketing Command Center",
   taglineEn: "Create. Automate. Publish. Convert.",
   taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
   statement: "One Platform. Infinite Possibilities.",
@@ -33,6 +33,7 @@ export const SOCIVI_BRAND = {
   apiAliases: {
     socivi: "/api/socivi",
     sociviV23: "/api/socivi/v23",
+    sociviV24: "/api/socivi/v24",
     platformLegacy: "/api/platform",
     v13Legacy: "/api/v13",
   },

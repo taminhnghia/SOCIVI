@@ -72,11 +72,17 @@ import {
 } from "../services/socialCommerceService";
 import { platformRouter } from "./platformRoutes";
 import { sociviV23Router } from "./sociviV23Routes";
+import { sociviV24Router } from "./sociviV24Routes";
+import { createRateLimiter } from "../middleware/workspaceGuard";
 
 export const sociviRouter = express.Router();
 
+const adminActionLimiter = createRateLimiter({ maxRequests: 60, windowMs: 60_000, prefix: "socivi_admin" });
+
 // Mount V2.3 Unified Experience & Hardening routes under /api/socivi/v23
 sociviRouter.use("/v23", sociviV23Router);
+// Mount V2.4 Operational Excellence & Command Center routes under /api/socivi/v24
+sociviRouter.use("/v24", sociviV24Router);
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
@@ -90,7 +96,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI Unified Social & Content OS",
-    version: "2.3.0-rc.1",
+    version: "2.4.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -274,7 +280,9 @@ sociviRouter.get("/quotas", (req, res) => {
 });
 
 // ─── ROAR Coffee & NEXO Pilots V2.2 ─────────────────────────────────────────
-sociviRouter.post("/pilot/roar/seed", (_req, res) => {
+sociviRouter.post("/pilot/roar/seed", adminActionLimiter, (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = seedRoarCoffeePilot(defaultPlatformStore);
   res.json({
     workspaceId: ROAR_PILOT_WORKSPACE_ID,
@@ -307,7 +315,9 @@ sociviRouter.post("/pilot/roar/validate-coffee-journey", (req, res) => {
   );
 });
 
-sociviRouter.post("/pilot/nexo/seed", (_req, res) => {
+sociviRouter.post("/pilot/nexo/seed", adminActionLimiter, (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const bucket = seedNexoPilot(defaultPlatformStore);
   res.json({
     workspaceId: NEXO_PILOT_WORKSPACE_ID,
@@ -326,7 +336,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.3.0-rc.1",
+    version: "2.4.0-rc.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,
@@ -337,7 +347,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   });
 });
 
-sociviRouter.post("/repositories/migrate", (req, res) => {
+sociviRouter.post("/repositories/migrate", adminActionLimiter, (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);

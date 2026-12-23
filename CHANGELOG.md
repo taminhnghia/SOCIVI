@@ -1,27 +1,23 @@
-# Changelog
+# Changelog — SOCIVI
 
-## 2.3.0-rc.1 — 2026-12-22 (MP21–MP30)
-
+## [2.4.0-rc.1] — 2026-12-22 (MP31–MP40)
 ### Added
-- **MP21:** 8 primary intention-based navigation workspaces + 4 Administration items (`Connections`, `Workspace Settings`, `Help Center`, `Agency Center`), `UNIVERSAL_CREATE_OPTIONS`, legacy route alias resolver (`resolveSociviRouteAlias`), and dynamic catalog endpoint `GET /api/socivi/v23/catalog/summary`.
-- **MP22:** Progressive 5-step onboarding modal (`SociviOnboardingModal.tsx`), accurate server-backed setup checklist `GET /api/socivi/v23/workspace/setup-checklist`, and task-oriented Home Command Center.
-- **MP23:** Canonical Content Lifecycle service (`contentLifecycleService.ts`) and upgraded Unified Content Hub (`ContentMasterData.tsx`) with 6 views (List, Kanban, Calendar, Grid, Spreadsheet, Timeline), saved filters, bulk archive, duplicate, and Content Detail Workspace drawer.
-- **MP24:** Magic Upload 3.0 service (`magicUploadV3Service.ts`) with reusable templates, fuzzy content-code matching with ambiguity guard, dry-run validation, and ROAR 150-content / 450-image acceptance fixture endpoint.
-- **MP25:** Deterministic measurable Brand DNA quality scoring (`POST /api/socivi/v23/content/quality-score`) with human-readable rule explanations.
-- **MP26:** Three-stage OnePost 3.0 publisher (`SociviOnePost.tsx`), derived capability matrix (`GET /api/socivi/v23/publisher/capabilities`), and Manual Publish confirmation logging (`POST /api/socivi/v23/publisher/manual-confirm`, `manual_reported`).
-- **MP27:** Simple Automation (`WHEN → CONDITION → ACTION`) quick rule builder, AI Workforce pause/resume controls, and persistent local rule-based AI Copilot drawer (`SociviAiCopilotDrawer.tsx`).
-- **MP30:** Worker heartbeat endpoints (`/api/socivi/v23/scheduler/heartbeat`), non-destructive store-to-repository sync bridge (`POST /api/socivi/v23/repositories/sync-from-store`), and `tests/socivi-v23.test.ts`.
-- Complete V2.3 documentation suite in `/docs`.
+- `server/persistence/v24OperationalStore.ts`: Atomic file-backed durable store (with honest `demo_memory` fallback on ephemeral serverless runtimes) for manual publishing confirmations, worker heartbeats, approval requests, campaign plans, brand knowledge base, factory batch history, and migration logs.
+- `server/services/ecosystemPilotTemplates.ts`: All 15 configurable TIM ecosystem pilot brand templates (`DEMO_ONLY` / `CONFIGURATION_REQUIRED`).
+- `server/routes/sociviV24Routes.ts`: Mounted at `/api/socivi/v24` with rate limiting and workspace verification covering Data Health, dry-run migrations (v2→v4), Command Center KPI summary (window & brand filtered), Smart Content Factory batch importer (`merge | update | skip | create_new` + rollback), Manual Publishing Workbench, Approval Center (maker-checker + bulk partial results), Campaign Planner Pro (with conflict detection), Brand Knowledge Base (`rule_based`), 15 Ecosystem Pilots, and persisted scheduler heartbeats.
+- `src/features/socivi/SociviOperationalWorkbenches.tsx`: Flat, bilingual VI/EN operational workbench UI mounted inside Content Hub, Calendar, Publisher, Brand Center, Agency Center, and Settings.
+- `tests/socivi-v24.test.ts`: 6 new regression tests covering restart recovery, duplicate manual confirm block, maker-checker separation, reapproval on version drift, campaign duplication, and 15 TIM pilot honesty invariants.
 
 ### Changed
-- Renamed internal `package.json` package name from `socialflow` to `socivi` after verifying zero config dependencies on the legacy package name.
-- Bumped version to `2.3.0-rc.1` across `package.json`, `server.ts`, `sociviRoutes.ts`, `platformRoutes.ts`, `brand.ts`, `App.tsx`, `LoginGateView.tsx`, and `SaaSLandingView.tsx`.
-- Removed legacy gradient card background from Content Hub gallery view for strict flat SOCIVI styling.
+- `src/features/socivi/SociviLandingShowcase.tsx`: Redesigned showcase page with flat Navy `#101C35` hero, 6-stage pipeline strip, asymmetric bento module grid (`01.`–`06.`), honest 4-mode matrix, feature-gated plans, and FAQ.
+- `src/features/socivi/SociviOsHub.tsx`: Upgraded Command Center with real `/api/socivi/v24/command-center/summary` time-window selector (`today | week | month`) and Daily Workbench quick actions.
+- `server/routes/sociviV23Routes.ts`: Eliminated volatile in-memory `workerHeartbeats` Map and `manualConfirmations` Array in favor of `defaultV24OperationalStore`.
+- Hardened `/pilot/roar/seed`, `/pilot/nexo/seed`, `/repositories/migrate`, and `/scheduler/heartbeat` routes with workspace verification, cron-secret checks, and rate limiting.
+- Bumped version to `2.4.0-rc.1` across `package.json`, `src/config/brand.ts`, `server.ts`, routes, UI badges, and tests.
 
-### Security & Honesty
-- Maintained `billingEnabled: false` across all commercial plan blueprints.
-- Enforced allowlisted DEMO workspaces (`default`, `demo`, `roar-coffee-pilot`, `nexo-pilot`).
-- Enforced human approval gates before LIVE lifecycle transitions and separated `manual_reported` posts from provider-verified publishes.
+### Verified
+- 11 runnable test suites: **75/75 PASS** (`test:v24` 6/6, `test:v23` 5/5, `test:v22` 5/5, `test:v21` 7/7, `test:socivi` 6/6, `test:mp02` 6/6, `test:v13` 8/8, `test:integration` 7/7, `test` 23/23, `test:smoke` 1/1, `test:e2e` 1/1).
+- `test:emulator`: `BLOCKED` (Java 11+ unavailable in container).
 
-## 2.2.0-rc.1 — 2026-12-22 (MP11–MP20)
-- Added 10 typed durable repositories over 15 collections, SigV4 media storage verification, Scheduler 2.0 modes & quiet hours, Creative Studio canvas/storyboard/SRT, 34 workflow templates, 10 governed AI roles, 15 TIM ecosystem adapters, social commerce helpers, and isolated `nexo-pilot` workspace.
+## [2.3.0-rc.1] — Previous Baseline (MP21–MP30)
+- Unified 8-item intention-based navigation, Smart Onboarding Wizard, OnePost 3.0, Magic Upload 3.0, AI Copilot Drawer, Content Hub 6 views, and 69/69 tests PASS.

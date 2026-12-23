@@ -62,6 +62,7 @@ import { SociviCreativeStudio } from "./SociviCreativeStudio";
 import { SociviOnboardingModal } from "./SociviOnboardingModal";
 import { SociviOnePost } from "./SociviOnePost";
 import { SociviAiCopilotDrawer } from "./SociviAiCopilotDrawer";
+import { SociviOperationalWorkbenches } from "./SociviOperationalWorkbenches";
 
 const VisualWorkflowStudio = lazy(() =>
   import("../platform/VisualWorkflowStudio").then((m) => ({ default: m.VisualWorkflowStudio })),
@@ -242,6 +243,11 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   const [quotaStatus, setQuotaStatus] = useState<QuotaStatusResponse | null>(null);
   const [checklist, setChecklist] = useState<SetupChecklistResponse | null>(null);
   const [catalog, setCatalog] = useState<CatalogSummaryResponse | null>(null);
+  const [summaryWindow, setSummaryWindow] = useState<"today" | "week" | "month">("month");
+  const [v24Summary, setV24Summary] = useState<{
+    kpis: Record<string, number>;
+    brands: Array<{ brandId: string; name: string }>;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [magicStep, setMagicStep] = useState(0);
 
@@ -333,6 +339,23 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/socivi/v24/command-center/summary?workspaceId=${encodeURIComponent(workspaceId)}&window=${encodeURIComponent(summaryWindow)}`, {
+      headers: { "x-workspace-id": workspaceId },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.kpis) setV24Summary({ kpis: data.kpis, brands: data.brands || [] });
+      })
+      .catch(() => {
+        // Keep local computed counts as fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, summaryWindow, contentItems.length]);
 
   // Global keyboard shortcuts (Ctrl/Cmd+K search, Escape close drawers)
   useEffect(() => {
@@ -881,13 +904,52 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   </div>
                 )}
 
-                {/* Actionable Command Center Cards (Every card navigates to its filtered destination) */}
+                {/* V2.4 Time Window Filter & Daily Workbench Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-medium text-slate-500">
+                      {lang === "vi" ? "Bàn làm việc:" : "Daily Workbench:"}
+                    </span>
+                    {[
+                      { labelVi: "Tạo bài", labelEn: "Create", target: "content" as SociviSubViewId },
+                      { labelVi: "Kiểm duyệt", labelEn: "Approvals", target: "content" as SociviSubViewId },
+                      { labelVi: "Đăng thủ công", labelEn: "Manual Publish", target: "publish" as SociviSubViewId },
+                      { labelVi: "Sức khỏe dữ liệu", labelEn: "Data Health", target: "settings" as SociviSubViewId },
+                      { labelVi: "15 Pilot Brands", labelEn: "15 Pilots", target: "agency" as SociviSubViewId },
+                    ].map((act) => (
+                      <button
+                        key={act.labelEn}
+                        type="button"
+                        onClick={() => navigateTo(act.target)}
+                        className="whitespace-nowrap rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#101C35] hover:bg-slate-50"
+                      >
+                        {lang === "vi" ? act.labelVi : act.labelEn}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="inline-flex rounded border border-slate-200 bg-white p-0.5 text-[11px]">
+                    {(["today", "week", "month"] as const).map((win) => (
+                      <button
+                        key={win}
+                        type="button"
+                        onClick={() => setSummaryWindow(win)}
+                        className={`rounded px-2.5 py-1 font-medium capitalize ${
+                          summaryWindow === win ? "bg-[#101C35] text-white" : "text-slate-600 hover:text-[#101C35]"
+                        }`}
+                      >
+                        {win === "today" ? (lang === "vi" ? "Hôm nay" : "Today") : win === "week" ? (lang === "vi" ? "Tuần" : "Week") : lang === "vi" ? "Tháng" : "Month"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Actionable Command Center Cards (Real Workspace Records — Zero Fabricated KPIs) */}
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   {[
-                    { label: lang === "vi" ? "Lịch đăng sắp tới" : "Scheduled Posts", val: scheduledTodayCount, target: "calendar" as SociviSubViewId },
-                    { label: lang === "vi" ? "Bản nháp cần xử lý" : "Drafts Needing Action", val: draftCount, target: "content" as SociviSubViewId },
-                    { label: lang === "vi" ? "Chờ phê duyệt" : "Approval Requests", val: pendingApprovalCount, target: "content" as SociviSubViewId },
-                    { label: lang === "vi" ? "Job xuất bản lỗi" : "Failed Jobs", val: failedCount, target: "publish" as SociviSubViewId },
+                    { label: lang === "vi" ? "Lịch đăng sắp tới" : "Scheduled Posts", val: v24Summary?.kpis.scheduled ?? scheduledTodayCount, target: "calendar" as SociviSubViewId },
+                    { label: lang === "vi" ? "Bản nháp cần xử lý" : "Drafts Needing Action", val: v24Summary?.kpis.drafts ?? draftCount, target: "content" as SociviSubViewId },
+                    { label: lang === "vi" ? "Chờ phê duyệt" : "Approval Requests", val: v24Summary?.kpis.pendingApprovals ?? pendingApprovalCount, target: "content" as SociviSubViewId },
+                    { label: lang === "vi" ? "Job xuất bản lỗi" : "Failed Jobs", val: v24Summary?.kpis.failedJobs ?? failedCount, target: "publish" as SociviSubViewId },
                   ].map((card) => (
                     <button
                       key={card.label}
@@ -1221,15 +1283,22 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* CONTENT HUB / CALENDAR */}
+            {/* CONTENT HUB / CALENDAR + V2.4 APPROVALS & CAMPAIGNS */}
             {(section === "content" || section === "calendar") && (
-              <ContentMasterData
-                workspaceId={workspaceId}
-                items={contentItems}
-                lang={lang}
-                initialView={section === "calendar" ? "calendar" : "table"}
-                onRefresh={() => void loadAll()}
-              />
+              <div className="space-y-6">
+                <ContentMasterData
+                  workspaceId={workspaceId}
+                  items={contentItems}
+                  lang={lang}
+                  initialView={section === "calendar" ? "calendar" : "table"}
+                  onRefresh={() => void loadAll()}
+                />
+                <SociviOperationalWorkbenches
+                  lang={lang}
+                  workspaceId={workspaceId}
+                  initialTab={section === "calendar" ? "campaigns" : "approvals"}
+                />
+              </div>
             )}
 
             {section === "media" && <MediaLibraryView workspaceId={workspaceId} lang={lang} />}
@@ -1280,7 +1349,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
               </div>
             )}
 
-            {/* ONEPOST 3.0 PUBLISHER */}
+            {/* ONEPOST 3.0 PUBLISHER + V2.4 MANUAL PUBLISHING WORKBENCH */}
             {section === "publish" && (
               <div className="space-y-6">
                 <SociviOnePost
@@ -1290,6 +1359,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                   executionMode={executionMode}
                   onRefresh={() => void loadAll()}
                 />
+                <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="manual-publish" />
                 <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-500">Loading Channel Hub...</div>}>
                   <V13GrowthHubView workspaceId={workspaceId} />
                 </Suspense>
@@ -1352,7 +1422,10 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             )}
 
             {section === "brand" && (
-              <BrandCenterFactory workspaceId={workspaceId} lang={lang} onSavedContent={() => void loadAll()} />
+              <div className="space-y-6">
+                <BrandCenterFactory workspaceId={workspaceId} lang={lang} onSavedContent={() => void loadAll()} />
+                <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="brand-kb" />
+              </div>
             )}
 
             {/* HELP CENTER */}
@@ -1404,15 +1477,18 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                     ))}
                   </div>
                 </div>
+                <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="ecosystem-pilots" />
               </div>
             )}
 
             {/* SETTINGS */}
             {section === "settings" && (
-              <div className="grid grid-cols-1 gap-4 text-xs lg:grid-cols-2">
+              <div className="space-y-5 text-xs">
+                <SociviOperationalWorkbenches lang={lang} workspaceId={workspaceId} initialTab="data-health" />
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.3 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.4 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -1491,6 +1567,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                       </div>
                     ))}
                   </div>
+                </div>
                 </div>
               </div>
             )}
