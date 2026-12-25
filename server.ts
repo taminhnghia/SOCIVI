@@ -3886,7 +3886,23 @@ export class ErrorOverlay {}
   } else {
     const distPath = path.resolve(__dirname, "dist");
     app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
+    app.get("*", (req, res) => {
+      const p = req.path || "/";
+      if (
+        p === "/api" ||
+        p.startsWith("/api/") ||
+        p === "/webhooks" ||
+        p.startsWith("/webhooks/") ||
+        p === "/oauth" ||
+        p.startsWith("/oauth/") ||
+        p.startsWith("/assets/") ||
+        p === "/sw.js" ||
+        p === "/manifest.webmanifest" ||
+        p === "/robots.txt"
+      ) {
+        res.status(404).json({ error: "Not found", path: p });
+        return;
+      }
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

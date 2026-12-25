@@ -1,0 +1,82 @@
+/**
+ * Scoped stylesheet strictly isolated to the SOCIVI V2 Social Workspace (.socivi-v2-root).
+ * Zero global overrides, zero theme inversion hacks, zero interference with Classic UI.
+ */
+.socivi-v2-root {
+  --v2-canvas: #f8fafc;
+  --v2-surface: #ffffff;
+  --v2-surface-subtle: #f1f5f9;
+  --v2-border: #e2e8f0;
+  --v2-border-strong: #cbd5e1;
+  --v2-ink: #101c35;
+  --v2-ink-muted: #475569;
+  --v2-ink-subtle: #64748b;
+  --v2-accent: #6366f1;
+  --v2-accent-hover: #4f46e5;
+  --v2-teal: #0f766e;
+  --v2-teal-bright: #2dd4bf;
+  background-color: var(--v2-canvas);
+  color: var(--v2-ink);
+  font-family: var(--font-sans);
+}
+
+.dark .socivi-v2-root {
+  --v2-canvas: #0b1220;
+  --v2-surface: #111a2e;
+  --v2-surface-subtle: #18233b;
+  --v2-border: #24324c;
+  --v2-border-strong: #334567;
+  --v2-ink: #f1f5f9;
+  --v2-ink-muted: #cbd5e1;
+  --v2-ink-subtle: #94a3b8;
+  --v2-accent: #818cf8;
+  --v2-accent-hover: #6366f1;
+  --v2-teal: #2dd4bf;
+  --v2-teal-bright: #2dd4bf;
+}
+
+.socivi-v2-root .v2-surface {
+  background-color: var(--v2-surface);
+  border: 1px solid var(--v2-border);
+  color: var(--v2-ink);
+}
+
+.socivi-v2-root .v2-subtle-surface {
+  background-color: var(--v2-surface-subtle);
+  border: 1px solid var(--v2-border);
+  color: var(--v2-ink);
+}
+
+.socivi-v2-root .v2-hairline {
+  border-color: var(--v2-border);
+}
+
+.socivi-v2-root .v2-input {
+  background-color: var(--v2-surface);
+  border: 1px solid var(--v2-border-strong);
+  color: var(--v2-ink);
+}
+
+.socivi-v2-root .v2-input::placeholder {
+  color: var(--v2-ink-subtle);
+}
+
+.socivi-v2-root .v2-nav-item {
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.socivi-v2-root .v2-nav-item[data-active="true"] {
+  background-color: var(--v2-surface-subtle);
+  color: var(--v2-ink);
+  font-weight: 600;
+}
+
+.socivi-v2-root .v2-nav-item[data-active="false"] {
+  color: var(--v2-ink-muted);
+}
+
+.socivi-v2-root .v2-nav-item[data-active="false"]:hover {
+  background-color: var(--v2-surface-subtle);
+  color: var(--v2-ink);
+}

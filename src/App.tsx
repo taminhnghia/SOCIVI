@@ -60,6 +60,18 @@ import { MobileQuickFab } from "./components/MobileQuickFab";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { PWAInstallButton } from "./components/PWAInstallButton";
 import { SupportChatWidget } from "./components/SupportChatWidget";
+import { UiVersionSwitcher } from "./components/UiVersionSwitcher";
+import {
+  getV2RouteDef,
+  isV2RolloutEnabled,
+  mapClassicSectionToV2Route,
+  mapV2RouteToClassicSection,
+  resolveUiFromLocation,
+  saveUiPreference,
+  setV2RolloutEnabled,
+  type UiVersion,
+  type V2RouteId,
+} from "./config/uiVersionRouting";
 import { BACKUP_EVENT, getBackupHealth } from "./utils/backupRestore";
 import {
   BRAND_UPDATED_EVENT,
@@ -185,6 +197,11 @@ const ReviewCollectorPortalView = lazy(() =>
 const PromoLandingPortalView = lazy(() =>
   import("./components/PromoLandingPortalView").then((m) => ({
     default: m.PromoLandingPortalView,
+  })),
+);
+const SociviV2Shell = lazy(() =>
+  import("./v2/SociviV2Shell").then((m) => ({
+    default: m.SociviV2Shell,
   })),
 );
 
@@ -371,6 +388,31 @@ function createBlankAccountPersona(displayName: string, email?: string | null): 
 export default function App() {
   const [lang, setLang] = useState<Language>(() => loadLocal<Language>("lang", "vi"));
   const [activeNav, setActiveNav] = useState<NavSection>("overview");
+  const [v2RolloutEnabled, setV2RolloutEnabledState] = useState<boolean>(() => isV2RolloutEnabled());
+  const [activeUiVersion, setActiveUiVersion] = useState<UiVersion>(() =>
+    resolveUiFromLocation({
+      pathname: typeof window !== "undefined" ? window.location.pathname : "/",
+      v2Enabled: isV2RolloutEnabled(),
+    }).version,
+  );
+  const [activeV2Route, setActiveV2Route] = useState<V2RouteId>(() =>
+    resolveUiFromLocation({
+      pathname: typeof window !== "undefined" ? window.location.pathname : "/",
+      v2Enabled: isV2RolloutEnabled(),
+    }).v2Route,
+  );
+  useEffect(() => {
+    const onPopState = () => {
+      const next = resolveUiFromLocation({
+        pathname: window.location.pathname,
+        v2Enabled: v2RolloutEnabled,
+      });
+      setActiveUiVersion(next.version);
+      setActiveV2Route(next.v2Route);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [v2RolloutEnabled]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [launchTopic, setLaunchTopic] = useState("");
@@ -2584,6 +2626,178 @@ export default function App() {
     );
   }
 
+  // MP161 Dual-UI History & Context-Preserving Interface Switcher
+  const handleNavigateV2 = (routeId: V2RouteId) => {
+    setActiveV2Route(routeId);
+    const targetPath = getV2RouteDef(routeId).path;
+    if (typeof window !== "undefined" && window.location.pathname !== targetPath) {
+      window.history.pushState({ ui: "v2", routeId }, "", targetPath);
+    }
+  };
+
+  const handleSwitchUiVersion = (target: UiVersion) => {
+    saveUiPreference(target);
+    if (target === "v2" && v2RolloutEnabled) {
+      const mappedRoute = mapClassicSectionToV2Route(activeNav);
+      setActiveV2Route(mappedRoute);
+      setActiveUiVersion("v2");
+      const targetPath = getV2RouteDef(mappedRoute).path;
+      if (typeof window !== "undefined" && window.location.pathname !== targetPath) {
+        window.history.pushState({ ui: "v2", routeId: mappedRoute }, "", targetPath);
+      }
+      showToast(
+        lang === "vi"
+          ? "Đã chuyển sang New Social Workspace (/v2) — dùng chung phiên đăng nhập & dữ liệu."
+          : "Switched to New Social Workspace (/v2) — same session & data.",
+      );
+      return;
+    }
+    const mappedClassic = mapV2RouteToClassicSection(activeV2Route);
+    setActiveNav(mappedClassic);
+    setActiveUiVersion("classic");
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.history.pushState({ ui: "classic" }, "", "/");
+    }
+    showToast(
+      lang === "vi"
+        ? "Đã quay lại Classic Workspace (/)."
+        : "Switched back to Classic Workspace (/).",
+    );
+  };
+
+  const handleToggleV2Rollout = (enabled: boolean) => {
+    setV2RolloutEnabled(enabled);
+    setV2RolloutEnabledState(enabled);
+    if (!enabled) {
+      saveUiPreference("classic");
+      setActiveUiVersion("classic");
+      if (typeof window !== "undefined" && window.location.pathname.startsWith("/v2")) {
+        window.history.pushState({ ui: "classic" }, "", "/");
+      }
+      showToast(
+        lang === "vi"
+          ? "Đã tắt cờ Preview /v2 và quay về Classic Workspace."
+          : "Disabled /v2 preview flag and returned to Classic Workspace.",
+      );
+    } else {
+      showToast(
+        lang === "vi"
+          ? "Đã bật cờ Preview /v2."
+          : "Enabled /v2 preview flag.",
+      );
+    }
+  };
+
+  // Dedicated Second-Generation Social Workspace (/v2 & /v2/*) — shares 100% of state, auth & backend
+  if (activeUiVersion === "v2" && v2RolloutEnabled) {
+    return (
+      <>
+        <Suspense fallback={lazyFallback}>
+          <SociviV2Shell
+            lang={lang}
+            darkMode={darkMode}
+            onToggleLang={() => setLang((prev) => (prev === "vi" ? "en" : "vi"))}
+            onToggleDarkMode={() => setDarkMode((v) => !v)}
+            brandConfig={brandConfig}
+            user={user}
+            activeAccount={activeAccount}
+            currentRole={currentRole}
+            isDemoMode={!isRealSignedInAccount}
+            offlineMode={offlineMode}
+            pendingOfflineSyncCount={pendingOfflineSyncCount}
+            twoFactorEnabled={twoFactorEnabled}
+            twoFactorVerified={twoFactorVerified}
+            ownerId={ownerId}
+            workspaceNamespace={workspaceNamespace}
+            fanpages={fanpages}
+            posts={posts}
+            contacts={contacts}
+            scenarios={scenarios}
+            executionLogs={executionLogs}
+            team={team}
+            auditLogs={auditLogs}
+            backups={backups}
+            persona={persona}
+            antiBan={antiBan}
+            autoPilotEnabled={autoPilotEnabled}
+            nextAutoTickSeconds={nextAutoTickSeconds}
+            runningScenarioId={runningScenarioId}
+            v2Enabled={v2RolloutEnabled}
+            activeV2Route={activeV2Route}
+            onNavigateV2={handleNavigateV2}
+            onSwitchUiVersion={handleSwitchUiVersion}
+            onToggleV2Rollout={handleToggleV2Rollout}
+            hasSectionAccess={hasSectionAccess}
+            onAddPost={handleAddPost}
+            onUpdatePostStatus={handleUpdatePostStatus}
+            onReschedulePost={handleReschedulePost}
+            onDeletePost={handleDeletePost}
+            onAddFanpage={handleAddFanpage}
+            onToggleFanpageFlag={handleToggleFanpageFlag}
+            onUpdatePersona={setPersona}
+            onToggleAutoPilot={() => setAutoPilotEnabled((v) => !v)}
+            onToggleScenario={handleToggleScenario}
+            onRunScenarioNow={handleRunScenarioNow}
+            onAddScenarioWithPosts={handleAddScenarioWithPosts}
+            onImportContacts={handleImportContacts}
+            onUpdateContact={handleUpdateContact}
+            onUpdateAntiBan={setAntiBan}
+            onToggleTwoFactor={(enabled, verified) => {
+              setTwoFactorEnabled(enabled);
+              setTwoFactorVerified(verified);
+            }}
+            onToggleOfflineMode={setOfflineMode}
+            onCreateBackup={handleCreateBackup}
+            onExportWorkspaceJson={handleExportWorkspaceJson}
+            onImportWorkspaceJson={handleImportWorkspaceJson}
+            onSyncTeam={(members) => setTeam(members)}
+            onChangeMemberRole={(memberId, role) =>
+              setTeam((prev) => prev.map((m) => (m.id === memberId ? { ...m, role } : m)))
+            }
+            onAuditAction={(action, details) => {
+              const entry: CmsAuditLog = {
+                id: `audit-${Date.now()}`,
+                actorId: ownerId,
+                actorName: activeAccount?.displayName || user?.displayName || persona.name,
+                action,
+                category: "security",
+                details,
+                timestamp: new Date().toLocaleString("vi-VN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  day: "2-digit",
+                  month: "2-digit",
+                }),
+              };
+              setAuditLogs((prev) => [entry, ...prev].slice(0, 120));
+            }}
+            onOpenAccountModal={() => setAccountModalOpen(true)}
+            onSignOut={handleSignOut}
+            onNotify={showToast}
+            onSubmitFeedback={handleSubmitFeedback}
+          />
+        </Suspense>
+        <AccountAuthModal
+          open={accountModalOpen}
+          lang={lang}
+          activeAccount={activeAccount}
+          firebaseReady={Boolean(auth)}
+          onClose={() => setAccountModalOpen(false)}
+          onGoogleLogin={handleGoogleSignIn}
+          onAccountAuthenticated={(acc) => {
+            setActiveAccount(acc);
+            showToast(
+              lang === "vi"
+                ? `Đã chuyển sang ${acc.displayName}`
+                : `Switched to ${acc.displayName}`,
+            );
+          }}
+          onSignOut={handleSignOut}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex">
       {/* Desktop Left Sidebar */}
@@ -3029,6 +3243,13 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <UiVersionSwitcher
+              currentVersion="classic"
+              v2Enabled={v2RolloutEnabled}
+              lang={lang}
+              onSwitch={handleSwitchUiVersion}
+              compact
+            />
             <LangToggle lang={lang} onChange={setLang} size="sm" />
 
             <button

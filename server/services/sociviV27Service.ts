@@ -155,7 +155,9 @@ export function getVercelDeploymentReadiness(env: NodeJS.ProcessEnv = process.en
   return {
     environment: vercelEnv === "production" || vercelEnv === "preview" ? vercelEnv : "development",
     apiRewritePresent: rewrites.some((r) => r.source === "/api/(.*)" && r.destination === "/api/index"),
-    spaFallbackPresent: rewrites.some((r) => r.source === "/(.*)" && r.destination === "/index.html"),
+    spaFallbackPresent: rewrites.some(
+      (r) => r.destination === "/index.html" && (r.source === "/(.*)" || Boolean(r.source?.startsWith("/((?!"))),
+    ),
     cronConfigured: crons.length > 0,
     crons,
     ephemeralDiskRisk: Boolean(env.VERCEL) && env.FIREBASE_ADMIN_ENABLED !== "true",

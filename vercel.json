@@ -42,7 +42,23 @@
       "destination": "/api/index"
     },
     {
-      "source": "/(.*)",
+      "source": "/webhooks/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/oauth/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/v2",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/v2/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/((?!api(?:/|$)|webhooks(?:/|$)|oauth(?:/|$)|assets(?:/|$)|sw\\.js$|manifest\\.webmanifest$|favicon\\.ico$|favicon\\.svg$|robots\\.txt$).*)",
       "destination": "/index.html"
     }
   ]

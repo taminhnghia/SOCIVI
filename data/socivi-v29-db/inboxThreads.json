@@ -41,6 +41,20 @@
       "version": 1,
       "createdAt": "2026-12-25T13:12:16.748Z",
       "updatedAt": "2026-12-25T13:12:16.748Z"
+    },
+    "fbwh_fb5bce81313f7aa871d634d9": {
+      "id": "fbwh_fb5bce81313f7aa871d634d9",
+      "workspaceId": "roar-coffee-pilot",
+      "eventId": "page_e2e_1798205906349",
+      "providerId": "facebook_pages",
+      "pageId": "page_e2e",
+      "eventType": "page",
+      "signatureVerified": true,
+      "payloadSummary": "{\"object\":\"page\",\"entry\":[{\"id\":\"page_e2e\",\"time\":1798205906349}]}",
+      "receivedAt": "2026-12-25T13:38:26.358Z",
+      "version": 1,
+      "createdAt": "2026-12-25T13:38:26.358Z",
+      "updatedAt": "2026-12-25T13:38:26.358Z"
     }
   }
 }
