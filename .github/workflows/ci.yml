@@ -1,4 +1,4 @@
-name: SOCIVI V2.10 CI & Production Promotion Gate
+name: SOCIVI V2.11 CI & Production Promotion Gate
 
 on:
   push:

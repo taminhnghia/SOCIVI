@@ -100,6 +100,7 @@ import {
   SociviV210PilotsPanel,
   SociviV210ReadinessPanel,
 } from "./SociviV210Panels";
+import { SociviV211GoLiveCenterPanel } from "./SociviV211Panels";
 import { fetchDashboardAggregate, type DashboardAggregateResponse } from "../../services/sociviApiClient";
 
 const VisualWorkflowStudio = lazy(() =>
@@ -1675,6 +1676,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
             {/* SETTINGS */}
             {section === "settings" && (
               <div className="space-y-5 text-xs">
+                <SociviV211GoLiveCenterPanel workspaceId={workspaceId} lang={lang} />
                 <SociviV210ReadinessPanel workspaceId={workspaceId} lang={lang} />
                 <SociviV29EnterpriseOpsPanel workspaceId={workspaceId} lang={lang} />
                 <SociviReadinessV27Panel workspaceId={workspaceId} lang={lang} />
@@ -1684,7 +1686,7 @@ export function SociviOsHub({ lang = "vi" }: { lang?: "vi" | "en" }) {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.10 Diagnostics</h3>
+                    <h3 className="text-sm font-semibold text-[#101C35]">SOCIVI V2.11 Diagnostics</h3>
                     <div className="flex gap-2">
                       <button
                         type="button"

@@ -79,7 +79,14 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: "2mb" }));
+app.use(
+  express.json({
+    limit: "2mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+    },
+  }),
+);
 
 function resolveEngineMode(req: express.Request): EngineMode {
   const headerMode = String(req.headers["x-ai-engine"] || "").toLowerCase();
@@ -254,7 +261,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -282,7 +289,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,

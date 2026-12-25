@@ -21,7 +21,7 @@ import { getSchedulerPauseState, isWithinQuietHours } from "../scheduler/schedul
 import { generateWorkflowFromPrompt } from "../workflows/aiFlowGenerator";
 import { checkBrandCompliance } from "./sociviOsServices";
 
-export const V26_VERSION = "2.10.0-rc.1" as const;
+export const V26_VERSION = "2.11.0-rc.1" as const;
 
 export const SUPPORTED_TIMEZONES = [
   "Asia/Ho_Chi_Minh",

@@ -10,11 +10,15 @@ import express from "express";
 import crypto from "node:crypto";
 import { createRateLimiter, resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
 import { getAuthContext, hasPermission } from "../middleware/authMiddleware";
-import { requireInternalWorkerAuth, verifyInternalWorkerAuth, type WorkerAuthResult } from "../middleware/workerAuth";
+import {
+  requireInternalWorkerAuth,
+  verifyAndConsumeDurableWorkerNonce,
+  verifyInternalWorkerAuth,
+  type WorkerAuthResult,
+} from "../middleware/workerAuth";
 import { defaultV29Store } from "../persistence/v29DurableStore";
 import {
   acquireV29Lease,
-  confirmV29PublishSuccess,
   recordV29AttemptFailure,
 } from "../services/sociviV29EnterpriseService";
 import {
@@ -31,8 +35,11 @@ import {
   runV210SchedulerTick,
   scheduleLivePublishV210,
   setLivePublishKillSwitch,
-  verifyV210UploadedMedia,
 } from "../services/sociviV210Service";
+import {
+  createCanonicalProviderPublisher,
+  verifyCloudMediaObjectServerSide,
+} from "../services/sociviV211LiveService";
 import { createCorrelationId } from "../services/sociviV29WorkflowAndAgencyService";
 
 export const sociviV210Router = express.Router();
@@ -153,12 +160,25 @@ sociviV210Router.post("/worker/tick", requireInternalWorkerAuth({ requireReplayH
   const ws = resolveWs(req, res);
   if (!ws) return;
   const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
+  if (worker.nonce) {
+    const durableNonce = await verifyAndConsumeDurableWorkerNonce({
+      store: defaultV29Store,
+      workspaceId: ws,
+      nonce: worker.nonce,
+      workerPrincipal: worker.workerPrincipal,
+    });
+    if (!durableNonce.ok) {
+      res.status(401).json({ ok: false, code: durableNonce.code, error: durableNonce.error });
+      return;
+    }
+  }
   const body = (req.body ?? {}) as Record<string, unknown>;
   const result = await runV210SchedulerTick({
     workspaceId: ws,
     workerId: worker.workerPrincipal,
     batchSize: body.batchSize ? Number(body.batchSize) : 10,
     cadenceSeconds: body.cadenceSeconds ? Number(body.cadenceSeconds) : 300,
+    providerPublisher: createCanonicalProviderPublisher({ workspaceId: ws }),
   });
   res.json(result);
 });
@@ -181,17 +201,32 @@ sociviV210Router.post("/worker/jobs/:jobId/confirm", requireInternalWorkerAuth({
   const ws = resolveWs(req, res);
   if (!ws) return;
   const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const result = await confirmV29PublishSuccess({
+  if (worker.nonce) {
+    const durableNonce = await verifyAndConsumeDurableWorkerNonce({
+      store: defaultV29Store,
+      workspaceId: ws,
+      nonce: worker.nonce,
+      workerPrincipal: worker.workerPrincipal,
+    });
+    if (!durableNonce.ok) {
+      res.status(401).json({ ok: false, code: durableNonce.code, error: durableNonce.error });
+      return;
+    }
+  }
+  // MP133: Worker authentication alone MUST NEVER establish verifiedByProvider
+  // or accept arbitrary externalPostId strings as publishing proof.
+  await defaultV29Store.put(ws, "auditEvents", {
+    id: `aud_sec_confirm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     workspaceId: ws,
-    jobId: String(req.params.jobId || ""),
-    externalPostId: String(body.externalPostId || ""),
-    verifiedByProvider: worker.authSource === "worker_secret",
-    authorizedReconciler: false,
-    workerId: worker.workerPrincipal,
-    fencingToken: body.fencingToken !== undefined ? Number(body.fencingToken) : undefined,
+    action: "security.unverified_provider_confirm_rejected",
+    targetId: String(req.params.jobId || ""),
+    detail: `Direct confirm by ${worker.workerPrincipal} rejected; publishing proof requires canonical provider adapter execution.`,
   });
-  res.status(result.ok ? 200 : 400).json(result);
+  res.status(403).json({
+    ok: false,
+    code: "PROVIDER_VERIFICATION_REQUIRED",
+    error: "Worker auth alone cannot verify provider publication. Execute jobs via /worker/tick using the canonical provider adapter.",
+  });
 });
 
 sociviV210Router.post("/worker/jobs/:jobId/fail", requireInternalWorkerAuth({ requireReplayHeaders: true }), async (req, res) => {
@@ -230,13 +265,11 @@ sociviV210Router.post("/media/upload-ticket", async (req, res) => {
 sociviV210Router.post("/media/upload-ticket/:ticketId/verify", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
-  const result = await verifyV210UploadedMedia({
+  const result = await verifyCloudMediaObjectServerSide({
     workspaceId: ws,
     ticketId: String(req.params.ticketId || ""),
-    // Only trusted server verification marks remote object verified (never client claim)
-    remoteObjectVerified: false,
   });
-  res.status(result.ok ? 200 : 400).json(result);
+  res.status(result.ok ? 200 : result.status === "NOT_CONFIGURED" ? 503 : 400).json(result);
 });
 
 // ─── MP123: Per-Account Conflict Detection ──────────────────────────────────

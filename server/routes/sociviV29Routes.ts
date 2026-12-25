@@ -5,7 +5,7 @@
 import express from "express";
 import { createRateLimiter, resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
 import { getAuthContext } from "../middleware/authMiddleware";
-import { requireInternalWorkerAuth, type WorkerAuthResult } from "../middleware/workerAuth";
+import { requireInternalWorkerAuth, verifyAndConsumeDurableWorkerNonce, type WorkerAuthResult } from "../middleware/workerAuth";
 import { defaultV29Store } from "../persistence/v29DurableStore";
 import {
   V29_VERSION,
@@ -13,7 +13,6 @@ import {
   bulkApproveWorkspaceContent,
   cancelV29ContentAndJobs,
   checkV29AccountHealth,
-  confirmV29PublishSuccess,
   consumeV29OAuthCallbackState,
   enqueueV29PublishJob,
   generateV29AiContent,
@@ -228,28 +227,31 @@ sociviV29Router.post("/queue/:jobId/confirm", requireInternalWorkerAuth({ requir
   const ws = resolveWs(req, res);
   if (!ws) return;
   const worker = (req as express.Request & { workerAuth?: WorkerAuthResult }).workerAuth!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  // MP116: Forged client claims are rejected. Only authenticated internal workers
-  // can confirm publishing with a real external post ID and active fencing token.
-  if (body.verifiedByProvider === true || body.authorizedReconciler === true) {
-    await defaultV29Store.put(ws, "auditEvents", {
-      id: `aud_sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+  if (worker.nonce) {
+    const durableNonce = await verifyAndConsumeDurableWorkerNonce({
+      store: defaultV29Store,
       workspaceId: ws,
-      action: "security.forged_claim_ignored",
-      targetId: String(req.params.jobId || ""),
-      detail: `Client-supplied verification flags ignored; derived from worker principal ${worker.workerPrincipal}.`,
+      nonce: worker.nonce,
+      workerPrincipal: worker.workerPrincipal,
     });
+    if (!durableNonce.ok) {
+      res.status(401).json({ ok: false, code: durableNonce.code, error: durableNonce.error });
+      return;
+    }
   }
-  const result = await confirmV29PublishSuccess({
+  // MP133: Neither client claims nor worker auth alone may forge provider publication proof.
+  await defaultV29Store.put(ws, "auditEvents", {
+    id: `aud_sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     workspaceId: ws,
-    jobId: String(req.params.jobId || ""),
-    externalPostId: String(body.externalPostId || ""),
-    verifiedByProvider: worker.authSource === "worker_secret",
-    authorizedReconciler: false,
-    workerId: worker.workerPrincipal,
-    fencingToken: body.fencingToken !== undefined ? Number(body.fencingToken) : undefined,
+    action: "security.unverified_provider_confirm_rejected",
+    targetId: String(req.params.jobId || ""),
+    detail: `Direct confirm by ${worker.workerPrincipal} rejected; publishing proof requires canonical provider adapter execution.`,
   });
-  res.status(result.ok ? 200 : 400).json(result);
+  res.status(403).json({
+    ok: false,
+    code: "PROVIDER_VERIFICATION_REQUIRED",
+    error: "Worker auth alone cannot verify provider publication. Execute jobs via /api/socivi/v210/worker/tick using the canonical provider adapter.",
+  });
 });
 
 sociviV29Router.patch("/content/:contentId/reschedule", async (req, res) => {

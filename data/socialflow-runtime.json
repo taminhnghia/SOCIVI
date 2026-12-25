@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-23T13:08:14.148Z",
-  "lastSuccessfulExecution": "2026-12-23T13:08:14.148Z",
+  "lastCronExecution": "2026-12-25T13:12:21.359Z",
+  "lastSuccessfulExecution": "2026-12-25T13:12:21.359Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,49 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-23T13:08:14.148Z",
-      "lastSuccessfulCronAt": "2026-12-23T13:08:14.148Z",
+      "lastSweepAt": "2026-12-25T13:12:21.359Z",
+      "lastSuccessfulCronAt": "2026-12-25T13:12:21.359Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1798203921249-0mid",
+          "timestamp": "13:05:21",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 20:00] Kích hoạt: Gửi chăm sóc +3 ngày xin đánh giá 5 sao & Tái chế bài Evergreen."
+        },
+        {
+          "id": "clog-1798203921249-aybj",
+          "timestamp": "13:05:21",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 17:00] Kích hoạt: Đối soát công nợ sỉ 15 ngày & nhắc thu tiền VietQR."
+        },
+        {
+          "id": "clog-1798203921249-t12m",
+          "timestamp": "13:05:21",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 12:00] Kích hoạt: Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới."
+        },
+        {
+          "id": "clog-1798203921249-0zkk",
+          "timestamp": "13:05:21",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 08:00] Kích hoạt: Bắn Bản Tin Điều Hành CEO về Telegram / Zalo."
+        },
+        {
+          "id": "clog-1798203921249-o761",
+          "timestamp": "13:05:21",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 07:30] Kích hoạt: Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ."
+        },
         {
           "id": "clog-1798030934092-g67d",
           "timestamp": "13:02:14",
@@ -121,9 +156,9 @@
           "labelVi": "Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ",
           "labelEn": "Lock overnight roast batch & generate recurring B2B orders",
           "enabled": true,
-          "lastRunDate": "2026-12-23",
-          "lastRunAt": "2026-12-23T02:09:36.877Z",
-          "runCount": 3
+          "lastRunDate": "2026-12-25",
+          "lastRunAt": "2026-12-25T13:05:21.247Z",
+          "runCount": 4
         },
         {
           "id": "ceo_digest_0800",
@@ -131,9 +166,9 @@
           "labelVi": "Bắn Bản Tin Điều Hành CEO về Telegram / Zalo",
           "labelEn": "Push 08:00 Morning CEO Briefing to Telegram / Zalo",
           "enabled": true,
-          "lastRunDate": "2026-12-23",
-          "lastRunAt": "2026-12-23T02:09:36.877Z",
-          "runCount": 3
+          "lastRunDate": "2026-12-25",
+          "lastRunAt": "2026-12-25T13:05:21.247Z",
+          "runCount": 4
         },
         {
           "id": "social_growth_1200",
@@ -141,9 +176,9 @@
           "labelVi": "Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới",
           "labelEn": "Auto-fill multi-page social queue, cross-share & discover target leads",
           "enabled": true,
-          "lastRunDate": "2026-12-23",
-          "lastRunAt": "2026-12-23T08:30:37.756Z",
-          "runCount": 2
+          "lastRunDate": "2026-12-25",
+          "lastRunAt": "2026-12-25T13:05:21.247Z",
+          "runCount": 3
         },
         {
           "id": "receivables_1700",
@@ -151,9 +186,9 @@
           "labelVi": "Đối soát công nợ sỉ 15 ngày & nhắc thu tiền VietQR",
           "labelEn": "Sweep B2B Net-15 receivables & queue VietQR reminders",
           "enabled": true,
-          "lastRunDate": "2026-12-23",
-          "lastRunAt": "2026-12-23T10:16:17.026Z",
-          "runCount": 1
+          "lastRunDate": "2026-12-25",
+          "lastRunAt": "2026-12-25T13:05:21.247Z",
+          "runCount": 2
         },
         {
           "id": "care_evergreen_2000",
@@ -161,9 +196,9 @@
           "labelVi": "Gửi chăm sóc +3 ngày xin đánh giá 5 sao & Tái chế bài Evergreen",
           "labelEn": "Dispatch +3d post-delivery review loop & recycle Evergreen posts",
           "enabled": true,
-          "lastRunDate": "2026-12-23",
-          "lastRunAt": "2026-12-23T13:02:14.090Z",
-          "runCount": 1
+          "lastRunDate": "2026-12-25",
+          "lastRunAt": "2026-12-25T13:05:21.247Z",
+          "runCount": 2
         }
       ]
     }

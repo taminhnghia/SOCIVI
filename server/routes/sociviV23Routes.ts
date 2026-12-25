@@ -74,7 +74,7 @@ sociviV23Router.get("/catalog/summary", (_req, res) => {
   const providerBundle = listAllSocialProvidersWithExtended(defaultSocialHubService.getProviderCatalog());
   const categories = Array.from(new Set(WORKFLOW_TEMPLATES.map((t) => t.category)));
   res.json({
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     billingEnabled: false,
     counts: {
       aiAgents: SOCIVI_AI_AGENTS.length,

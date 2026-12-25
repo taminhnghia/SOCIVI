@@ -17,8 +17,17 @@ import type {
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-const GRAPH_API_VERSION = "v21.0";
-const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
+export function getMetaGraphApiVersion(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = (env.META_GRAPH_API_VERSION || "v21.0").trim();
+  return /^v\d+\.\d+$/.test(raw) ? raw : "v21.0";
+}
+
+export function getMetaGraphApiBase(env: NodeJS.ProcessEnv = process.env): string {
+  return `https://graph.facebook.com/${getMetaGraphApiVersion(env)}`;
+}
+
+const GRAPH_API_VERSION = getMetaGraphApiVersion();
+const GRAPH_API_BASE = getMetaGraphApiBase();
 
 function classifyMetaError(httpStatus: number, errorCode?: number, errorMessage?: string): {
   status: SocialConnectionStatus;
@@ -112,7 +121,8 @@ export class FacebookPagesProvider implements SocialProvider {
     }
 
     try {
-      const url = `${GRAPH_API_BASE}/${encodeURIComponent(account.externalAccountId)}?fields=id,name&access_token=${encodeURIComponent(account.accessToken)}`;
+      const apiBase = getMetaGraphApiBase(_env);
+      const url = `${apiBase}/${encodeURIComponent(account.externalAccountId)}?fields=id,name&access_token=${encodeURIComponent(account.accessToken)}`;
       const res = await this.fetchFn(url, { method: "GET", signal: AbortSignal.timeout(10_000) });
       const data = (await res.json().catch(() => ({}))) as {
         id?: string;
@@ -208,16 +218,23 @@ export class FacebookPagesProvider implements SocialProvider {
       };
     }
 
+    const apiBase = getMetaGraphApiBase(_env);
     const isPhoto = input.mediaType === "image" && Boolean(input.mediaUrl);
+    const isVideo = (input.mediaType === "video" || input.mediaType === "short_video") && Boolean(input.mediaUrl);
     const endpoint = isPhoto
-      ? `${GRAPH_API_BASE}/${encodeURIComponent(input.account.externalAccountId)}/photos`
-      : `${GRAPH_API_BASE}/${encodeURIComponent(input.account.externalAccountId)}/feed`;
+      ? `${apiBase}/${encodeURIComponent(input.account.externalAccountId)}/photos`
+      : isVideo
+        ? `${apiBase}/${encodeURIComponent(input.account.externalAccountId)}/videos`
+        : `${apiBase}/${encodeURIComponent(input.account.externalAccountId)}/feed`;
 
     const params = new URLSearchParams();
     params.set("access_token", input.account.accessToken);
     if (isPhoto && input.mediaUrl) {
       params.set("url", input.mediaUrl);
       params.set("caption", input.content);
+    } else if (isVideo && input.mediaUrl) {
+      params.set("file_url", input.mediaUrl);
+      params.set("description", input.content);
     } else {
       params.set("message", input.content);
       if (input.mediaUrl) params.set("link", input.mediaUrl);

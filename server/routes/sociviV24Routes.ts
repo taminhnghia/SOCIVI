@@ -83,7 +83,7 @@ sociviV24Router.get("/data-health", (req, res) => {
   }
 
   res.json({
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     billingEnabled: false,
     workspaceId: ws,
     checkedAt: new Date().toISOString(),
@@ -187,7 +187,7 @@ sociviV24Router.get("/command-center/summary", (req, res) => {
   ).length;
 
   res.json({
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     workspaceId: ws,
     brandId,
     window: windowKey,

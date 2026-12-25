@@ -183,3 +183,56 @@ export function requireInternalWorkerAuth(options: { requireReplayHeaders?: bool
 export function resetWorkerNonceCacheForTest(): void {
   seenWorkerNonces.clear();
 }
+
+export interface DurableNonceStore {
+  get(
+    workspaceId: string,
+    collection: "idempotencyRecords",
+    id: string,
+  ): Promise<Record<string, unknown> | null>;
+  put(
+    workspaceId: string,
+    collection: "idempotencyRecords",
+    record: { id: string; workspaceId: string; expiresAtMs: number; createdBy: string },
+  ): Promise<unknown>;
+}
+
+/**
+ * MP135: Durable replay protection across multiple serverless instances.
+ * Persists consumed nonces inside workspace-scoped `idempotencyRecords`.
+ */
+export async function verifyAndConsumeDurableWorkerNonce(input: {
+  store: DurableNonceStore;
+  workspaceId: string;
+  nonce: string;
+  workerPrincipal: string;
+  ttlMs?: number;
+  nowMs?: number;
+}): Promise<{ ok: true } | { ok: false; code: string; error: string }> {
+  const nowMs = input.nowMs ?? Date.now();
+  const ttlMs = input.ttlMs ?? 10 * 60_000;
+  if (!/^[a-zA-Z0-9._:-]{8,128}$/.test(input.nonce || "")) {
+    return {
+      ok: false,
+      code: "WORKER_NONCE_INVALID",
+      error: "Invalid nonce format for durable replay guard.",
+    };
+  }
+  const key = `wnonce_${crypto.createHash("sha256").update(input.nonce).digest("hex").slice(0, 32)}`;
+  const existing = await input.store.get(input.workspaceId, "idempotencyRecords", key);
+  const expiresAtMs = existing && typeof existing.expiresAtMs === "number" ? existing.expiresAtMs : 0;
+  if (existing && expiresAtMs > nowMs) {
+    return {
+      ok: false,
+      code: "WORKER_REPLAY_DETECTED_DURABLE",
+      error: "Replayed internal worker nonce rejected by durable multi-instance store.",
+    };
+  }
+  await input.store.put(input.workspaceId, "idempotencyRecords", {
+    id: key,
+    workspaceId: input.workspaceId,
+    expiresAtMs: nowMs + ttlMs,
+    createdBy: input.workerPrincipal,
+  });
+  return { ok: true };
+}

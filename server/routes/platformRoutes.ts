@@ -72,7 +72,7 @@ platformRouter.get("/diagnostics", (req, res) => {
   if (!ws) return;
   const bucket = defaultPlatformStore.ensureWorkspace(ws);
   res.json({
-    version: "2.10.0-rc.1",
+    version: "2.11.0-rc.1",
     product: "SOCIVI AI Social Automation OS",
     tagline: "Create. Automate. Publish. Convert.",
     workspaceId: ws,
