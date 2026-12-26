@@ -28,8 +28,19 @@ import {
   type V210UploadTicket,
 } from "./sociviV210Service";
 import { detectFileSignature } from "./mediaStorageAdapters";
+import {
+  META_MIN_SCOPES,
+  classifyPublishErrorDomain,
+  evaluatePostReadback,
+  orderAssetsForProvider,
+  type CustomerZeroVerificationStatus,
+  type MediaOrderingPolicyId,
+  type OrderedMediaAssetManifest,
+  type PublishErrorDomain,
+} from "./customerZeroService";
+import { enqueueSheetWritebackOnly } from "./googleWorkspaceSyncService";
 
-export const V211_VERSION = "2.11.0-rc.1" as const;
+export const V211_VERSION = "2.12.0-rc.1" as const;
 
 export type V211StatusCategory =
   | "NOT_CONFIGURED"
@@ -317,18 +328,110 @@ async function updateProviderHealth(
   });
 }
 
+export interface CanonicalMediaBinaryLoader {
+  (asset: OrderedMediaAssetManifest): Promise<
+    { ok: true; bytes: Uint8Array; mimeType: string; filename: string } | { ok: false; error: string }
+  >;
+}
+
 /**
- * MP133: Injects trusted server-side provider publishing adapter into the scheduler tick.
- * - Rejects demo/seed content in live publishing queues.
- * - Enforces content approval & account ownership inside the workspace.
- * - Calls real Meta Graph API (never trusts worker auth alone or arbitrary IDs).
- * - Posts optional first comment and retrieves permalink when supported.
+ * GET-only reconciliation against Meta Graph API published posts for a Page.
+ * Scans by contentCode/hash/caption snippet with cursor; NEVER triggers any POST mutation.
+ * Fails closed if the Page feed cannot be read.
+ */
+export async function reconcileFacebookPagePostGetOnly(input: {
+  pageId: string;
+  accessToken: string;
+  contentCode: string;
+  captionSnippet?: string;
+  maxPages?: number;
+  fetchFn?: FetchLike;
+  env?: NodeJS.ProcessEnv;
+}): Promise<
+  | {
+      ok: true;
+      found: boolean;
+      matchedPostId: string | null;
+      permalink: string | null;
+      createdTime: string | null;
+    }
+  | { ok: false; errorDomain: PublishErrorDomain; code: string; error: string }
+> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const apiBase = getMetaGraphApiBase(input.env ?? process.env);
+  const codeLower = input.contentCode.trim().toLowerCase();
+  const snipLower = (input.captionSnippet || "").trim().slice(0, 60).toLowerCase();
+  const maxPages = Math.max(1, Math.min(5, input.maxPages ?? 3));
+
+  let nextUrl: string | null =
+    `${apiBase}/${encodeURIComponent(input.pageId)}/published_posts?fields=id,message,permalink_url,created_time,from&limit=25&access_token=${encodeURIComponent(input.accessToken)}`;
+
+  try {
+    for (let p = 0; p < maxPages && nextUrl; p += 1) {
+      const res = await fetchFn(nextUrl, { method: "GET", signal: AbortSignal.timeout(10_000) });
+      const data = (await res.json().catch(() => ({}))) as {
+        data?: Array<{ id?: string; message?: string; permalink_url?: string; created_time?: string; from?: { id?: string } }>;
+        paging?: { next?: string };
+        error?: { code?: number; message?: string };
+      };
+      if (!res.ok || data.error) {
+        const cls = classifyPublishErrorDomain({
+          httpStatus: res.status,
+          metaErrorCode: data.error?.code,
+          message: data.error?.message,
+          stage: "readback",
+        });
+        return { ok: false, errorDomain: cls.domain, code: cls.code, error: cls.messageEn };
+      }
+
+      for (const post of data.data ?? []) {
+        if (post.from?.id && post.from.id !== input.pageId) continue;
+        const msg = String(post.message || "").toLowerCase();
+        if ((codeLower && msg.includes(codeLower)) || (snipLower && snipLower.length >= 16 && msg.includes(snipLower))) {
+          return {
+            ok: true,
+            found: true,
+            matchedPostId: String(post.id || ""),
+            permalink: post.permalink_url || null,
+            createdTime: post.created_time || null,
+          };
+        }
+      }
+      nextUrl = data.paging?.next || null;
+    }
+    return { ok: true, found: false, matchedPostId: null, permalink: null, createdTime: null };
+  } catch (err) {
+    return {
+      ok: false,
+      errorDomain: "verification",
+      code: "RECONCILE_READ_FAILED",
+      error: err instanceof Error ? err.message : "Failed to read Page published_posts during reconciliation.",
+    };
+  }
+}
+
+/**
+ * MP133 / MP171–MP185: Canonical Trusted Provider Publisher for Scheduler Runtime.
+ * - Rejects demo/seed content, unapproved content, unverified Pages, missing minimal scopes.
+ * - Supports TEXT, MULTI_IMAGE (private binary upload published=false, durable ID persistence,
+ *   EXACTLY ONE POST /feed with versioned attached_media policy), and VIDEO/REEL capability check.
+ * - NEVER falls back photo/video posts to text-only.
+ * - Enforces mandatory GET readback verification before returning PUBLISHED_VERIFIED.
+ * - Never blind-retries after timeout/lost ack/5xx/200 missing ID (returns outcome: "uncertain").
+ * - Never auto-deletes, never reposts, never forces auto first-comment.
+ * - Sheet write-back errors enqueue write-back-only retries (NEVER repost).
  */
 export function createCanonicalProviderPublisher(options: {
   workspaceId: string;
   store?: V29DurableEnterpriseStore;
   fetchFn?: FetchLike;
   env?: NodeJS.ProcessEnv;
+  loadMediaBytes?: CanonicalMediaBinaryLoader;
+  orderingPolicyId?: MediaOrderingPolicyId;
+  visualOrderVerified?: boolean;
+  sheetWriteback?: { sheetId: string; sheetRange?: string; writeFn?: (payload: { postId: string; permalink: string; actualTime: string; contentCode: string }) => Promise<{ ok: boolean; error?: string }> };
+  mediaManifestByContentId?: (contentId: string) => Promise<OrderedMediaAssetManifest[]> | OrderedMediaAssetManifest[];
+  enableFirstComment?: boolean;
 }) {
   const store = options.store ?? defaultV29Store;
   const fetchFn = options.fetchFn ?? fetch;
@@ -337,29 +440,72 @@ export function createCanonicalProviderPublisher(options: {
   return async (
     job: V29PublishJobRecord,
   ): Promise<
-    | { outcome: "published"; externalPostId: string; permalink?: string }
-    | { outcome: "uncertain"; error: string }
-    | { outcome: "failed"; error: string; rateLimitResetSeconds?: number }
+    | {
+        outcome: "published";
+        externalPostId: string;
+        permalink?: string;
+        verificationStatus?: CustomerZeroVerificationStatus;
+        uploadedMediaIds?: string[];
+        sheetWritebackPending?: boolean;
+      }
+    | {
+        outcome: "uncertain";
+        error: string;
+        errorDomain?: PublishErrorDomain;
+        verificationStatus?: CustomerZeroVerificationStatus;
+        externalPostId?: string;
+        uploadedMediaIds?: string[];
+      }
+    | {
+        outcome: "failed";
+        error: string;
+        errorDomain?: PublishErrorDomain;
+        rateLimitResetSeconds?: number;
+      }
   > => {
     const bucket = defaultPlatformStore.ensureWorkspace(options.workspaceId);
     const item = bucket.contentItems.find((c) => c.id === job.contentId);
     if (!item) {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "CONTENT_NOT_FOUND" }, store);
-      return { outcome: "failed", error: "Content item not found in workspace." };
+      return { outcome: "failed", error: "Content item not found in workspace.", errorDomain: "publish" };
     }
     if (isDemoContentItem(item)) {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "DEMO_CONTENT_BLOCKED" }, store);
-      return { outcome: "failed", error: "DEMO_CONTENT_BLOCKED: Demo/seed content cannot execute live publishing." };
+      return {
+        outcome: "failed",
+        error: "DEMO_CONTENT_BLOCKED: Demo/seed content cannot execute live publishing.",
+        errorDomain: "publish",
+      };
     }
     if (item.approvalStatus !== "approved") {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "APPROVAL_REQUIRED" }, store);
-      return { outcome: "failed", error: "APPROVAL_REQUIRED: Unapproved content cannot be published live." };
+      return {
+        outcome: "failed",
+        error: "APPROVAL_REQUIRED: Unapproved content cannot be published live.",
+        errorDomain: "publish",
+      };
     }
 
     const acct = await store.get<V29SocialAccountRecord>(options.workspaceId, "socialAccounts", job.accountId);
     if (!acct || acct.workspaceId !== options.workspaceId || acct.status !== "CONNECTED" || !acct.verifiedByProvider) {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "ACCOUNT_NOT_VERIFIED" }, store);
-      return { outcome: "failed", error: "ACCOUNT_NOT_VERIFIED: Account missing, unverified, or not owned by workspace." };
+      return {
+        outcome: "failed",
+        error: "ACCOUNT_NOT_VERIFIED: Account missing, unverified, or not owned by workspace.",
+        errorDomain: "connection",
+      };
+    }
+
+    if (job.providerId === "facebook_pages") {
+      const missingScopes = META_MIN_SCOPES.filter((s) => !acct.grantedScopes.includes(s));
+      if (missingScopes.length > 0) {
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "MISSING_MIN_SCOPES" }, store);
+        return {
+          outcome: "failed",
+          error: `PERMISSION_REQUIRED: Missing minimal Meta scopes (${missingScopes.join(", ")}).`,
+          errorDomain: "connection",
+        };
+      }
     }
 
     const cred = await store.get<V29StoredRecord & { accessEnvelope?: string; revoked?: boolean }>(
@@ -369,7 +515,11 @@ export function createCanonicalProviderPublisher(options: {
     );
     if (!cred || cred.revoked || !cred.accessEnvelope) {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "CREDENTIAL_MISSING_OR_REVOKED" }, store);
-      return { outcome: "failed", error: "CREDENTIAL_MISSING_OR_REVOKED: Reconnect account via OAuth." };
+      return {
+        outcome: "failed",
+        error: "CREDENTIAL_MISSING_OR_REVOKED: Reconnect account via OAuth.",
+        errorDomain: "connection",
+      };
     }
 
     let accessToken = "";
@@ -377,25 +527,141 @@ export function createCanonicalProviderPublisher(options: {
       accessToken = decryptCredentialVersioned(cred.accessEnvelope, env);
     } catch {
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "CREDENTIAL_DECRYPT_FAILED" }, store);
-      return { outcome: "failed", error: "CREDENTIAL_DECRYPT_FAILED: Verify SOCIVI_TOKEN_ENCRYPTION_KEY." };
+      return {
+        outcome: "failed",
+        error: "CREDENTIAL_DECRYPT_FAILED: Verify SOCIVI_TOKEN_ENCRYPTION_KEY.",
+        errorDomain: "connection",
+      };
     }
 
-    const apiBase = getMetaGraphApiBase(env);
     if (job.providerId !== "facebook_pages") {
       const reg = defaultSocialProviderRegistry.get(job.providerId as never);
       const msg = reg
         ? `PROVIDER_NOT_LIVE_VERIFIED: ${reg.metadata.displayName} live publishing adapter requires provider app review.`
         : `PROVIDER_UNAVAILABLE: Unsupported provider ${job.providerId}.`;
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
-      return { outcome: "failed", error: msg };
+      return { outcome: "failed", error: msg, errorDomain: "connection" };
     }
 
+    const apiBase = getMetaGraphApiBase(env);
+    // Preserve exact VI–EN caption verbatim when both are present
+    const fullCaption = [item.captionVi?.trim(), item.captionEn?.trim()].filter(Boolean).join("\n\n") || item.title || "";
+    const manifestAssets = options.mediaManifestByContentId
+      ? await options.mediaManifestByContentId(item.id)
+      : [];
+
+    const hasExpectedMedia = (item.mediaFilenames ?? []).length > 0 || manifestAssets.length > 0;
+    const isVideoPost = manifestAssets.some((a) => a.mediaKind === "video");
+
+    // Never silently downgrade media posts to text-only
+    if (isVideoPost) {
+      const msg = "MANUAL_PACKAGE_REQUIRED: Video/Reel live publishing requires verified Reels upload session & QC approval.";
+      await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
+      return { outcome: "failed", error: msg, errorDomain: "publish" };
+    }
+    if (hasExpectedMedia && manifestAssets.length === 0) {
+      const msg = "HOLD_MISSING_MEDIA_MANIFEST: Media filenames specified but verified binary manifest is empty; refusing text-only fallback.";
+      await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
+      return { outcome: "failed", error: msg, errorDomain: "publish" };
+    }
+
+    // Durable checkpoint for uploaded unpublished photo IDs (survives crash before /feed dispatch)
+    const checkpointId = `upload_ckpt_${job.jobId}`;
+    const existingCkpt = await store.get<V29StoredRecord & { photoIdsByOrder: Record<number, string> }>(
+      options.workspaceId,
+      "auditEvents",
+      checkpointId,
+    );
+    const photoIdsByOrder: Record<number, string> = { ...(existingCkpt?.photoIdsByOrder ?? {}) };
+    const uploadedMediaIds: string[] = [];
+
+    if (manifestAssets.length > 0) {
+      if (!options.loadMediaBytes) {
+        const msg = "MEDIA_LOADER_NOT_CONFIGURED: Private server-side media reader required for multi-photo upload.";
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
+        return { outcome: "failed", error: msg, errorDomain: "publish" };
+      }
+
+      const ordered = orderAssetsForProvider(manifestAssets, options.orderingPolicyId ?? "standard_01_02_03");
+      for (const asset of ordered.uploadSequence) {
+        if (photoIdsByOrder[asset.orderIndex]) {
+          continue; // Already uploaded & persisted before crash recovery
+        }
+        const loaded = await options.loadMediaBytes(asset);
+        if (!loaded.ok) {
+          const msg = `MEDIA_READ_FAILED (${String(asset.orderIndex).padStart(2, "0")}): ${loaded.error}`;
+          await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
+          return { outcome: "failed", error: msg, errorDomain: "publish" };
+        }
+
+        const form = new FormData();
+        form.set("published", "false");
+        form.set("access_token", accessToken);
+        const safeBytes = new Uint8Array(loaded.bytes.byteLength);
+        safeBytes.set(loaded.bytes);
+        form.set("source", new Blob([safeBytes], { type: loaded.mimeType }), loaded.filename);
+
+        try {
+          const upRes = await fetchFn(`${apiBase}/${encodeURIComponent(acct.externalAccountId)}/photos`, {
+            method: "POST",
+            body: form,
+            signal: AbortSignal.timeout(20_000),
+          });
+          const upJson = (await upRes.json().catch(() => ({}))) as { id?: string; error?: { code?: number; message?: string } };
+          if (!upRes.ok || upJson.error || !upJson.id) {
+            const cls = classifyPublishErrorDomain({
+              httpStatus: upRes.status,
+              metaErrorCode: upJson.error?.code,
+              message: upJson.error?.message || `Photo upload HTTP ${upRes.status}`,
+              stage: "upload",
+            });
+            if (cls.domain === "connection") {
+              await store.put<V29SocialAccountRecord>(options.workspaceId, "socialAccounts", {
+                ...acct,
+                status: cls.code === "TOKEN_EXPIRED_OR_REVOKED" ? "TOKEN_EXPIRED" : "PERMISSION_REQUIRED",
+                lastError: cls.messageEn,
+                lastHealthCheckAt: new Date().toISOString(),
+              });
+            }
+            await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: cls.code }, store);
+            return { outcome: "failed", error: cls.messageEn, errorDomain: cls.domain };
+          }
+          photoIdsByOrder[asset.orderIndex] = String(upJson.id);
+          await store.put(options.workspaceId, "auditEvents", {
+            id: checkpointId,
+            workspaceId: options.workspaceId,
+            photoIdsByOrder: { ...photoIdsByOrder },
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Network error during photo upload.";
+          await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
+          return { outcome: "uncertain", error: msg, errorDomain: "publish", uploadedMediaIds: Object.values(photoIdsByOrder) };
+        }
+      }
+
+      // Build attached_media strictly per versioned policy
+      for (const asset of ordered.attachedMediaSequence) {
+        const pid = photoIdsByOrder[asset.orderIndex];
+        if (!pid) {
+          return {
+            outcome: "failed",
+            error: `Missing uploaded photo ID for slot ${String(asset.orderIndex).padStart(2, "0")}.`,
+            errorDomain: "publish",
+          };
+        }
+        uploadedMediaIds.push(pid);
+      }
+    }
+
+    // Issue EXACTLY ONE POST /{pageId}/feed
     try {
-      const bodyText = item.captionVi || item.title || "";
       const params = new URLSearchParams();
       params.set("access_token", accessToken);
-      params.set("message", bodyText);
+      params.set("message", fullCaption);
       if (job.utmUrl) params.set("link", job.utmUrl);
+      uploadedMediaIds.forEach((pid, idx) => {
+        params.set(`attached_media[${idx}]`, JSON.stringify({ media_fbid: pid }));
+      });
 
       const res = await fetchFn(`${apiBase}/${encodeURIComponent(acct.externalAccountId)}/feed`, {
         method: "POST",
@@ -407,7 +673,24 @@ export function createCanonicalProviderPublisher(options: {
       if (res.status === 429) {
         const retryAfter = Number(res.headers.get("retry-after") || 300);
         await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "META_RATE_LIMIT" }, store);
-        return { outcome: "failed", error: "Meta API rate limit hit.", rateLimitResetSeconds: Math.max(60, retryAfter) };
+        return {
+          outcome: "failed",
+          error: "Meta API rate limit hit.",
+          errorDomain: "publish",
+          rateLimitResetSeconds: Math.max(60, retryAfter),
+        };
+      }
+
+      if (res.status >= 500) {
+        const cls = classifyPublishErrorDomain({ httpStatus: res.status, stage: "feed" });
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: cls.code }, store);
+        return {
+          outcome: "uncertain",
+          error: cls.messageEn,
+          errorDomain: "publish",
+          verificationStatus: "CONFIRMATION_PENDING",
+          uploadedMediaIds,
+        };
       }
 
       const json = (await res.json().catch(() => ({}))) as {
@@ -416,58 +699,189 @@ export function createCanonicalProviderPublisher(options: {
         error?: { code?: number; message?: string };
       };
       if (!res.ok || json.error) {
-        const errText = json.error?.message || `Meta Graph API HTTP ${res.status}`;
-        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: errText }, store);
-        return { outcome: "failed", error: errText };
+        const cls = classifyPublishErrorDomain({
+          httpStatus: res.status,
+          metaErrorCode: json.error?.code,
+          message: json.error?.message || `Meta Graph API HTTP ${res.status}`,
+          stage: "feed",
+        });
+        if (cls.domain === "connection") {
+          await store.put<V29SocialAccountRecord>(options.workspaceId, "socialAccounts", {
+            ...acct,
+            status: cls.code === "TOKEN_EXPIRED_OR_REVOKED" ? "TOKEN_EXPIRED" : "PERMISSION_REQUIRED",
+            lastError: cls.messageEn,
+            lastHealthCheckAt: new Date().toISOString(),
+          });
+        }
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: cls.code }, store);
+        return { outcome: "failed", error: cls.messageEn, errorDomain: cls.domain };
       }
 
       const externalPostId = String(json.post_id || json.id || "").trim();
       if (!externalPostId) {
-        return { outcome: "uncertain", error: "Meta responded 200 without returning post ID; manual reconciliation required." };
+        return {
+          outcome: "uncertain",
+          error: "Meta responded 200 without returning post ID; manual GET-only reconciliation required.",
+          errorDomain: "verification",
+          verificationStatus: "CONFIRMATION_PENDING",
+          uploadedMediaIds,
+        };
       }
 
-      // Optional permalink retrieval
+      // Mandatory GET-only readback verification
       let permalink: string | undefined;
+      let returnedFromPageId: string | undefined;
+      let returnedPostId: string | undefined;
+      let returnedCaption: string | undefined;
+      let isPublished: boolean | undefined;
+      let returnedAttachmentCount: number | undefined;
+      let readbackOk = false;
+
       try {
         const pRes = await fetchFn(
-          `${apiBase}/${encodeURIComponent(externalPostId)}?fields=permalink_url&access_token=${encodeURIComponent(accessToken)}`,
-          { method: "GET", signal: AbortSignal.timeout(8_000) },
+          `${apiBase}/${encodeURIComponent(externalPostId)}?fields=id,permalink_url,message,is_published,from,attachments{subattachments,media_type}&access_token=${encodeURIComponent(accessToken)}`,
+          { method: "GET", signal: AbortSignal.timeout(10_000) },
         );
         if (pRes.ok) {
-          const pJson = (await pRes.json().catch(() => ({}))) as { permalink_url?: string };
+          const pJson = (await pRes.json().catch(() => ({}))) as {
+            id?: string;
+            permalink_url?: string;
+            message?: string;
+            is_published?: boolean;
+            from?: { id?: string };
+            attachments?: { data?: Array<{ subattachments?: { data?: unknown[] } }> };
+          };
+          returnedPostId = pJson.id;
+          returnedFromPageId = pJson.from?.id;
+          returnedCaption = pJson.message;
+          isPublished = pJson.is_published;
           if (typeof pJson.permalink_url === "string") permalink = pJson.permalink_url;
+          const firstAtt = pJson.attachments?.data?.[0];
+          const subCount = firstAtt?.subattachments?.data?.length;
+          returnedAttachmentCount = typeof subCount === "number" ? subCount : pJson.attachments?.data?.length ?? 0;
+          readbackOk = true;
         }
       } catch {
-        // Non-fatal permalink enrichment
+        readbackOk = false;
       }
 
-      // Optional first comment if configured
-      const firstComment = await store.get<V29StoredRecord & { text?: string }>(
-        options.workspaceId,
-        "firstComments",
-        job.contentId,
-      );
-      if (firstComment?.text) {
-        try {
-          const cParams = new URLSearchParams({ access_token: accessToken, message: firstComment.text });
-          await fetchFn(`${apiBase}/${encodeURIComponent(externalPostId)}/comments`, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: cParams.toString(),
-            signal: AbortSignal.timeout(8_000),
+      if (!readbackOk) {
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: "READBACK_UNAVAILABLE" }, store);
+        return {
+          outcome: "uncertain",
+          error: "Post created but mandatory GET readback failed; do NOT repost.",
+          errorDomain: "verification",
+          verificationStatus: "NEEDS_RECONCILIATION",
+          externalPostId,
+          uploadedMediaIds,
+        };
+      }
+
+      const evalRes = evaluatePostReadback({
+        expectedPageId: acct.externalAccountId,
+        returnedFromPageId,
+        expectedPostId: externalPostId,
+        returnedPostId,
+        isPublished,
+        expectedCaption: fullCaption,
+        returnedCaption,
+        expectedAttachmentCount: uploadedMediaIds.length,
+        returnedAttachmentCount,
+        visualOrderVerified: Boolean(options.visualOrderVerified),
+      });
+
+      // Sheet write-back (if configured): failure enqueues write-back retry ONLY, NEVER reposts!
+      let sheetWritebackPending = false;
+      const actualTime = new Date().toISOString();
+      if (options.sheetWriteback && evalRes.status !== "NEEDS_RECONCILIATION") {
+        let wbOk = false;
+        let wbErr: string | null = null;
+        if (options.sheetWriteback.writeFn) {
+          const wbRes = await options.sheetWriteback.writeFn({
+            postId: externalPostId,
+            permalink: permalink || "",
+            actualTime,
+            contentCode: item.contentCode,
           });
-        } catch {
-          // Recorded via audit without failing already-verified post publication
+          wbOk = wbRes.ok;
+          wbErr = wbRes.error ?? null;
         }
+        if (!wbOk) {
+          sheetWritebackPending = true;
+          await enqueueSheetWritebackOnly(
+            {
+              workspaceId: options.workspaceId,
+              jobId: job.jobId,
+              contentCode: item.contentCode,
+              sheetId: options.sheetWriteback.sheetId,
+              sheetRange: options.sheetWriteback.sheetRange,
+              externalPostId,
+              permalink: permalink || "",
+              actualPublishedAt: actualTime,
+              lastError: wbErr || "Sheet write-back deferred",
+            },
+            store,
+          );
+        }
+      }
+
+      // First comment only when explicitly opted in (no silent auto-commenting)
+      if (options.enableFirstComment === true && evalRes.verified) {
+        const firstComment = await store.get<V29StoredRecord & { text?: string }>(
+          options.workspaceId,
+          "firstComments",
+          job.contentId,
+        );
+        if (firstComment?.text) {
+          try {
+            const cParams = new URLSearchParams({ access_token: accessToken, message: firstComment.text });
+            await fetchFn(`${apiBase}/${encodeURIComponent(externalPostId)}/comments`, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: cParams.toString(),
+              signal: AbortSignal.timeout(8_000),
+            });
+          } catch {
+            // Non-fatal
+          }
+        }
+      }
+
+      if (!evalRes.verified) {
+        await updateProviderHealth(options.workspaceId, job.providerId, { ok: true }, store);
+        return {
+          outcome: "uncertain",
+          error:
+            evalRes.status === "NEEDS_VISUAL_REVIEW"
+              ? "Post published and read back, but multi-photo visual order awaits human review (NEEDS_VISUAL_REVIEW)."
+              : `Readback verification mismatch: ${evalRes.issues.join(", ")}`,
+          errorDomain: "verification",
+          verificationStatus: evalRes.status,
+          externalPostId,
+          uploadedMediaIds,
+        };
       }
 
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: true }, store);
-      return { outcome: "published", externalPostId, permalink };
+      return {
+        outcome: "published",
+        externalPostId,
+        permalink,
+        verificationStatus: "PUBLISHED_VERIFIED",
+        uploadedMediaIds,
+        sheetWritebackPending,
+      };
     } catch (err) {
       // Network timeout/reset after issuing POST MUST halt in confirmation_pending (no blind retry)
       const msg = err instanceof Error ? err.message : "Network reset during Meta publish.";
       await updateProviderHealth(options.workspaceId, job.providerId, { ok: false, error: msg }, store);
-      return { outcome: "uncertain", error: msg };
+      return {
+        outcome: "uncertain",
+        error: msg,
+        errorDomain: "publish",
+        verificationStatus: "CONFIRMATION_PENDING",
+        uploadedMediaIds,
+      };
     }
   };
 }

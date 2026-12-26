@@ -80,6 +80,8 @@ import { sociviV28Router } from "./sociviV28Routes";
 import { sociviV29Router } from "./sociviV29Routes";
 import { sociviV210Router } from "./sociviV210Routes";
 import { sociviV211Router } from "./sociviV211Routes";
+import { sociviV212Router } from "./sociviV212Routes";
+import { customerZeroRouter } from "./customerZeroRoutes";
 import { createRateLimiter } from "../middleware/workspaceGuard";
 
 export const sociviRouter = express.Router();
@@ -104,6 +106,10 @@ sociviRouter.use("/v29", sociviV29Router);
 sociviRouter.use("/v210", sociviV210Router);
 // Mount V2.11 Live Integration & Operational Excellence routes under /api/socivi/v211
 sociviRouter.use("/v211", sociviV211Router);
+// Mount V2.12 Internal Production Ready routes under /api/socivi/v212
+sociviRouter.use("/v212", sociviV212Router);
+// Mount V2.12 Customer Zero (MP171–MP185) routes under /api/socivi/customer-zero
+sociviRouter.use("/customer-zero", customerZeroRouter);
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
@@ -117,7 +123,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI Unified Social & Content OS",
-    version: "2.11.0-rc.1",
+    version: "2.12.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -357,7 +363,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.11.0-rc.1",
+    version: "2.12.0-rc.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,

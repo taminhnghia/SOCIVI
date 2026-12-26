@@ -126,9 +126,9 @@ export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = 
             value={tab}
             onChange={setTab}
             options={[
-              { id: "go-live", label: "Go-Live Center" },
-              { id: "preferences", label: lang === "vi" ? "Tùy chọn & Rollout" : "Preferences" },
-              { id: "security", label: lang === "vi" ? "Bảo mật & Sao lưu" : "Security & Backups" },
+              { id: "go-live", label: lang === "vi" ? "Trung tâm sẵn sàng" : "Go-Live Center" },
+              { id: "preferences", label: lang === "vi" ? "Tùy chọn giao diện" : "Preferences" },
+              { id: "security", label: lang === "vi" ? "Bảo mật và sao lưu" : "Security & Backups" },
             ]}
           />
         }
@@ -236,7 +236,7 @@ export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = 
                         <V2StatusText label="BILLING_DISABLED" tone="success" />
                       </td>
                       <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
-                        version={sysHealth?.version || "2.11.0-rc.1"} · defaultUI=classic (/)
+                        version={sysHealth?.version || "2.12.0-rc.1"} · defaultUI=classic (/)
                       </td>
                     </tr>
                   </tbody>
@@ -261,7 +261,7 @@ export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = 
                 {darkMode ? (lang === "vi" ? "Chuyển sang sáng" : "Switch to Light") : lang === "vi" ? "Chuyển sang tối" : "Switch to Dark"}
               </button>
               <button type="button" onClick={onToggleLang} className={v2BtnSecondary}>
-                {lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+                {lang === "vi" ? "Chuyển sang English" : "Switch to Vietnamese"}
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t v2-hairline pt-4">

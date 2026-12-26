@@ -357,6 +357,22 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
   const { lang, posts, fanpages, contacts, workspaceNamespace, darkMode, onNotify } = ctx;
   const [rangeDays, setRangeDays] = useState<"7" | "30" | "90" | "all">("30");
   const [providerInsight, setProviderInsight] = useState<{ status: string; detail: string } | null>(null);
+  const [attribution, setAttribution] = useState<{
+    generatedAt: string;
+    internalMetrics: { aiCallsCount: number; aiEstimatedCostUsd: number; mediaAssetTotal: number };
+    providerMetrics: { available: boolean; unavailableReason: string };
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/socivi/v212/analytics/attribution", {
+      headers: { "x-workspace-id": workspaceNamespace || "roar-coffee-pilot" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json) setAttribution(json);
+      })
+      .catch(() => {});
+  }, [workspaceNamespace]);
 
   useEffect(() => {
     const firstPageId = fanpages[0]?.id;
@@ -463,6 +479,33 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
     onNotify(lang === "vi" ? "Đã tải báo cáo JSON." : "Downloaded JSON report.");
   };
 
+  const exportPdf = async () => {
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text("SOCIVI Analytics Report (V2.12.0-rc.1)", 14, 18);
+      doc.setFontSize(10);
+      doc.text(`Workspace: ${workspaceNamespace || "default"}`, 14, 28);
+      doc.text(`Range: ${rangeDays === "all" ? "All dates" : `${rangeDays} days`}`, 14, 34);
+      doc.text(`Generated: ${new Date().toISOString()}`, 14, 40);
+      doc.text(`Internal Posts: ${currentPosts.length}`, 14, 52);
+      doc.text(`Published: ${currentPosts.filter((p) => p.status === "published").length}`, 14, 58);
+      doc.text(`Active Channels: ${fanpages.filter((f) => f.status === "active").length}/${fanpages.length}`, 14, 64);
+      doc.text(`CRM Contacts: ${contacts.length}`, 14, 70);
+      doc.text(
+        `AI Usage: ${attribution?.internalMetrics.aiCallsCount ?? 0} calls ($${(attribution?.internalMetrics.aiEstimatedCostUsd ?? 0).toFixed(4)})`,
+        14,
+        76,
+      );
+      doc.text("Provider API Metrics (Reach/Impressions/ROI): UNAVAILABLE without verified OAuth Insights.", 14, 88);
+      doc.save(`socivi-analytics-${rangeDays}d.pdf`);
+      onNotify(lang === "vi" ? "Đã tải báo cáo PDF." : "Downloaded PDF report.");
+    } catch {
+      onNotify(lang === "vi" ? "Không thể tạo tệp PDF." : "Could not generate PDF report.");
+    }
+  };
+
   const deltaText =
     previousCount === null
       ? lang === "vi"
@@ -475,16 +518,21 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
   return (
     <div className="space-y-6">
       <V2PageHeader
-        title={lang === "vi" ? "Phân tích & Báo cáo thực" : "Analytics & Reports"}
+        meta={
+          attribution
+            ? `${lang === "vi" ? "Cập nhật:" : "Freshness:"} ${new Date(attribution.generatedAt).toLocaleString(lang === "vi" ? "vi-VN" : "en-US")} · ${lang === "vi" ? "Nguồn: nội bộ" : "Source: internal"}`
+            : undefined
+        }
+        title={lang === "vi" ? "Phân tích và báo cáo thực" : "Analytics & Reports"}
         subtitle={
           lang === "vi"
-            ? "Tổng hợp từ dữ liệu bài viết nội bộ. Các chỉ số nền tảng chưa xác minh sẽ hiển thị rõ là Không khả dụng."
-            : "Internal workspace metrics derived from real records. Unverified provider metrics explicitly show Unavailable."
+            ? "Tách bạch dữ liệu nội bộ với số liệu API nền tảng. Chỉ số chưa xác minh luôn hiển thị rõ là chưa khả dụng."
+            : "Separates internal records from live provider API metrics. Unverified metrics explicitly display Unavailable."
         }
         actions={
           <>
             <V2SegmentedTabs<"7" | "30" | "90" | "all">
-              ariaLabel="Date range"
+              ariaLabel={lang === "vi" ? "Khoảng thời gian" : "Date range"}
               value={rangeDays}
               onChange={setRangeDays}
               options={[
@@ -502,6 +550,10 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
               <Download className="h-3.5 w-3.5" />
               JSON
             </button>
+            <button type="button" onClick={() => void exportPdf()} className={v2BtnSecondary}>
+              <Download className="h-3.5 w-3.5" />
+              PDF
+            </button>
           </>
         }
       />
@@ -511,39 +563,38 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
           tone={providerInsight.status === "VERIFIED_LIVE" ? "success" : "info"}
           title={
             lang === "vi"
-              ? `Trạng thái số liệu nhà cung cấp: ${providerInsight.status}`
+              ? `Số liệu từ nền tảng: ${providerInsight.status}`
               : `Provider Insights Status: ${providerInsight.status}`
           }
           message={providerInsight.detail}
         />
       )}
 
-      {/* Real Internal Metrics + Explicit Unavailable External Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <V2StatCard
-          label={lang === "vi" ? "Tổng bài trong kỳ" : "Posts in range"}
+          label={lang === "vi" ? "Tổng bài trong kỳ (nội bộ)" : "Posts in range (internal)"}
           value={currentPosts.length}
           detail={deltaText}
           tone="accent"
         />
         <V2StatCard
-          label={lang === "vi" ? "Đã xuất bản" : "Published"}
+          label={lang === "vi" ? "Đã xuất bản (nội bộ)" : "Published (internal)"}
           value={currentPosts.filter((p) => p.status === "published").length}
-          detail={`${fanpages.filter((f) => f.status === "active").length}/${fanpages.length} ${lang === "vi" ? "kênh bật" : "active channels"}`}
+          detail={`${fanpages.filter((f) => f.status === "active").length}/${fanpages.length} ${lang === "vi" ? "kênh hoạt động" : "active channels"}`}
           tone="teal"
         />
         <V2StatCard
-          label={lang === "vi" ? "Khách hàng / Leads" : "CRM Contacts"}
-          value={contacts.length}
-          detail={lang === "vi" ? "Đồng bộ nội bộ" : "Synced internal records"}
+          label={lang === "vi" ? "Chi phí AI ước tính" : "AI Usage & Est. Cost"}
+          value={`$${(attribution?.internalMetrics.aiEstimatedCostUsd ?? 0).toFixed(2)}`}
+          detail={`${attribution?.internalMetrics.aiCallsCount ?? 0} ${lang === "vi" ? "lượt gọi" : "calls"} · ${contacts.length} ${lang === "vi" ? "khách hàng" : "leads"}`}
         />
         <V2StatCard
-          label={lang === "vi" ? "Reach / Impressions (Live)" : "Live Reach / Impressions"}
-          value={lang === "vi" ? "Không khả dụng" : "Unavailable"}
+          label={lang === "vi" ? "Lượt tiếp cận và chuyển đổi" : "Live Reach & ROI"}
+          value={lang === "vi" ? "Chưa khả dụng" : "Unavailable"}
           detail={
             lang === "vi"
-              ? "Cần xác minh Meta Insights OAuth"
-              : "Requires verified Meta Insights OAuth"
+              ? "Cần quyền Insights từ nền tảng"
+              : "Requires verified Insights OAuth"
           }
           tone="warning"
         />

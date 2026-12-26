@@ -1095,37 +1095,107 @@ export async function syncV29MasterDataWithRollback(
     brandId?: string;
     rows: Array<Record<string, unknown>>;
     dryRun?: boolean;
+    googleSheetsStatus?: "CONNECTED" | "CONFIGURATION_REQUIRED" | "PERMISSION_REQUIRED" | "ERROR";
+    expectedChannel?: string;
   },
   store: V29DurableEnterpriseStore = defaultV29Store,
 ) {
   const bucket = defaultPlatformStore.ensureWorkspace(input.workspaceId);
   const dryRun = input.dryRun !== false;
+  const tzDefault = bucket.settings.timezone || DEFAULT_VN_TIMEZONE;
   const createdIds: string[] = [];
   const previousVersions: Array<{ id: string; snapshot: ContentMasterItem }> = [];
+  const skippedProtected: Array<{ contentCode: string; reason: string }> = [];
+  const missingAssetsItems: Array<{ contentCode: string; missingFilenames: string[] }> = [];
   const errors: Array<{ row: number; reason: string }> = [];
+  const diff: Array<{ action: "create" | "update" | "skip_protected" | "hold_missing_assets"; contentCode: string; reason?: string }> = [];
   const seen = new Set<string>();
   const now = new Date().toISOString();
 
+  const mediaByFilename = new Map<string, string>();
+  for (const m of bucket.mediaAssets) {
+    mediaByFilename.set(m.filename.trim().toLowerCase(), m.assetId);
+  }
+
+  const parseScheduleUtc = (r: Record<string, unknown>, tz: string): string | null => {
+    const rawSched = String(r.scheduledAt ?? r.scheduled_at ?? r.scheduleUtc ?? r.publishAt ?? "").trim();
+    if (rawSched && !Number.isNaN(Date.parse(rawSched))) {
+      return new Date(Date.parse(rawSched)).toISOString();
+    }
+    const rawDate = String(r.date ?? r.publishDate ?? r.plannedDate ?? "").trim();
+    const rawTime = String(r.time ?? r.publishTime ?? r.plannedTime ?? "09:00").trim();
+    if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const offset = tz === "Asia/Ho_Chi_Minh" ? "+07:00" : "Z";
+      const hhmm = /^\d{2}:\d{2}/.test(rawTime) ? rawTime.slice(0, 5) : "09:00";
+      const parsed = Date.parse(`${rawDate}T${hhmm}:00${offset}`);
+      if (!Number.isNaN(parsed)) return new Date(parsed).toISOString();
+    }
+    return null;
+  };
+
+  const toList = (val: unknown): string[] => {
+    if (Array.isArray(val)) return val.map((x) => String(x).trim()).filter(Boolean);
+    if (typeof val === "string") return val.split(/[,\n;|]+/).map((s) => s.trim()).filter(Boolean);
+    return [];
+  };
+
   for (let i = 0; i < input.rows.length; i += 1) {
     const r = input.rows[i] ?? {};
-    const code = String(r.contentCode ?? r.code ?? "").trim();
-    const title = String(r.title ?? "").trim();
-    const brandId = String(r.brandId ?? input.brandId ?? bucket.brands[0]?.brandId ?? "default").trim();
+    const code = String(r.contentCode ?? r.code ?? r.ma_bai ?? "").trim();
+    const title = String(r.title ?? r.hook ?? r.tieu_de ?? "").trim();
+    const brandId = String(r.brandId ?? r.project ?? input.brandId ?? bucket.brands[0]?.brandId ?? "default").trim();
+    const channel = String(r.channel ?? r.targetChannel ?? input.expectedChannel ?? "").trim();
+    const series = String(r.series ?? (code.replace(/\d+.*$/, "") || "GEN")).trim();
     if (!code || !title) {
       errors.push({ row: i + 1, reason: "contentCode and title are required." });
       continue;
     }
-    const key = `${brandId.toLowerCase()}::${code.toLowerCase()}`;
+    const key = `${input.workspaceId.toLowerCase()}::${brandId.toLowerCase()}::${channel.toLowerCase()}::${series.toLowerCase()}::${code.toLowerCase()}`;
     if (seen.has(key)) {
       errors.push({ row: i + 1, reason: `Duplicate in batch: ${code}` });
       continue;
     }
     seen.add(key);
 
+    const tz = String(r.timezone ?? tzDefault).trim() || tzDefault;
+    const scheduledAt = parseScheduleUtc(r, tz);
+    const mediaFilenames = toList(r.mediaFilenames ?? r.media_filenames ?? r.images ?? r.assets);
+    const driveFileIds = toList(r.driveFileIds ?? r.drive_file_ids);
+    const matchedMediaIds: string[] = [];
+    const missingFilenames: string[] = [];
+    for (let idx = 0; idx < mediaFilenames.length; idx += 1) {
+      const fn = mediaFilenames[idx];
+      const localMatch = mediaByFilename.get(fn.toLowerCase());
+      if (localMatch) {
+        matchedMediaIds.push(localMatch);
+      } else if (driveFileIds[idx]) {
+        matchedMediaIds.push(`drive:${driveFileIds[idx]}`);
+      } else {
+        missingFilenames.push(fn);
+      }
+    }
+    const isMissingMedia = missingFilenames.length > 0;
+    if (isMissingMedia) {
+      missingAssetsItems.push({ contentCode: code, missingFilenames });
+    }
+    const baseTags = toList(r.tags);
+    const nextTags = isMissingMedia
+      ? Array.from(new Set([...baseTags, "hold", "missing_assets"]))
+      : baseTags.filter((t) => t.toLowerCase() !== "missing_assets");
+
     const existing = bucket.contentItems.find(
-      (c) => c.brandId.toLowerCase() === brandId.toLowerCase() && c.contentCode.toLowerCase() === code.toLowerCase(),
+      (c) =>
+        c.brandId.toLowerCase() === brandId.toLowerCase() &&
+        c.series.toLowerCase() === series.toLowerCase() &&
+        c.contentCode.toLowerCase() === code.toLowerCase(),
     );
+
     if (!existing) {
+      if (isMissingMedia) {
+        diff.push({ action: "hold_missing_assets", contentCode: code, reason: `Missing: ${missingFilenames.join(", ")}` });
+      } else {
+        diff.push({ action: "create", contentCode: code });
+      }
       if (!dryRun) {
         const item: ContentMasterItem = {
           id: `cnt29_${Date.now()}_${i}_${crypto.randomBytes(2).toString("hex")}`,
@@ -1133,38 +1203,73 @@ export async function syncV29MasterDataWithRollback(
           brandId,
           contentCode: code,
           campaign: String(r.campaign ?? "master-sync-v29"),
-          series: code.replace(/\d+.*$/, "") || "GEN",
+          series,
           pillar: String(r.pillar ?? "General"),
           title,
-          captionVi: String(r.captionVi ?? ""),
-          captionEn: String(r.captionEn ?? ""),
+          captionVi: String(r.captionVi ?? r.caption_vi ?? ""),
+          captionEn: String(r.captionEn ?? r.caption_en ?? ""),
           otherLanguages: {},
-          imagePrompt: "",
-          videoPrompt: "",
-          mediaFilenames: [],
-          matchedMediaIds: [],
-          targetChannels: Array.isArray(r.targetChannels) ? r.targetChannels.map(String) : ["facebook_pages"],
-          scheduledAt: null,
-          timezone: bucket.settings.timezone || DEFAULT_VN_TIMEZONE,
+          imagePrompt: String(r.imagePrompt ?? ""),
+          videoPrompt: String(r.videoPrompt ?? ""),
+          mediaFilenames,
+          matchedMediaIds,
+          targetChannels: Array.isArray(r.targetChannels)
+            ? r.targetChannels.map(String)
+            : channel
+              ? [channel]
+              : ["facebook_pages"],
+          scheduledAt,
+          timezone: tz,
           approvalStatus: "draft",
           publishStatus: "unscheduled",
           externalPostIds: {},
           metrics: { reach: null, impressions: null, engagement: null, clicks: null, conversions: null },
-          tags: [],
-          version: 1,
-          versionHistory: [{ version: 1, at: now, actor: "sync-v29", note: "Master Data Sync V2.9", snapshotTitle: title }],
+          tags: nextTags,
+          version: Number.parseInt(String(r.revision ?? "1"), 10) || 1,
+          versionHistory: [{ version: 1, at: now, actor: "sync-v29", note: "Master Data Sync V2.12 (Customer Zero)", snapshotTitle: title }],
           createdAt: now,
           updatedAt: now,
         };
         bucket.contentItems.unshift(item);
         createdIds.push(item.id);
       }
-    } else if (existing.approvalStatus !== "approved" && existing.publishStatus !== "published" && !dryRun) {
-      previousVersions.push({ id: existing.id, snapshot: structuredClone(existing) });
-      existing.title = title;
-      existing.captionVi = String(r.captionVi ?? existing.captionVi);
-      existing.updatedAt = now;
-      existing.version += 1;
+    } else {
+      const locked =
+        existing.approvalStatus === "approved" ||
+        existing.publishStatus === "scheduled" ||
+        existing.publishStatus === "published" ||
+        existing.publishStatus === "confirmation_pending";
+      if (locked) {
+        const reason = `Protected (${existing.approvalStatus}/${existing.publishStatus})`;
+        skippedProtected.push({ contentCode: code, reason });
+        diff.push({ action: "skip_protected", contentCode: code, reason });
+        continue;
+      }
+      diff.push({ action: isMissingMedia ? "hold_missing_assets" : "update", contentCode: code });
+      if (!dryRun) {
+        previousVersions.push({ id: existing.id, snapshot: structuredClone(existing) });
+        existing.title = title;
+        existing.captionVi = String(r.captionVi ?? r.caption_vi ?? existing.captionVi);
+        existing.captionEn = String(r.captionEn ?? r.caption_en ?? existing.captionEn);
+        if (mediaFilenames.length > 0) {
+          existing.mediaFilenames = mediaFilenames;
+          existing.matchedMediaIds = matchedMediaIds;
+        }
+        if (scheduledAt) {
+          existing.scheduledAt = scheduledAt;
+          existing.timezone = tz;
+        }
+        existing.tags = nextTags;
+        existing.updatedAt = now;
+        existing.version += 1;
+        existing.versionHistory.push({
+          version: existing.version,
+          at: now,
+          actor: "sync-v29",
+          note: isMissingMedia ? `HOLD missing media: ${missingFilenames.join(", ")}` : "Updated via Master Data Sync",
+          snapshotTitle: existing.title,
+        });
+      }
     }
   }
 
@@ -1182,17 +1287,28 @@ export async function syncV29MasterDataWithRollback(
     defaultPlatformStore.persist();
   }
 
+  const googleSheetsStatus =
+    input.googleSheetsStatus ??
+    (process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()
+      ? "PERMISSION_REQUIRED"
+      : "CONFIGURATION_REQUIRED");
+
   return {
     ok: true,
     dryRun,
     batchId,
     totalRows: input.rows.length,
-    createdCount: createdIds.length,
-    updatedCount: previousVersions.length,
+    createdCount: dryRun ? diff.filter((d) => d.action === "create" || d.action === "hold_missing_assets").length : createdIds.length,
+    updatedCount: dryRun ? diff.filter((d) => d.action === "update").length : previousVersions.length,
+    skippedProtectedCount: skippedProtected.length,
+    skippedProtected,
+    missingAssetsCount: missingAssetsItems.length,
+    missingAssetsItems,
+    diff,
     errors,
-    googleSheetsStatus: "CONFIGURATION_REQUIRED" as const,
-    timezone: bucket.settings.timezone || DEFAULT_VN_TIMEZONE,
-    localDateExample: getDateKeyInTimezone(now, bucket.settings.timezone || DEFAULT_VN_TIMEZONE),
+    googleSheetsStatus,
+    timezone: tzDefault,
+    localDateExample: getDateKeyInTimezone(now, tzDefault),
   };
 }
 

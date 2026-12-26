@@ -119,6 +119,86 @@
       "version": 1,
       "createdAt": "2026-12-26T08:09:30.808Z",
       "updatedAt": "2026-12-26T08:09:30.808Z"
+    },
+    "aud_sec_confirm_1798277523820_6l3bjq": {
+      "id": "aud_sec_confirm_1798277523820_6l3bjq",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:32:03.820Z",
+      "updatedAt": "2026-12-26T09:32:03.820Z"
+    },
+    "aud_sec_1798277523826_m37ash": {
+      "id": "aud_sec_1798277523826_m37ash",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:32:03.826Z",
+      "updatedAt": "2026-12-26T09:32:03.826Z"
+    },
+    "aud_sec_confirm_1798277623576_xmwppj": {
+      "id": "aud_sec_confirm_1798277623576_xmwppj",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:33:43.576Z",
+      "updatedAt": "2026-12-26T09:33:43.576Z"
+    },
+    "aud_sec_1798277623582_vljxtb": {
+      "id": "aud_sec_1798277623582_vljxtb",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:33:43.582Z",
+      "updatedAt": "2026-12-26T09:33:43.582Z"
+    },
+    "aud_sec_confirm_1798278219217_fpj995": {
+      "id": "aud_sec_confirm_1798278219217_fpj995",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:43:39.217Z",
+      "updatedAt": "2026-12-26T09:43:39.217Z"
+    },
+    "aud_sec_1798278219271_qyqw06": {
+      "id": "aud_sec_1798278219271_qyqw06",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:43:39.271Z",
+      "updatedAt": "2026-12-26T09:43:39.271Z"
+    },
+    "aud_sec_confirm_1798278313520_va5mlo": {
+      "id": "aud_sec_confirm_1798278313520_va5mlo",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:45:13.520Z",
+      "updatedAt": "2026-12-26T09:45:13.520Z"
+    },
+    "aud_sec_1798278313526_ug7pky": {
+      "id": "aud_sec_1798278313526_ug7pky",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T09:45:13.526Z",
+      "updatedAt": "2026-12-26T09:45:13.526Z"
     }
   }
 }

@@ -447,6 +447,53 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const [assignments, setAssignments] = useState<Record<string, string>>(() =>
     loadLocalJson<Record<string, string>>(assignStorageKey, {}),
   );
+  const crmMetaStorageKey = `socivi_v2_crm_meta_${workspaceNamespace || "default"}`;
+  const [crmMeta, setCrmMeta] = useState<
+    Record<string, { stage: string; consent: boolean; followUpDate: string }>
+  >(() => loadLocalJson(crmMetaStorageKey, {}));
+  const [segmentFilter, setSegmentFilter] = useState<string>("all");
+  const [maskExportPii, setMaskExportPii] = useState<boolean>(true);
+
+  const updateCrmMeta = (id: string, patch: Partial<{ stage: string; consent: boolean; followUpDate: string }>) => {
+    setCrmMeta((prev) => {
+      const current = prev[id] ?? { stage: "new", consent: false, followUpDate: "" };
+      const next = { ...prev, [id]: { ...current, ...patch } };
+      saveLocalJson(crmMetaStorageKey, next);
+      return next;
+    });
+  };
+
+  const computeLeadScore = (t: InboxThread) => {
+    const meta = crmMeta[t.id] ?? { stage: "new", consent: false, followUpDate: "" };
+    let score = 0;
+    if (t.contactRef?.phone) score += 20;
+    if (meta.consent) score += 15;
+    if (t.text && t.text.trim().length > 10) score += 15;
+    if (meta.stage === "qualified" || meta.stage === "proposal" || meta.stage === "won") score += 25;
+    if (meta.followUpDate) score += 15;
+    if (t.source === "webhook") score += 10;
+    return Math.min(100, score);
+  };
+
+  const exportLeadsCsv = () => {
+    const headers = ["id", "name", "phone", "channel", "stage", "consent", "followUpDate", "score"];
+    const maskPhone = (p: string) => (p.length <= 4 ? "****" : `${"*".repeat(Math.max(2, p.length - 4))}${p.slice(-4)}`);
+    const rows = threads.map((t) => {
+      const meta = crmMeta[t.id] ?? { stage: "new", consent: false, followUpDate: "" };
+      const rawPhone = t.contactRef?.phone || "";
+      const phone = maskExportPii && rawPhone ? maskPhone(rawPhone) : rawPhone;
+      return [t.id, t.authorName, phone, t.channel, meta.stage, String(meta.consent), meta.followUpDate, String(computeLeadScore(t))]
+        .map((c) => `"${String(c).replace(/"/g, '""')}"`)
+        .join(",");
+    });
+    const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "socivi-leads.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    onNotify(lang === "vi" ? "Đã xuất danh sách khách hàng tiềm năng (CSV)." : "Exported CRM leads CSV.");
+  };
 
   useEffect(() => {
     let active = true;
@@ -511,9 +558,15 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     }));
     const all = [...webhookMessages, ...crmThreads];
     const q = search.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter((t) => `${t.authorName} ${t.channel} ${t.text}`.toLowerCase().includes(q));
-  }, [contacts, webhookMessages, search]);
+    return all.filter((t) => {
+      if (segmentFilter !== "all") {
+        const meta = crmMeta[t.id] ?? { stage: "new", consent: false, followUpDate: "" };
+        if (meta.stage !== segmentFilter) return false;
+      }
+      if (!q) return true;
+      return `${t.authorName} ${t.channel} ${t.text}`.toLowerCase().includes(q);
+    });
+  }, [contacts, webhookMessages, search, segmentFilter, crmMeta]);
 
   const activeThread = threads.find((t) => t.id === selectedId) ?? threads[0] ?? null;
 
@@ -582,15 +635,28 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
             : "Triage conversations, assign owners, record internal notes, and draft replies. Live send unlocks only with verified provider permissions."
         }
         actions={
-          <V2SegmentedTabs<"inbox" | "crm">
-            ariaLabel="Inbox mode"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { id: "inbox", label: lang === "vi" ? "Hộp thư" : "Inbox", count: threads.length },
-              { id: "crm", label: lang === "vi" ? "CRM / Leads đầy đủ" : "Full CRM" },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--v2-ink-muted)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={maskExportPii}
+                onChange={(e) => setMaskExportPii(e.target.checked)}
+              />
+              {lang === "vi" ? "Che số điện thoại khi xuất" : "Mask PII on export"}
+            </label>
+            <button type="button" onClick={exportLeadsCsv} className={v2BtnSecondary}>
+              {lang === "vi" ? "Xuất CSV" : "Export CSV"}
+            </button>
+            <V2SegmentedTabs<"inbox" | "crm">
+              ariaLabel={lang === "vi" ? "Chế độ hộp thư" : "Inbox mode"}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { id: "inbox", label: lang === "vi" ? "Hộp thư" : "Inbox", count: threads.length },
+                { id: "crm", label: lang === "vi" ? "CRM đầy đủ" : "Full CRM" },
+              ]}
+            />
+          </div>
         }
       />
 
@@ -612,7 +678,7 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Conversation List */}
           <V2Card padding="none" className="lg:col-span-5 flex flex-col overflow-hidden">
-            <div className="border-b v2-hairline p-3">
+            <div className="border-b v2-hairline p-3 space-y-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--v2-ink-subtle)]" />
                 <input
@@ -623,6 +689,20 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                   className="v2-input w-full rounded-lg py-1.5 pl-9 pr-3 text-xs"
                 />
               </div>
+              <select
+                aria-label={lang === "vi" ? "Lọc theo giai đoạn" : "Filter pipeline stage"}
+                value={segmentFilter}
+                onChange={(e) => setSegmentFilter(e.target.value)}
+                className="v2-input w-full rounded-lg px-2.5 py-1.5 text-xs"
+              >
+                <option value="all">{lang === "vi" ? "Tất cả giai đoạn" : "All stages"}</option>
+                <option value="new">{lang === "vi" ? "Mới" : "New"}</option>
+                <option value="contacted">{lang === "vi" ? "Đã liên hệ" : "Contacted"}</option>
+                <option value="qualified">{lang === "vi" ? "Tiềm năng cao" : "Qualified"}</option>
+                <option value="proposal">{lang === "vi" ? "Đã báo giá" : "Proposal"}</option>
+                <option value="won">{lang === "vi" ? "Thành công" : "Won"}</option>
+                <option value="lost">{lang === "vi" ? "Dừng theo dõi" : "Lost"}</option>
+              </select>
             </div>
             <div className="max-h-[540px] divide-y v2-hairline overflow-y-auto">
               {threads.length === 0 ? (
@@ -649,7 +729,9 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate font-semibold text-[var(--v2-ink)]">{t.authorName}</span>
-                        <span className="font-mono text-[10px] text-[var(--v2-ink-subtle)]">{t.source}</span>
+                        <span className="font-mono text-[10px] text-[#6366F1] tabular-nums">
+                          {computeLeadScore(t)}/100
+                        </span>
                       </div>
                       <div className="mt-0.5 truncate text-[11px] text-[var(--v2-ink-subtle)]">
                         {t.channel} · {assignments[t.id] || (lang === "vi" ? "Chưa gán" : "Unassigned")}
@@ -703,6 +785,42 @@ export const V2SocialInboxView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
 
                 <div className="rounded-lg bg-[var(--v2-surface-subtle)] p-4 text-xs leading-relaxed text-[var(--v2-ink)]">
                   {activeThread.text || (lang === "vi" ? "Chưa có nội dung tin nhắn." : "No message text captured.")}
+                </div>
+
+                {/* CRM Pipeline, Lead Score, Follow-up & Consent */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 border-t v2-hairline pt-4">
+                  <V2Field label={`${lang === "vi" ? "Giai đoạn" : "Pipeline stage"} (${computeLeadScore(activeThread)}/100)`}>
+                    <select
+                      value={crmMeta[activeThread.id]?.stage || "new"}
+                      onChange={(e) => updateCrmMeta(activeThread.id, { stage: e.target.value })}
+                      className="v2-input w-full rounded-lg px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="new">{lang === "vi" ? "Mới" : "New"}</option>
+                      <option value="contacted">{lang === "vi" ? "Đã liên hệ" : "Contacted"}</option>
+                      <option value="qualified">{lang === "vi" ? "Tiềm năng cao" : "Qualified"}</option>
+                      <option value="proposal">{lang === "vi" ? "Đã báo giá" : "Proposal"}</option>
+                      <option value="won">{lang === "vi" ? "Thành công" : "Won"}</option>
+                      <option value="lost">{lang === "vi" ? "Dừng theo dõi" : "Lost"}</option>
+                    </select>
+                  </V2Field>
+                  <V2Field label={lang === "vi" ? "Lịch nhắc chăm sóc" : "Follow-up reminder"}>
+                    <input
+                      type="date"
+                      value={crmMeta[activeThread.id]?.followUpDate || ""}
+                      onChange={(e) => updateCrmMeta(activeThread.id, { followUpDate: e.target.value })}
+                      className="v2-input w-full rounded-lg px-2.5 py-1.5 text-xs font-mono"
+                    />
+                  </V2Field>
+                  <div className="flex items-end pb-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--v2-ink)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(crmMeta[activeThread.id]?.consent)}
+                        onChange={(e) => updateCrmMeta(activeThread.id, { consent: e.target.checked })}
+                      />
+                      {lang === "vi" ? "Đã đồng ý liên hệ" : "Consent granted"}
+                    </label>
+                  </div>
                 </div>
 
                 {/* Internal Notes */}

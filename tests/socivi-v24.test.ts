@@ -17,7 +17,7 @@ function makeTempStorePath(name: string): string {
 }
 
 test("V2.4 brand version and billingEnabled=false invariant", () => {
-  assert.equal(SOCIVI_BRAND.version, "2.11.0-rc.1");
+  assert.equal(SOCIVI_BRAND.version, "2.12.0-rc.1");
   assert.equal(SOCIVI_BRAND.apiAliases.sociviV24, "/api/socivi/v24");
   for (const plan of SOCIVI_COMMERCIAL_PLANS) {
     assert.equal(plan.billingEnabled, false);

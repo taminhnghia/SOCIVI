@@ -34,6 +34,7 @@ import {
   detectScheduleConflicts,
   statusLabelViEn,
 } from "../utils/v2Helpers";
+import { V2CustomerZeroHub } from "../components/V2CustomerZeroHub";
 
 interface GoLiveSummary {
   version: string;
@@ -211,6 +212,8 @@ export const V2CommandHome: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) =
           </>
         }
       />
+
+      <V2CustomerZeroHub ctx={ctx} />
 
       {/* Brand & Platform Filters */}
       <div className="flex flex-wrap items-center gap-3">

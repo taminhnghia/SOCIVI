@@ -65,7 +65,9 @@ import {
   loginMember,
   registerPublicMember,
   resolveGoogleEmailProfile,
+  countActiveSessionsForMember,
   resolveSessionMember,
+  revokeAllSessionsForMember,
   revokeSession,
   type MemberRole,
 } from "./server/memberAuth";
@@ -261,7 +263,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.11.0-rc.1",
+    version: "2.12.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -289,7 +291,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.11.0-rc.1",
+    version: "2.12.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,
@@ -2373,6 +2375,25 @@ app.get("/api/auth/me", (req, res) => {
 app.post("/api/auth/logout", (req, res) => {
   revokeSession(req.header("authorization"));
   res.json({ ok: true });
+});
+
+app.get("/api/auth/sessions", (req, res) => {
+  const member = resolveSessionMember(req.header("authorization"));
+  if (!member) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  res.json({ activeCount: countActiveSessionsForMember(member.id) });
+});
+
+app.post("/api/auth/logout-all", (req, res) => {
+  const member = resolveSessionMember(req.header("authorization"));
+  if (!member) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const revokedCount = revokeAllSessionsForMember(member.id);
+  res.json({ ok: true, revokedCount });
 });
 
 app.post("/api/auth/google-role", (req, res) => {

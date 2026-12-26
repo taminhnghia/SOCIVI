@@ -254,6 +254,16 @@ export class FacebookPagesProvider implements SocialProvider {
       };
 
       if (!res.ok || data.error) {
+        if (res.status >= 500 && !data.error) {
+          return {
+            ...base,
+            ok: false,
+            status: "confirmation_pending",
+            errorCode: `meta_server_${res.status}`,
+            errorMessage: "Máy chủ Meta trả lỗi 5xx sau khi gửi yêu cầu — chuyển sang confirmation_pending để đối chiếu GET-only, không đăng lại mù.",
+            retryable: false,
+          };
+        }
         const mapped = classifyMetaError(res.status, data.error?.code, data.error?.message);
         return {
           ...base,
@@ -296,16 +306,13 @@ export class FacebookPagesProvider implements SocialProvider {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Network timeout";
-      const timedOut = /abort|timeout/i.test(message);
       return {
         ...base,
         ok: false,
-        status: timedOut ? "confirmation_pending" : "retry_wait",
-        errorCode: timedOut ? "delivery_timeout" : "network_error",
-        errorMessage: timedOut
-          ? "Quá thời gian chờ phản hồi từ Meta — đánh dấu confirmation_pending để tránh đăng trùng."
-          : message,
-        retryable: !timedOut,
+        status: "confirmation_pending",
+        errorCode: "delivery_uncertain",
+        errorMessage: `Chưa biết đã đăng chưa, không đăng lại (${message}).`,
+        retryable: false,
       };
     }
   }

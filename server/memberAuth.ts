@@ -177,6 +177,26 @@ export function revokeSession(authHeader: string | undefined): void {
   if (token) sessions.delete(token);
 }
 
+export function revokeAllSessionsForMember(memberId: string): number {
+  let removed = 0;
+  for (const [tok, sess] of sessions.entries()) {
+    if (sess.memberId === memberId) {
+      sessions.delete(tok);
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
+export function countActiveSessionsForMember(memberId: string): number {
+  const now = Date.now();
+  let count = 0;
+  for (const sess of sessions.values()) {
+    if (sess.memberId === memberId && sess.expiresAt >= now) count += 1;
+  }
+  return count;
+}
+
 export function claimInitialAdmin(payload: {
   displayName: string;
   username: string;
