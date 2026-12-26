@@ -14,7 +14,7 @@ import crypto from "node:crypto";
 import type { FetchLike } from "../integrations/social/providers";
 import { defaultV29Store, type V29DurableEnterpriseStore, type V29StoredRecord } from "../persistence/v29DurableStore";
 import { detectFileSignature } from "./mediaStorageAdapters";
-import { sha256Hex } from "./customerZeroService";
+import { sha256Hex, type CustomerZeroVerificationStatus } from "./customerZeroService";
 
 export type GoogleAdapterStatus =
   | "CONNECTED"
@@ -432,6 +432,7 @@ export interface SheetWritebackTask extends V29StoredRecord {
   externalPostId: string;
   permalink: string;
   actualPublishedAt: string;
+  verificationStatus?: CustomerZeroVerificationStatus;
   attempts: number;
   lastError: string | null;
   status: "pending" | "synced" | "failed";
@@ -448,6 +449,7 @@ export async function enqueueSheetWritebackOnly(
     externalPostId: string;
     permalink: string;
     actualPublishedAt: string;
+    verificationStatus?: CustomerZeroVerificationStatus;
     lastError?: string | null;
   },
   store: V29DurableEnterpriseStore = defaultV29Store,
@@ -464,6 +466,7 @@ export async function enqueueSheetWritebackOnly(
     externalPostId: input.externalPostId,
     permalink: input.permalink,
     actualPublishedAt: input.actualPublishedAt,
+    verificationStatus: input.verificationStatus,
     attempts: prev?.attempts ?? 0,
     lastError: input.lastError ?? null,
     status: "pending",
@@ -493,34 +496,13 @@ export async function retryPendingSheetWritebacks(
 
   let synced = 0;
   let failed = 0;
-  const fetchFn = input.fetchFn ?? fetch;
-
   for (const task of pending) {
     let outcome: { ok: boolean; error?: string };
     if (input.writeRowFn) {
       outcome = await input.writeRowFn(task);
-    } else if (!input.accessToken) {
-      outcome = { ok: false, error: "CONFIGURATION_REQUIRED: Google OAuth access token missing." };
     } else {
-      try {
-        const res = await fetchFn(
-          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(task.sheetId)}/values/${encodeURIComponent(task.sheetRange)}:append?valueInputOption=USER_ENTERED`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${input.accessToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              values: [[task.contentCode, "PUBLISHED_VERIFIED", task.externalPostId, task.permalink, task.actualPublishedAt]],
-            }),
-            signal: AbortSignal.timeout(10_000),
-          },
-        );
-        outcome = res.ok ? { ok: true } : { ok: false, error: `Google Sheets HTTP ${res.status}` };
-      } catch (err) {
-        outcome = { ok: false, error: err instanceof Error ? err.message : "Sheet write-back network error" };
-      }
+      // Never append a false verified status when the exact-row writer is missing.
+      outcome = { ok: false, error: "EXACT_ROW_WRITER_REQUIRED: Configure a scoped Sheet row writer." };
     }
 
     await store.put<SheetWritebackTask>(input.workspaceId, "syncSnapshots", {

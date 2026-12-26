@@ -1224,6 +1224,7 @@ export async function saveCustomerZeroConfig(
     updatedBy: actor,
     updatedAt: new Date().toISOString(),
   };
+  if(next.googleSheetUrl!==prev.googleSheetUrl || next.googleDriveFolderUrl!==prev.googleDriveFolderUrl) next.googleReadWriteVerified=false;
   return store.put<CustomerZeroOnboardingConfig>(workspaceId, "organizations", next);
 }
 
@@ -1260,8 +1261,9 @@ export async function getCustomerZeroOverview(
   const publishedVerifiedItems = items.filter(
     (i) => i.publishStatus === "published" && Object.keys(i.externalPostIds || {}).length > 0,
   );
-  const uncertainItems = items.filter((i) => i.publishStatus === "confirmation_pending");
-  const sheetWritebackPendingCount = jobs.filter((j) => j.sheetWritebackPending).length;
+  const pendingJobIds = new Set(jobs.filter(j=>j.state==="confirmation_pending").map(j=>j.contentId));
+  const uncertainItems = items.filter((i) => i.publishStatus === "confirmation_pending" || pendingJobIds.has(i.id));
+  const sheetWritebackPendingCount = (await store.list(workspaceId,"syncSnapshots",{filter:r=>String(r.id).startsWith("wb_") && r.status==="pending"})).length;
 
   const blockers: Array<{ code: string; step: 1 | 2 | 3; messageVi: string; messageEn: string }> = [];
   if (missingAssetsItems.length > 0) {

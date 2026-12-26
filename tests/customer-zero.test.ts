@@ -20,6 +20,7 @@ import {
   generateSanitizedCustomerZeroFixture,
   orderAssetsForProvider,
   planChannelSlots,
+  saveCustomerZeroConfig,
   recoverMissingManifestSlot,
   sha256Hex,
   validateOrderedMediaManifest,
@@ -563,4 +564,67 @@ test("CZ-06: Google URL SSRF rejection, private Drive shortcut block, upgraded i
     assert.ok(!src.includes("1KIU7In4f6Lh0waUty3FzGEPpS00TfLq5"), `${rel} must not hardcode real Drive folder ID`);
     assert.ok(!src.includes("1549809328209675"), `${rel} must not hardcode real canonical Page ID`);
   }
+});
+
+test("CZ worker entry: private Drive → one feed → visual review → exact Sheet row retry", async () => {
+  const {runCustomerZeroWorkerTick,retryPilotSheetWritebacks,createCustomerZeroWorkerPublisher,confirmPilotVisualReview,listPilotVisualReviews}=await import("../server/services/customerZeroPilotWorker");
+  const ws=`cz_worker_${Date.now()}`,store=new V29DurableEnterpriseStore({preferredBackend:"demo_memory",allowDemoMemory:true});
+  const now=new Date(Date.now()-1000).toISOString(),sheetId="demo_sheet_test_01",root="demo_folder_root_01",folder="demo_folder_post_01",page="demo_page_worker";
+  const env={...TEST_ENV,SOCIVI_GOOGLE_WORKSPACE_ID:ws,SOCIVI_GOOGLE_SHEET_ID:sheetId,SOCIVI_GOOGLE_DRIVE_FOLDER_ID:root,SOCIVI_PILOT_PAGE_ID:page,SOCIVI_GOOGLE_REFRESH_TOKEN:"fake_refresh",GOOGLE_CLIENT_ID:"fake_client",GOOGLE_CLIENT_SECRET:"fake_secret",SOCIVI_LIVE_PUBLISH_KILL_SWITCH:"false"};
+  const code="RWA901",ids=["demo_drive_file_001","demo_drive_file_002","demo_drive_file_003"],caption="Vietnamese pilot caption RWA901\n\nEnglish pilot caption RWA901";
+  const item={id:"cz_real_worker_item",contentCode:code,workspaceId:ws,brandId:"roar",campaign:"pilot",series:"RWA",pillar:"Coffee",title:"Pilot article",captionVi:"Vietnamese pilot caption RWA901",captionEn:"English pilot caption RWA901",otherLanguages:{},imagePrompt:"",videoPrompt:"",mediaFilenames:ids.map((_,i)=>`${code}-0${i+1}.png`),matchedMediaIds:ids.map(id=>"drive:"+id),targetChannels:["facebook_pages"],scheduledAt:now,timezone:"Asia/Ho_Chi_Minh",approvalStatus:"approved" as const,publishStatus:"scheduled" as const,externalPostIds:{},metrics:{reach:null,impressions:null,engagement:null,clicks:null,conversions:null},tags:[],version:1,versionHistory:[],createdAt:now,updatedAt:now};
+  defaultPlatformStore.ensureWorkspace(ws).contentItems.push(item);
+  await saveCustomerZeroConfig(ws,{brandId:"roar",selectedChannelName:"Pilot Page",expectedCanonicalPageId:page,googleSheetUrl:sheetId,googleDriveFolderUrl:root,livePublishEnabled:true,dryRunMode:false},"tester",store);
+  const acct=await saveVerifiedSocialAccount({workspaceId:ws,brandId:"roar",providerId:"facebook_pages",externalAccountId:page,displayName:"Pilot Page",grantedScopes:["pages_show_list","pages_read_engagement","pages_manage_posts"],accessToken:"fake_meta_token",verifiedByProvider:true},store,env);
+  const job=await enqueueV29PublishJob({workspaceId:ws,contentId:item.id,accountId:acct.account.accountId,providerId:"facebook_pages",scheduledAt:now,requireApproved:true,requireVerifiedAccount:true},store);
+  assert.ok(job.ok);if(!job.ok)return;
+  const header=["Mã bài / post_code","Kênh / page_name","Page ID","Loại / format","Giờ đăng ICT (ISO 8601)","Múi giờ","Caption VI–EN","Ảnh 01 URL","Ảnh 02 URL","Ảnh 03 URL","Ảnh 01 Drive ID","Ảnh 02 Drive ID","Ảnh 03 Drive ID","Thư mục Drive","Duyệt nội dung","QC ảnh","Tự động đăng","Trạng thái","Facebook Post ID","Link bài đã đăng","Lần xác minh cuối","Lỗi / ghi chú"];
+  const row=[code,"Pilot Page",page,"MULTI_IMAGE",now,"Asia/Ho_Chi_Minh",caption,"","","",...ids,folder,"APPROVED","PASSED","TRUE","READY","","","",""];
+  let uploads:string[]=[],feed=0,writeAttempts=0,writeValues:unknown[][]=[],readbacks=0,duplicateRow=false;
+  const mock=async(url:string,init?:RequestInit):Promise<Response>=>{
+    const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status});
+    if(url.includes("oauth2.googleapis.com/token"))return json({access_token:"fake_google_token"});
+    if(url.includes("sheets.googleapis.com")&&init?.method==="GET")return json({values:[header,row,...(duplicateRow?[row]:[])]});
+    if(url.includes("sheets.googleapis.com")&&init?.method==="PUT"){
+      assert.match(decodeURIComponent(url),/!R2:V2/);writeAttempts++;
+      if(writeAttempts===1)return json({},503);
+      const data=JSON.parse(String(init.body));writeValues=data.values;row.splice(17,5,...data.values[0]);return json({});
+    }
+    if(url.includes("/drive/v3/files/"+folder))return json({id:folder,name:code,mimeType:"application/vnd.google-apps.folder",parents:[root],trashed:false});
+    const i=ids.findIndex(id=>url.includes("/drive/v3/files/"+id));
+    if(i>=0){
+      if(url.includes("alt=media")){
+        const buf=Buffer.alloc(40);Buffer.from([137,80,78,71,13,10,26,10]).copy(buf);buf.write("IHDR",12);buf.writeUInt32BE(1080,16);buf.writeUInt32BE(i===0?1350:1080,20);buf[32]=i;
+        return new Response(new Uint8Array(buf));
+      }
+      return json({id:ids[i],name:`${code}-0${i+1}.png`,mimeType:"image/png",parents:[folder],size:"40"});
+    }
+    if(url.includes("/photos")&&init?.method==="POST"){
+      uploads.push(((init.body as FormData).get("source") as File).name);return json({id:"photo_"+uploads.length});
+    }
+    if(url.includes("/feed")&&init?.method==="POST"){
+      feed++;const params=new URLSearchParams(String(init.body));
+      assert.deepEqual([0,1,2].map(i=>JSON.parse(params.get(`attached_media[${i}]`)!).media_fbid),["photo_1","photo_2","photo_3"]);
+      return json({id:page+"_001"});
+    }
+    if(url.includes(page+"_001")&&init?.method==="GET"){
+      readbacks++;return json({id:page+"_001",from:{id:page},is_published:true,message:caption,permalink_url:"https://www.facebook.com/demo/posts/001",attachments:{data:[{subattachments:{data:[{},{},{}]}}]}});
+    }
+    return json({},404);
+  };
+  const opts={workspaceId:ws,store,env,fetchFn:mock};
+  duplicateRow=true;assert.equal((await createCustomerZeroWorkerPublisher(opts)(job.job)).outcome,"failed");assert.equal(feed,0);duplicateRow=false;
+  await runCustomerZeroWorkerTick({...opts,workerId:"worker-test"});
+  assert.deepEqual(uploads,[code+"-01.png",code+"-02.png",code+"-03.png"]);assert.equal(feed,1);assert.equal(readbacks,1);assert.equal(writeAttempts,1);
+  assert.equal((await store.get(ws,"publishingJobs",job.job.jobId))?.state,"confirmation_pending");
+  assert.equal((await listPilotVisualReviews(opts)).length,1);
+  const retry=await retryPilotSheetWritebacks(opts);assert.equal(retry.synced,1);assert.equal(writeValues[0][0],"NEEDS_VISUAL_REVIEW");assert.equal(writeValues[0][1],page+"_001");assert.equal(feed,1);
+  assert.equal((await createCustomerZeroWorkerPublisher(opts)(job.job)).outcome,"uncertain");assert.equal(feed,1);
+  row[17]="READY";row[18]="";
+  assert.equal((await createCustomerZeroWorkerPublisher(opts)({...job.job,jobId:"reimported_job"})).outcome,"uncertain");assert.equal(feed,1);
+  const review={...opts,jobId:job.job.jobId,postId:page+"_001",actor:"reviewer"};
+  assert.equal((await confirmPilotVisualReview({...review,visualOrderConfirmed:false})).ok,false);
+  assert.equal((await confirmPilotVisualReview({...review,postId:"wrong",visualOrderConfirmed:true})).ok,false);
+  assert.equal((await confirmPilotVisualReview({...review,visualOrderConfirmed:true})).ok,true);
+  assert.equal(writeValues[0][0],"PUBLISHED");assert.equal(feed,1);assert.equal((await store.get(ws,"publishingJobs",job.job.jobId))?.state,"published");assert.equal((await listPilotVisualReviews(opts)).length,0);
 });

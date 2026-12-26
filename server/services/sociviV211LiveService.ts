@@ -429,7 +429,9 @@ export function createCanonicalProviderPublisher(options: {
   loadMediaBytes?: CanonicalMediaBinaryLoader;
   orderingPolicyId?: MediaOrderingPolicyId;
   visualOrderVerified?: boolean;
-  sheetWriteback?: { sheetId: string; sheetRange?: string; writeFn?: (payload: { postId: string; permalink: string; actualTime: string; contentCode: string }) => Promise<{ ok: boolean; error?: string }> };
+  protectFeedDispatch?: boolean;
+  feedDispatchKey?: string;
+  sheetWriteback?: { sheetId: string; sheetRange?: string; writeFn?: (payload: { postId: string; permalink: string; actualTime: string; contentCode: string; verificationStatus: CustomerZeroVerificationStatus }) => Promise<{ ok: boolean; error?: string }> };
   mediaManifestByContentId?: (contentId: string) => Promise<OrderedMediaAssetManifest[]> | OrderedMediaAssetManifest[];
   enableFirstComment?: boolean;
 }) {
@@ -565,6 +567,11 @@ export function createCanonicalProviderPublisher(options: {
       return { outcome: "failed", error: msg, errorDomain: "publish" };
     }
 
+    const dispatchId = `feed_dispatch_${crypto.createHash("sha256").update(String(options.feedDispatchKey ?? job.jobId ?? "")).digest("hex").slice(0,32)}`;
+    if (options.protectFeedDispatch && await store.get(options.workspaceId, "auditEvents", dispatchId)) {
+      return { outcome: "uncertain", error: "FEED_DISPATCH_ALREADY_ATTEMPTED: GET-only reconciliation required.", verificationStatus: "CONFIRMATION_PENDING" };
+    }
+
     // Durable checkpoint for uploaded unpublished photo IDs (survives crash before /feed dispatch)
     const checkpointId = `upload_ckpt_${job.jobId}`;
     const existingCkpt = await store.get<V29StoredRecord & { photoIdsByOrder: Record<number, string> }>(
@@ -572,6 +579,8 @@ export function createCanonicalProviderPublisher(options: {
       "auditEvents",
       checkpointId,
     );
+    const mediaFingerprint=crypto.createHash("sha256").update(JSON.stringify(manifestAssets.map(a=>[a.orderIndex,a.sha256,a.driveFileId]))).digest("hex");
+    if(options.protectFeedDispatch && existingCkpt && existingCkpt.mediaFingerprint!==mediaFingerprint) return {outcome:"uncertain",error:"MEDIA_CHANGED_AFTER_UPLOAD: reconcile only",verificationStatus:"CONFIRMATION_PENDING"};
     const photoIdsByOrder: Record<number, string> = { ...(existingCkpt?.photoIdsByOrder ?? {}) };
     const uploadedMediaIds: string[] = [];
 
@@ -631,6 +640,7 @@ export function createCanonicalProviderPublisher(options: {
             id: checkpointId,
             workspaceId: options.workspaceId,
             photoIdsByOrder: { ...photoIdsByOrder },
+            mediaFingerprint,
           });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Network error during photo upload.";
@@ -653,6 +663,17 @@ export function createCanonicalProviderPublisher(options: {
       }
     }
 
+    // Durable marker closes the crash / expired lease / lost acknowledgement retry window.
+    if (options.protectFeedDispatch) {
+      const id = dispatchId;
+      const acquired = await store.transact(options.workspaceId, "auditEvents", async tx => {
+        if (await tx.get(id)) return false;
+        const now = new Date().toISOString();
+        tx.set({ id, workspaceId: options.workspaceId, version: 1, createdAt: now, updatedAt: now, dispatchedAt: now, jobId:job.jobId, contentCode:item.contentCode, uploadedMediaIds, pageId: acct.externalAccountId });
+        return true;
+      });
+      if (!acquired) return { outcome: "uncertain", error: "FEED_DISPATCH_ALREADY_ATTEMPTED: GET-only reconciliation required.", verificationStatus: "CONFIRMATION_PENDING" };
+    }
     // Issue EXACTLY ONE POST /{pageId}/feed
     try {
       const params = new URLSearchParams();
@@ -726,6 +747,11 @@ export function createCanonicalProviderPublisher(options: {
           verificationStatus: "CONFIRMATION_PENDING",
           uploadedMediaIds,
         };
+      }
+
+      if (options.protectFeedDispatch) {
+        const marker = await store.get(options.workspaceId, "auditEvents", dispatchId);
+        if (marker) await store.put(options.workspaceId, "auditEvents", { ...marker, externalPostId });
       }
 
       // Mandatory GET-only readback verification
@@ -802,7 +828,8 @@ export function createCanonicalProviderPublisher(options: {
             permalink: permalink || "",
             actualTime,
             contentCode: item.contentCode,
-          });
+            verificationStatus: evalRes.status,
+          }).catch(() => ({ ok: false, error: "Sheet write-back failed" }));
           wbOk = wbRes.ok;
           wbErr = wbRes.error ?? null;
         }
@@ -818,6 +845,7 @@ export function createCanonicalProviderPublisher(options: {
               externalPostId,
               permalink: permalink || "",
               actualPublishedAt: actualTime,
+              verificationStatus: evalRes.status,
               lastError: wbErr || "Sheet write-back deferred",
             },
             store,

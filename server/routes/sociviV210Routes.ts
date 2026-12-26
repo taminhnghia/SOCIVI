@@ -32,15 +32,15 @@ import {
   getLivePublishKillSwitch,
   getV210ConnectionCenter,
   getV210Pilots,
-  runV210SchedulerTick,
   scheduleLivePublishV210,
   setLivePublishKillSwitch,
 } from "../services/sociviV210Service";
 import {
-  createCanonicalProviderPublisher,
   verifyCloudMediaObjectServerSide,
 } from "../services/sociviV211LiveService";
 import { createCorrelationId } from "../services/sociviV29WorkflowAndAgencyService";
+
+import { runCustomerZeroWorkerTick } from "../services/customerZeroPilotWorker";
 
 export const sociviV210Router = express.Router();
 
@@ -173,12 +173,11 @@ sociviV210Router.post("/worker/tick", requireInternalWorkerAuth({ requireReplayH
     }
   }
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const result = await runV210SchedulerTick({
+  const result = await runCustomerZeroWorkerTick({
     workspaceId: ws,
     workerId: worker.workerPrincipal,
     batchSize: body.batchSize ? Number(body.batchSize) : 10,
     cadenceSeconds: body.cadenceSeconds ? Number(body.cadenceSeconds) : 300,
-    providerPublisher: createCanonicalProviderPublisher({ workspaceId: ws }),
   });
   res.json(result);
 });

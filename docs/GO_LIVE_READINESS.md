@@ -43,3 +43,10 @@ DAILY OPERATIONS (1 primary action per step)
 - [ ] `CONFIGURATION_REQUIRED` — Production secrets (`REQUIRE_BACKEND_AUTH=true`, `CRON_SECRET`, `INBOUND_WEBHOOK_SECRET`, `SOCIVI_TOKEN_ENCRYPTION_KEY`, `SOCIVI_WORKER_SECRET`).
 - [ ] `MANUAL_GATE` — Verify visual order (4:5 hero first, 1:1 second, 1:1 third) on one newly approved post on a test Page **before** flipping live rollout. Never republish RWA001.
 - [ ] `BLOCKED_IN_SANDBOX` — Remote git branch/PR/Vercel Preview deploy (no `.git` directory or remote credentials in sandbox), Firestore Emulator Java tests (`JAVA_MISSING`), headless Playwright 5-viewport screenshots.
+
+### Customer-zero RWA three-photo worker
+The authenticated worker tick uses the scoped private Google adapter. Bind the existing Google OAuth client and refresh token (Drive read-only, Sheets read/write) to the exact workspace, canonical Page, Sheet and channel folder using the five SOCIVI_GOOGLE_* / SOCIVI_PILOT_PAGE_ID variables from .env.example. No client credentials or public file links are needed. Keep live publishing off until an authorized fresh pilot.
+
+The exact A:V "Hàng đợi xuất bản" queue schema is required. Approval, QC, AUTO, ready status, Page, caption, schedule and approved file IDs must match. Images must be PNGs named CODE-01.png, CODE-02.png, CODE-03.png, 1080x1350 then two 1080x1080, in the article folder inside the channel folder. RWA001/002 are already published; never dispatch them again.
+
+A durable workspace/Page/code dispatch marker prevents a second feed request even after an expired lease. Photo checkpoints are bound to the media fingerprint. Provider readback without visual review leaves NEEDS_VISUAL_REVIEW. An authorized publisher opens the actual post, confirms displayed photo order, then POST /api/socivi/customer-zero/pilot/review with exact jobId, postId and visualOrderConfirmed=true. This uses GET-only provider readback and exact-row Sheet writeback. Sheet errors retry only the Sheet. Alternate ordering policies are hypotheses, not proof of Facebook display order. No bulk activation in this patch.
