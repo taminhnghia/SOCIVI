@@ -99,6 +99,26 @@
       "version": 1,
       "createdAt": "2026-12-25T13:38:26.346Z",
       "updatedAt": "2026-12-25T13:38:26.346Z"
+    },
+    "aud_sec_confirm_1798272570800_zcfcbs": {
+      "id": "aud_sec_confirm_1798272570800_zcfcbs",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T08:09:30.800Z",
+      "updatedAt": "2026-12-26T08:09:30.800Z"
+    },
+    "aud_sec_1798272570808_qd5bp7": {
+      "id": "aud_sec_1798272570808_qd5bp7",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-26T08:09:30.808Z",
+      "updatedAt": "2026-12-26T08:09:30.808Z"
     }
   }
 }

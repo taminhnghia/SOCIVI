@@ -60,16 +60,16 @@ interface V211MetaConfigResponse {
 function v211StatusTextClass(status: V211StatusCategory): string {
   switch (status) {
     case "VERIFIED_LIVE":
-      return "text-teal-700";
+      return "text-teal-700 dark:text-[#2DD4BF]";
     case "CONFIGURED_NOT_VERIFIED":
-      return "text-[#6366F1]";
+      return "text-[#6366F1] dark:text-[#818CF8]";
     case "PERMISSION_REQUIRED":
     case "NOT_CONFIGURED":
-      return "text-amber-700";
+      return "text-amber-700 dark:text-amber-400";
     case "DISABLED":
-      return "text-slate-600";
+      return "text-slate-600 dark:text-slate-400";
     case "FAILED":
-      return "text-rose-700";
+      return "text-rose-700 dark:text-rose-400";
   }
 }
 
@@ -126,25 +126,25 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
     : null;
 
   return (
-    <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <div className="space-y-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#2DD4BF]" />
-          <h3 className="text-sm font-semibold text-[#101C35]">
+          <h3 className="text-sm font-semibold text-[#101C35] dark:text-slate-100">
             {lang === "vi"
               ? "Trung tâm Go-Live & Giám sát Tách biệt (V2.11)"
               : "Go-Live Center & Split Runtime Health (V2.11)"}
           </h3>
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+          <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
             {data ? `${data.version} · billingEnabled=${String(data.billingEnabled)}` : "..."}
           </span>
           <button
             type="button"
             onClick={() => void loadData()}
             disabled={loading}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-[#101C35] hover:bg-[#F8FAFC] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px] font-medium text-[#101C35] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             {lang === "vi" ? "Làm mới" : "Refresh"}
@@ -153,7 +153,7 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-2.5 text-rose-700">
+        <div className="flex items-center gap-2 rounded border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 p-2.5 text-rose-700 dark:text-rose-300">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -172,8 +172,11 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
                 "DISABLED",
               ] as V211StatusCategory[]
             ).map((statusKey) => (
-              <div key={statusKey} className="rounded border border-slate-200 bg-[#F8FAFC] p-2.5">
-                <div className="font-mono text-lg font-semibold text-[#101C35] tabular-nums">
+              <div
+                key={statusKey}
+                className="rounded border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1220] p-2.5"
+              >
+                <div className="font-mono text-lg font-semibold text-[#101C35] dark:text-slate-100 tabular-nums">
                   {counts[statusKey]}
                 </div>
                 <div className={`font-mono text-[10px] font-semibold ${v211StatusTextClass(statusKey)}`}>
@@ -184,9 +187,9 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
           </div>
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
+            <div className="rounded border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1220] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-[#101C35]">
+                <div className="flex items-center gap-1.5 font-semibold text-[#101C35] dark:text-slate-100">
                   <Activity className="h-3.5 w-3.5 text-[#6366F1]" />
                   <span>{lang === "vi" ? "Sức khỏe Scheduler (Lập lịch)" : "Scheduler Health"}</span>
                 </div>
@@ -194,23 +197,23 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
                   {data.splitHealth.schedulerHealth.status}
                 </span>
               </div>
-              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-slate-700 tabular-nums">
+              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-slate-700 dark:text-slate-300 tabular-nums">
                 <div>last: {data.splitHealth.schedulerHealth.lastExecutionAt ?? "—"}</div>
                 <div>next: {data.splitHealth.schedulerHealth.nextExpectedRunAt ?? "—"}</div>
                 <div>
                   backlog={data.splitHealth.schedulerHealth.backlogCount} · dlq={data.splitHealth.schedulerHealth.deadLetterCount}
                 </div>
               </div>
-              <div className="mt-1.5 text-[11px] text-slate-500">
+              <div className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {lang === "vi"
                   ? "Nhịp tim scheduler không chứng minh bài viết đã đăng thành công trên nền tảng."
                   : data.splitHealth.schedulerHealth.note}
               </div>
             </div>
 
-            <div className="rounded border border-slate-200 bg-[#F8FAFC] p-3.5">
+            <div className="rounded border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1220] p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-[#101C35]">
+                <div className="flex items-center gap-1.5 font-semibold text-[#101C35] dark:text-slate-100">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[#2DD4BF]" />
                   <span>
                     {lang === "vi" ? "Sức khỏe Xuất bản Nhà cung cấp" : "Provider Publishing Health"}
@@ -220,13 +223,13 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
                   {data.splitHealth.providerPublishingHealth.status}
                 </span>
               </div>
-              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-slate-700 tabular-nums">
+              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-slate-700 dark:text-slate-300 tabular-nums">
                 <div>lastAttempt: {data.splitHealth.providerPublishingHealth.lastAttemptAt ?? "—"}</div>
                 <div>lastSuccess: {data.splitHealth.providerPublishingHealth.lastSuccessAt ?? "—"}</div>
                 <div>failures={data.splitHealth.providerPublishingHealth.consecutiveFailures}</div>
               </div>
               {data.splitHealth.providerPublishingHealth.lastError && (
-                <div className="mt-1.5 text-[11px] text-rose-700">
+                <div className="mt-1.5 text-[11px] text-rose-700 dark:text-rose-400">
                   {data.splitHealth.providerPublishingHealth.lastError}
                 </div>
               )}
@@ -234,26 +237,26 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
           </div>
 
           {metaCfg && (
-            <div className="rounded border border-slate-200 bg-white p-3">
+            <div className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1220] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-[#101C35]">
+                <div className="flex items-center gap-1.5 font-semibold text-[#101C35] dark:text-slate-100">
                   <Plug className="h-3.5 w-3.5 text-[#6366F1]" />
                   <span>
                     {lang === "vi" ? "Cấu hình Meta Graph API" : "Meta Graph API Configuration"}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] text-slate-600">
+                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
                   graph={metaCfg.graphApiVersion} · configured={String(metaCfg.configured)}
                 </span>
               </div>
-              <div className="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
+              <div className="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-slate-600 dark:text-slate-400 sm:grid-cols-2">
                 <div>
                   {lang === "vi" ? "Quyền bắt buộc:" : "Required scopes:"}{" "}
-                  <span className="font-mono text-[#101C35]">{metaCfg.requiredScopes.join(", ")}</span>
+                  <span className="font-mono text-[#101C35] dark:text-slate-200">{metaCfg.requiredScopes.join(", ")}</span>
                 </div>
                 <div>
                   {lang === "vi" ? "Biến môi trường thiếu:" : "Missing env vars:"}{" "}
-                  <span className="font-mono text-amber-700">
+                  <span className="font-mono text-amber-700 dark:text-amber-400">
                     {metaCfg.missingEnvVars.length > 0 ? metaCfg.missingEnvVars.join(", ") : "none"}
                   </span>
                 </div>
@@ -264,20 +267,20 @@ export const SociviV211GoLiveCenterPanel: React.FC<{ workspaceId: string; lang: 
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">{lang === "vi" ? "Hạng mục kiểm tra" : "Check"}</th>
                   <th className="py-2 pr-3">{lang === "vi" ? "Trạng thái" : "Status"}</th>
                   <th className="py-2">{lang === "vi" ? "Bằng chứng / Chi tiết" : "Evidence / Detail"}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {data.checks.map((c) => (
                   <tr key={c.key}>
-                    <td className="py-2 pr-3 font-medium text-[#101C35]">{c.label}</td>
+                    <td className="py-2 pr-3 font-medium text-[#101C35] dark:text-slate-100">{c.label}</td>
                     <td className={`py-2 pr-3 font-mono text-[11px] font-semibold ${v211StatusTextClass(c.status)}`}>
                       {c.status}
                     </td>
-                    <td className="py-2 font-mono text-[11px] text-slate-600 tabular-nums">{c.detail}</td>
+                    <td className="py-2 font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">{c.detail}</td>
                   </tr>
                 ))}
               </tbody>

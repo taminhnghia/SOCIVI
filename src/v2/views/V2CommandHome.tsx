@@ -1,11 +1,39 @@
 /**
- * SOCIVI V2 (/v2) — Redesigned Command Home (MP141–MP145).
- * Reads exclusively from the shared real workspace state (posts, fanpages,
- * contacts, scenarios) and real Go-Live Center diagnostics. Zero fabricated KPIs.
+ * SOCIVI V2 (/v2) — MP163 Complete Command Home Dashboard.
+ * Reads exclusively from real shared workspace records and real backend APIs:
+ * - /api/socivi/v211/go-live-center
+ * - /api/automation/jobs
+ * - /api/socivi/v210/calendar/conflicts
+ * Zero fabricated KPIs or fake green status indicators.
  */
-import React, { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays, CheckSquare, Plus, ShieldCheck } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarDays,
+  CheckSquare,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+import type { SocialPlatform } from "../../types/app";
 import type { SociviV2SharedProps } from "../types";
+import {
+  V2Banner,
+  V2Card,
+  V2EmptyState,
+  V2LoadingSkeleton,
+  V2PageHeader,
+  V2StatCard,
+  V2StatusText,
+  v2BtnPrimary,
+  v2BtnSecondary,
+} from "../components/V2Primitives";
+import {
+  PLATFORM_OPTIONS,
+  detectScheduleConflicts,
+  statusLabelViEn,
+} from "../utils/v2Helpers";
 
 interface GoLiveSummary {
   version: string;
@@ -14,160 +42,334 @@ interface GoLiveSummary {
   failedCount: number;
 }
 
-export const V2CommandHome: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) => {
-  const { lang, posts, fanpages, contacts, scenarios, workspaceNamespace, onNavigateV2 } = ctx;
-  const [goLive, setGoLive] = useState<GoLiveSummary | null>(null);
-  const [goLiveError, setGoLiveError] = useState<string | null>(null);
+interface FailedJobSummary {
+  id: string;
+  title?: string;
+  platform?: string;
+  status: string;
+  error?: string;
+  lastError?: string;
+  scheduledAt?: string;
+}
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/socivi/v211/go-live-center", {
-      headers: { "x-workspace-id": workspaceNamespace || "roar-coffee-pilot" },
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data: { version: string; checks: Array<{ status: string }> }) => {
-        if (!active) return;
+interface ApiConflictSummary {
+  count: number;
+}
+
+export const V2CommandHome: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) => {
+  const {
+    lang,
+    posts,
+    fanpages,
+    contacts,
+    scenarios,
+    workspaceNamespace,
+    onNavigateV2,
+    onUpdatePostStatus,
+  } = ctx;
+
+  const [platformFilter, setPlatformFilter] = useState<"all" | SocialPlatform>("all");
+  const [channelFilter, setChannelFilter] = useState<string>("all");
+  const [goLive, setGoLive] = useState<GoLiveSummary | null>(null);
+  const [failedJobs, setFailedJobs] = useState<FailedJobSummary[]>([]);
+  const [apiConflictCount, setApiConflictCount] = useState<number | null>(null);
+  const [loadingOps, setLoadingOps] = useState(true);
+  const [opsError, setOpsError] = useState<string | null>(null);
+
+  const loadDiagnostics = async () => {
+    setLoadingOps(true);
+    setOpsError(null);
+    const wsHeader = { "x-workspace-id": workspaceNamespace || "roar-coffee-pilot" };
+    try {
+      const [glRes, jobsRes, confRes] = await Promise.allSettled([
+        fetch("/api/socivi/v211/go-live-center", { headers: wsHeader }),
+        fetch("/api/automation/jobs", { headers: wsHeader }),
+        fetch("/api/socivi/v210/calendar/conflicts", { headers: wsHeader }),
+      ]);
+
+      const errors: string[] = [];
+
+      if (glRes.status === "fulfilled" && glRes.value.ok) {
+        const data = (await glRes.value.json()) as {
+          version: string;
+          checks: Array<{ status: string }>;
+        };
         setGoLive({
           version: data.version,
           verifiedCount: data.checks.filter((c) => c.status === "VERIFIED_LIVE").length,
           configRequiredCount: data.checks.filter(
-            (c) => c.status === "NOT_CONFIGURED" || c.status === "CONFIGURED_NOT_VERIFIED" || c.status === "PERMISSION_REQUIRED",
+            (c) =>
+              c.status === "NOT_CONFIGURED" ||
+              c.status === "CONFIGURED_NOT_VERIFIED" ||
+              c.status === "PERMISSION_REQUIRED",
           ).length,
           failedCount: data.checks.filter((c) => c.status === "FAILED").length,
         });
-        setGoLiveError(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setGoLiveError(err instanceof Error ? err.message : "Unavailable");
-      });
-    return () => {
-      active = false;
-    };
+      } else {
+        errors.push("go-live-center");
+      }
+
+      if (jobsRes.status === "fulfilled" && jobsRes.value.ok) {
+        const data = (await jobsRes.value.json()) as { jobs?: FailedJobSummary[] } | FailedJobSummary[];
+        const list = Array.isArray(data) ? data : data.jobs ?? [];
+        setFailedJobs(
+          list.filter((j) =>
+            ["failed", "dead_letter", "error"].includes(String(j.status || "").toLowerCase()),
+          ),
+        );
+      } else {
+        errors.push("automation/jobs");
+      }
+
+      if (confRes.status === "fulfilled" && confRes.value.ok) {
+        const data = (await confRes.value.json()) as ApiConflictSummary & { conflicts?: unknown[] };
+        setApiConflictCount(
+          typeof data.count === "number"
+            ? data.count
+            : Array.isArray(data.conflicts)
+              ? data.conflicts.length
+              : 0,
+        );
+      }
+
+      if (errors.length > 0) {
+        setOpsError(
+          lang === "vi"
+            ? `Một số chỉ số vận hành chưa truy cập được: ${errors.join(", ")}.`
+            : `Some live diagnostics were unavailable: ${errors.join(", ")}.`,
+        );
+      }
+    } catch (err) {
+      setOpsError(err instanceof Error ? err.message : "Failed to load diagnostics.");
+    } finally {
+      setLoadingOps(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadDiagnostics();
   }, [workspaceNamespace]);
 
-  const draftCount = posts.filter((p) => p.status === "draft").length;
-  const pendingApprovalCount = posts.filter((p) => p.status === "pending_approval").length;
-  const scheduledCount = posts.filter((p) => p.status === "scheduled").length;
-  const publishedCount = posts.filter((p) => p.status === "published").length;
+  const channelNames = useMemo(
+    () => Array.from(new Set([...fanpages.map((f) => f.name), ...posts.map((p) => p.targetPage)])).filter(Boolean),
+    [fanpages, posts],
+  );
+
+  const filteredPosts = useMemo(
+    () =>
+      posts.filter((p) => {
+        if (platformFilter !== "all" && p.platform !== platformFilter) return false;
+        if (channelFilter !== "all" && p.targetPage !== channelFilter) return false;
+        return true;
+      }),
+    [posts, platformFilter, channelFilter],
+  );
+
+  const draftCount = filteredPosts.filter((p) => p.status === "draft").length;
+  const pendingApprovalCount = filteredPosts.filter((p) => p.status === "pending_approval").length;
+  const scheduledCount = filteredPosts.filter((p) => p.status === "scheduled").length;
+  const publishedCount = filteredPosts.filter((p) => p.status === "published").length;
   const activePages = fanpages.filter((f) => f.status === "active").length;
   const activeScenarios = scenarios.filter((s) => s.enabled).length;
-  const upcomingPosts = posts
-    .filter((p) => p.status === "scheduled" || p.status === "pending_approval")
-    .slice(0, 6);
 
-  const metrics = [
-    {
-      label: lang === "vi" ? "Đã lên lịch" : "Scheduled",
-      value: scheduledCount,
-      sub: lang === "vi" ? `${draftCount} bản nháp` : `${draftCount} drafts`,
-      target: "queue" as const,
-    },
-    {
-      label: lang === "vi" ? "Chờ kiểm duyệt" : "Pending approval",
-      value: pendingApprovalCount,
-      sub: lang === "vi" ? "Cần xác nhận trước đăng" : "Requires review before publish",
-      target: "content" as const,
-    },
-    {
-      label: lang === "vi" ? "Đã xuất bản" : "Published",
-      value: publishedCount,
-      sub: lang === "vi" ? `${activePages}/${fanpages.length} kênh đang bật` : `${activePages}/${fanpages.length} active channels`,
-      target: "analytics" as const,
-    },
-    {
-      label: lang === "vi" ? "Khách hàng / Leads" : "Contacts & leads",
-      value: contacts.length,
-      sub: lang === "vi" ? `${activeScenarios} luồng tự động bật` : `${activeScenarios} active flows`,
-      target: "inbox" as const,
-    },
-  ];
+  const localConflicts = useMemo(() => detectScheduleConflicts(filteredPosts), [filteredPosts]);
+  const totalConflicts = Math.max(localConflicts.length, apiConflictCount ?? 0);
+
+  const upcomingTasks = useMemo(
+    () =>
+      filteredPosts
+        .filter((p) => p.status === "pending_approval" || p.status === "scheduled" || p.status === "draft")
+        .sort((a, b) => (a.scheduledAt || "9999").localeCompare(b.scheduledAt || "9999"))
+        .slice(0, 8),
+    [filteredPosts],
+  );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--v2-ink)]">
-            {lang === "vi" ? "Không gian làm việc Social" : "Social Workspace Home"}
-          </h1>
-          <p className="text-sm text-[var(--v2-ink-muted)]">
-            {lang === "vi"
-              ? "Cùng chung dữ liệu, phiên đăng nhập và hàng đợi xuất bản với Classic Workspace."
-              : "Sharing live workspace records, authentication, and publishing queues with Classic Workspace."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
+    <div className="space-y-6">
+      <V2PageHeader
+        meta={`${workspaceNamespace || "default"} · ${activePages}/${fanpages.length} ${lang === "vi" ? "kênh hoạt động" : "active channels"}`}
+        title={lang === "vi" ? "Tổng quan vận hành Social" : "Social Operations Home"}
+        subtitle={
+          lang === "vi"
+            ? "Dữ liệu thời gian thực dùng chung với Classic Workspace: bài viết, lịch đăng, hàng đợi và trạng thái nhà cung cấp."
+            : "Real-time shared workspace metrics across posts, calendar, publishing queue, and live provider health."
+        }
+        actions={
+          <>
+            <button type="button" onClick={() => void loadDiagnostics()} className={v2BtnSecondary} disabled={loadingOps}>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingOps ? "animate-spin" : ""}`} />
+              {lang === "vi" ? "Làm mới" : "Refresh"}
+            </button>
+            <button type="button" onClick={() => onNavigateV2("calendar")} className={v2BtnSecondary}>
+              <CalendarDays className="h-3.5 w-3.5" />
+              {lang === "vi" ? "Mở lịch" : "Planner"}
+            </button>
+            <button type="button" onClick={() => onNavigateV2("composer")} className={v2BtnPrimary}>
+              <Plus className="h-3.5 w-3.5" />
+              {lang === "vi" ? "Soạn bài mới" : "Compose post"}
+            </button>
+          </>
+        }
+      />
+
+      {/* Brand & Platform Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          aria-label={lang === "vi" ? "Lọc theo nền tảng" : "Filter by platform"}
+          value={platformFilter}
+          onChange={(e) => setPlatformFilter(e.target.value as "all" | SocialPlatform)}
+          className="v2-input rounded-lg px-3 py-2 text-xs"
+        >
+          <option value="all">{lang === "vi" ? "Tất cả nền tảng" : "All platforms"}</option>
+          {PLATFORM_OPTIONS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={lang === "vi" ? "Lọc theo kênh / thương hiệu" : "Filter by channel"}
+          value={channelFilter}
+          onChange={(e) => setChannelFilter(e.target.value)}
+          className="v2-input rounded-lg px-3 py-2 text-xs"
+        >
+          <option value="all">{lang === "vi" ? "Tất cả kênh / trang" : "All brands & channels"}</option>
+          {channelNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {(platformFilter !== "all" || channelFilter !== "all") && (
           <button
             type="button"
-            onClick={() => onNavigateV2("calendar")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--v2-border-strong)] bg-[var(--v2-surface)] px-3.5 py-2 text-xs font-medium text-[var(--v2-ink)] hover:bg-[var(--v2-surface-subtle)] whitespace-nowrap shrink-0 transition-colors"
+            onClick={() => {
+              setPlatformFilter("all");
+              setChannelFilter("all");
+            }}
+            className="text-xs font-medium text-[#6366F1] hover:underline"
           >
-            <CalendarDays className="h-3.5 w-3.5" />
-            {lang === "vi" ? "Mở lịch" : "Open calendar"}
+            {lang === "vi" ? "Xóa bộ lọc" : "Clear filters"}
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigateV2("composer")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {lang === "vi" ? "Soạn bài mới" : "Compose post"}
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Real Workspace Metrics Row (tabular-nums, single elevation) */}
+      {opsError && <V2Banner tone="warning" message={opsError} />}
+
+      {/* Alerts Row (Publishing Failures + Calendar Conflicts) */}
+      {(failedJobs.length > 0 || totalConflicts > 0) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {failedJobs.length > 0 && (
+            <V2Banner
+              tone="error"
+              title={
+                lang === "vi"
+                  ? `${failedJobs.length} tác vụ xuất bản bị lỗi`
+                  : `${failedJobs.length} publishing job(s) failed`
+              }
+              message={
+                failedJobs[0]?.lastError ||
+                failedJobs[0]?.error ||
+                (lang === "vi" ? "Kiểm tra hàng đợi để xem mã lỗi nhà cung cấp." : "Inspect the queue for provider error details.")
+              }
+              action={
+                <button type="button" onClick={() => onNavigateV2("queue")} className={v2BtnSecondary}>
+                  {lang === "vi" ? "Mở hàng đợi" : "Open queue"}
+                </button>
+              }
+            />
+          )}
+          {totalConflicts > 0 && (
+            <V2Banner
+              tone="warning"
+              title={
+                lang === "vi"
+                  ? `Phát hiện ${totalConflicts} xung đột lịch đăng`
+                  : `${totalConflicts} schedule conflict(s) detected`
+              }
+              message={
+                localConflicts[0]
+                  ? `${localConflicts[0].targetPage} · ${localConflicts[0].day} ${localConflicts[0].hourSlot} (${localConflicts[0].posts.length} ${lang === "vi" ? "bài trùng khung giờ" : "overlapping posts"})`
+                  : lang === "vi"
+                    ? "Mở lịch nội dung để dời khung giờ trùng lặp."
+                    : "Open Planner to stagger overlapping time slots."
+              }
+              action={
+                <button type="button" onClick={() => onNavigateV2("calendar")} className={v2BtnSecondary}>
+                  {lang === "vi" ? "Xử lý trên lịch" : "Resolve in Planner"}
+                </button>
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {/* Real Workspace Metrics Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((m) => (
-          <button
-            key={m.label}
-            type="button"
-            onClick={() => onNavigateV2(m.target)}
-            className="v2-surface group rounded-lg p-5 text-left transition-colors hover:border-[#6366F1]/50"
-          >
-            <div className="text-xs font-medium text-[var(--v2-ink-muted)]">{m.label}</div>
-            <div className="mt-2 font-mono text-3xl font-semibold tracking-tight text-[var(--v2-ink)] tabular-nums">
-              {m.value}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--v2-ink-subtle)]">
-              <span>{m.sub}</span>
-              <ArrowRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </button>
-        ))}
+        <V2StatCard
+          label={lang === "vi" ? "Đã lên lịch" : "Scheduled"}
+          value={scheduledCount}
+          detail={lang === "vi" ? `${draftCount} bản nháp đang lưu` : `${draftCount} drafts in hub`}
+          tone="accent"
+          onClick={() => onNavigateV2("queue")}
+        />
+        <V2StatCard
+          label={lang === "vi" ? "Chờ kiểm duyệt" : "Pending approval"}
+          value={pendingApprovalCount}
+          detail={lang === "vi" ? "Cần xác nhận trước đăng" : "Requires review before publish"}
+          tone={pendingApprovalCount > 0 ? "warning" : "default"}
+          onClick={() => onNavigateV2("content")}
+        />
+        <V2StatCard
+          label={lang === "vi" ? "Đã xuất bản" : "Published"}
+          value={publishedCount}
+          detail={
+            lang === "vi"
+              ? `${activePages}/${fanpages.length} kênh đang bật`
+              : `${activePages}/${fanpages.length} active channels`
+          }
+          tone="teal"
+          onClick={() => onNavigateV2("analytics")}
+        />
+        <V2StatCard
+          label={lang === "vi" ? "Leads & Tự động hóa" : "Leads & automation"}
+          value={contacts.length}
+          detail={lang === "vi" ? `${activeScenarios} luồng tự động bật` : `${activeScenarios} active workflows`}
+          onClick={() => onNavigateV2("inbox")}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Upcoming Queue Preview */}
-        <section className="v2-surface rounded-lg lg:col-span-2">
+        {/* Upcoming Tasks & Approvals */}
+        <V2Card padding="none" className="lg:col-span-2 overflow-hidden">
           <div className="flex items-center justify-between border-b v2-hairline px-5 py-3.5">
             <h2 className="text-sm font-semibold text-[var(--v2-ink)]">
-              {lang === "vi" ? "Nội dung sắp xuất bản & chờ duyệt" : "Upcoming & awaiting approval"}
+              {lang === "vi" ? "Tác vụ sắp tới & chờ duyệt" : "Upcoming tasks & approvals"}
             </h2>
             <button
               type="button"
-              onClick={() => onNavigateV2("queue")}
-              className="text-xs font-medium text-[#6366F1] hover:underline whitespace-nowrap shrink-0"
+              onClick={() => onNavigateV2("content")}
+              className="text-xs font-medium text-[#6366F1] hover:underline whitespace-nowrap"
             >
-              {lang === "vi" ? "Xem toàn bộ hàng đợi" : "View queue"}
+              {lang === "vi" ? "Mở Kho nội dung" : "Open Content Hub"}
             </button>
           </div>
-          {upcomingPosts.length === 0 ? (
-            <div className="px-5 py-10 text-center">
-              <p className="text-sm text-[var(--v2-ink-muted)]">
-                {lang === "vi"
-                  ? "Chưa có bài viết nào trong hàng đợi."
-                  : "No posts scheduled or awaiting approval yet."}
-              </p>
-              <button
-                type="button"
-                onClick={() => onNavigateV2("composer")}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {lang === "vi" ? "Tạo bài đầu tiên" : "Create first post"}
-              </button>
-            </div>
+          {upcomingTasks.length === 0 ? (
+            <V2EmptyState
+              icon={<CheckSquare className="h-6 w-6" />}
+              title={lang === "vi" ? "Không có bài viết nào đang chờ" : "No upcoming tasks yet"}
+              description={
+                lang === "vi"
+                  ? "Tạo bài viết mới hoặc đổi bộ lọc để xem lịch nội dung của bạn."
+                  : "Compose a post or clear filters to populate your upcoming publishing schedule."
+              }
+              action={
+                <button type="button" onClick={() => onNavigateV2("composer")} className={v2BtnPrimary}>
+                  <Plus className="h-3.5 w-3.5" />
+                  {lang === "vi" ? "Tạo bài đầu tiên" : "Create first post"}
+                </button>
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -176,79 +378,113 @@ export const V2CommandHome: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) =
                     <th className="px-5 py-2.5">{lang === "vi" ? "Tiêu đề" : "Title"}</th>
                     <th className="px-3 py-2.5">{lang === "vi" ? "Kênh" : "Channel"}</th>
                     <th className="px-3 py-2.5">{lang === "vi" ? "Trạng thái" : "Status"}</th>
-                    <th className="px-5 py-2.5 text-right">{lang === "vi" ? "Lịch" : "Scheduled"}</th>
+                    <th className="px-3 py-2.5 text-right">{lang === "vi" ? "Lịch" : "Scheduled"}</th>
+                    <th className="px-5 py-2.5 text-right">{lang === "vi" ? "Thao tác" : "Action"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y v2-hairline">
-                  {upcomingPosts.map((post) => (
-                    <tr
-                      key={post.id}
-                      onClick={() => onNavigateV2("content")}
-                      className="cursor-pointer transition-colors hover:bg-[var(--v2-surface-subtle)]"
-                    >
-                      <td className="px-5 py-2.5 font-medium text-[var(--v2-ink)]">
-                        <div className="max-w-[260px] truncate">{post.title}</div>
-                      </td>
-                      <td className="px-3 py-2.5 text-[var(--v2-ink-muted)]">
-                        {post.platform} · {post.targetPage}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
-                        {post.status === "pending_approval"
-                          ? lang === "vi"
-                            ? "Chờ duyệt"
-                            : "Pending"
-                          : lang === "vi"
-                            ? "Đã lên lịch"
-                            : "Scheduled"}
-                      </td>
-                      <td className="px-5 py-2.5 text-right font-mono text-[11px] text-[var(--v2-ink-subtle)] tabular-nums">
-                        {post.scheduledAt || "—"}
-                      </td>
-                    </tr>
-                  ))}
+                  {upcomingTasks.map((post) => {
+                    const st = statusLabelViEn(post.status, lang);
+                    return (
+                      <tr key={post.id} className="hover:bg-[var(--v2-surface-subtle)] transition-colors">
+                        <td className="px-5 py-2.5 font-medium text-[var(--v2-ink)]">
+                          <div className="max-w-[230px] truncate">{post.title}</div>
+                        </td>
+                        <td className="px-3 py-2.5 text-[var(--v2-ink-muted)] whitespace-nowrap">
+                          {post.platform} · {post.targetPage}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <V2StatusText label={st.label} tone={st.tone} />
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-[11px] text-[var(--v2-ink-subtle)] tabular-nums whitespace-nowrap">
+                          {post.scheduledAt || "—"}
+                        </td>
+                        <td className="px-5 py-2.5 text-right whitespace-nowrap">
+                          {post.status === "pending_approval" || post.status === "draft" ? (
+                            <button
+                              type="button"
+                              onClick={() => onUpdatePostStatus(post.id, "scheduled")}
+                              className="text-[11px] font-semibold text-[#6366F1] hover:underline"
+                            >
+                              {lang === "vi" ? "Duyệt lịch" : "Approve"}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateV2("calendar")}
+                              className="text-[11px] font-medium text-[var(--v2-ink-muted)] hover:text-[var(--v2-ink)]"
+                            >
+                              {lang === "vi" ? "Xem lịch" : "View"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </section>
+        </V2Card>
 
-        {/* Honest Operational Status & Quick Workflow */}
-        <section className="v2-surface flex flex-col justify-between rounded-lg p-5 space-y-5">
+        {/* Honest Operational Readiness Card */}
+        <V2Card className="flex flex-col justify-between space-y-5">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-ink)]">
-              <ShieldCheck className="h-4 w-4 text-[#0F766E] dark:text-[#2DD4BF]" />
-              <span>{lang === "vi" ? "Trạng thái vận hành thực" : "Live operational status"}</span>
+              <ShieldCheck className="h-4 w-4 text-[var(--v2-teal)]" />
+              <span>{lang === "vi" ? "Sức khỏe vận hành thực" : "Operational readiness"}</span>
             </div>
 
-            {goLive ? (
+            {loadingOps ? (
+              <V2LoadingSkeleton rows={3} />
+            ) : goLive ? (
               <dl className="divide-y v2-hairline text-xs">
                 <div className="flex items-center justify-between py-2">
-                  <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Phiên bản backend" : "Release version"}</dt>
+                  <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Phiên bản" : "Release"}</dt>
                   <dd className="font-mono font-medium text-[var(--v2-ink)] tabular-nums">{goLive.version}</dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Đã xác minh live" : "Verified live"}</dt>
-                  <dd className="font-mono font-semibold text-teal-700 dark:text-[#2DD4BF] tabular-nums">{goLive.verifiedCount}</dd>
+                  <dd className="font-mono font-semibold text-[var(--v2-teal)] tabular-nums">
+                    {goLive.verifiedCount}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Cần cấu hình / quyền" : "Needs config / perms"}</dt>
-                  <dd className="font-mono font-semibold text-amber-700 dark:text-amber-400 tabular-nums">{goLive.configRequiredCount}</dd>
+                  <dd className="font-mono font-semibold text-[var(--v2-warning)] tabular-nums">
+                    {goLive.configRequiredCount}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Lỗi hiện tại" : "Failed checks"}</dt>
-                  <dd className="font-mono font-semibold text-[var(--v2-ink)] tabular-nums">{goLive.failedCount}</dd>
+                  <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Tác vụ lỗi" : "Failed jobs"}</dt>
+                  <dd
+                    className={`font-mono font-semibold tabular-nums ${
+                      failedJobs.length > 0 ? "text-[var(--v2-danger)]" : "text-[var(--v2-ink)]"
+                    }`}
+                  >
+                    {failedJobs.length}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <dt className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Xung đột lịch" : "Schedule conflicts"}</dt>
+                  <dd
+                    className={`font-mono font-semibold tabular-nums ${
+                      totalConflicts > 0 ? "text-[var(--v2-warning)]" : "text-[var(--v2-ink)]"
+                    }`}
+                  >
+                    {totalConflicts}
+                  </dd>
                 </div>
               </dl>
-            ) : goLiveError ? (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {lang === "vi"
-                  ? `Không tải được trạng thái Go-Live (${goLiveError}).`
-                  : `Unable to load Go-Live summary (${goLiveError}).`}
-              </p>
             ) : (
-              <p className="text-xs text-[var(--v2-ink-subtle)]">
-                {lang === "vi" ? "Đang kiểm tra Go-Live Center..." : "Checking Go-Live Center..."}
-              </p>
+              <div className="flex items-center gap-2 text-xs text-[var(--v2-warning)]">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>
+                  {lang === "vi"
+                    ? "Không tải được báo cáo Go-Live Center."
+                    : "Unable to load Go-Live Center snapshot."}
+                </span>
+              </div>
             )}
           </div>
 
@@ -256,24 +492,21 @@ export const V2CommandHome: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) =
             <button
               type="button"
               onClick={() => onNavigateV2("settings")}
-              className="w-full inline-flex items-center justify-between rounded-lg border border-[var(--v2-border-strong)] px-3 py-2 text-xs font-medium text-[var(--v2-ink)] hover:bg-[var(--v2-surface-subtle)] transition-colors"
+              className="flex w-full items-center justify-between rounded-lg border border-[var(--v2-border-strong)] px-3 py-2 text-xs font-medium text-[var(--v2-ink)] hover:bg-[var(--v2-surface-subtle)]"
             >
               <span>{lang === "vi" ? "Mở Go-Live Center" : "Open Go-Live Center"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => onNavigateV2("content")}
-              className="w-full inline-flex items-center justify-between rounded-lg border border-[var(--v2-border)] px-3 py-2 text-xs font-medium text-[var(--v2-ink-muted)] hover:bg-[var(--v2-surface-subtle)] hover:text-[var(--v2-ink)] transition-colors"
+              onClick={() => onNavigateV2("connections")}
+              className="flex w-full items-center justify-between rounded-lg border border-[var(--v2-border)] px-3 py-2 text-xs font-medium text-[var(--v2-ink-muted)] hover:bg-[var(--v2-surface-subtle)] hover:text-[var(--v2-ink)]"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <CheckSquare className="h-3.5 w-3.5" />
-                {lang === "vi" ? "Duyệt hàng đợi bài viết" : "Review approval queue"}
-              </span>
-              <span className="font-mono tabular-nums">{pendingApprovalCount}</span>
+              <span>{lang === "vi" ? "Kiểm tra kết nối kênh" : "Manage channel connections"}</span>
+              <span className="font-mono tabular-nums">{fanpages.length}</span>
             </button>
           </div>
-        </section>
+        </V2Card>
       </div>
     </div>
   );

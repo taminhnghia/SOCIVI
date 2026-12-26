@@ -1,20 +1,66 @@
 /**
- * SOCIVI V2 (/v2/settings) — Go-Live Center, Dual-UI Rollout Controls & Shared Security/Backups.
+ * SOCIVI V2 (/v2/settings) — MP170 Complete Settings, Go-Live Center & Readiness Matrix.
+ * Aggregates live status from:
+ * - /api/socivi/v211/go-live-center
+ * - /api/system/health
+ * - /api/socivi/media-storage/status
+ * - Dual-UI rollout controls & immediate fallback to Classic (/)
  */
-import React, { Suspense, lazy } from "react";
-import { ArrowLeftRight, ShieldCheck } from "lucide-react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
+import { ArrowLeftRight, Download, Moon, RefreshCw, ShieldCheck, Sun } from "lucide-react";
 import { SociviV211GoLiveCenterPanel } from "../../features/socivi/SociviV211Panels";
 import type { SociviV2SharedProps } from "../types";
+import {
+  V2Banner,
+  V2Card,
+  V2LoadingSkeleton,
+  V2PageHeader,
+  V2SegmentedTabs,
+  V2StatusText,
+  v2BtnPrimary,
+  v2BtnSecondary,
+} from "../components/V2Primitives";
 
 const SecurityCloudView = lazy(() =>
   import("../../components/SecurityCloudView").then((m) => ({ default: m.SecurityCloudView })),
 );
 
+interface SystemHealthSnapshot {
+  status: string;
+  version: string;
+  persistence?: { backend?: string; code?: string; durable?: boolean; configurationRequired?: boolean };
+  scheduler?: {
+    workerHealth?: string;
+    schedulerMode?: string;
+    ready24x7?: boolean;
+    lastSweepAt?: string | null;
+    overdueJobs?: number;
+  };
+  integrations?: {
+    geminiApiKey?: boolean;
+    cronSecret?: boolean;
+    inboundWebhookSecret?: boolean;
+    facebookAppConfigured?: boolean;
+    tiktokClientConfigured?: boolean;
+    zaloAppConfigured?: boolean;
+  };
+}
+
+interface StorageStatusSnapshot {
+  provider?: string;
+  configured?: boolean;
+  bucket?: string;
+  status?: string;
+}
+
 export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) => {
   const {
     lang,
+    darkMode,
     workspaceNamespace,
     v2Enabled,
+    onToggleLang,
+    onToggleDarkMode,
     onToggleV2Rollout,
     onSwitchUiVersion,
     antiBan,
@@ -31,92 +77,262 @@ export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = 
     onCreateBackup,
     onExportWorkspaceJson,
     onImportWorkspaceJson,
+    onNotify,
   } = ctx;
+
+  const [tab, setTab] = useState<"go-live" | "preferences" | "security">("go-live");
+  const [sysHealth, setSysHealth] = useState<SystemHealthSnapshot | null>(null);
+  const [storage, setStorage] = useState<StorageStatusSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadReadiness = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [hRes, sRes] = await Promise.allSettled([
+        fetch(`/api/system/health?workspaceId=${encodeURIComponent(workspaceNamespace || "roar-coffee-pilot")}`),
+        fetch("/api/socivi/media-storage/status"),
+      ]);
+      if (hRes.status === "fulfilled" && hRes.value.ok) {
+        setSysHealth((await hRes.value.json()) as SystemHealthSnapshot);
+      }
+      if (sRes.status === "fulfilled" && sRes.value.ok) {
+        setStorage((await sRes.value.json()) as StorageStatusSnapshot);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load readiness checks.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadReadiness();
+  }, [workspaceNamespace]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--v2-ink)]">
-          {lang === "vi" ? "Cài đặt, Go-Live & Kiểm soát giao diện" : "Settings, Go-Live & Rollout Controls"}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--v2-ink-muted)]">
-          {lang === "vi"
-            ? "Quản lý trạng thái sẵn sàng live, sao lưu dữ liệu chung và chuyển đổi tức thì giữa hai giao diện."
-            : "Manage live readiness, shared workspace backups, and controlled dual-UI rollout."}
-        </p>
-      </div>
-
-      {/* MP161 Release Control & Immediate Fallback */}
-      <section className="v2-surface rounded-lg p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-ink)]">
-            <ShieldCheck className="h-4 w-4 text-[#6366F1]" />
-            <span>{lang === "vi" ? "Kiểm soát triển khai New Social Workspace (/v2)" : "New Social Workspace (/v2) rollout"}</span>
-          </div>
-          <span className="font-mono text-[11px] text-[var(--v2-ink-subtle)]">
-            {lang === "vi" ? "Mặc định: Classic (/)" : "Default: Classic (/)"}
-          </span>
-        </div>
-
-        <p className="text-xs leading-relaxed text-[var(--v2-ink-muted)]">
-          {lang === "vi"
-            ? "Giao diện Classic tại / luôn được giữ làm mặc định cho đến khi có phê duyệt thay thế. Bạn có thể tắt cờ /v2 hoặc quay lại Classic bất kỳ lúc nào mà không mất phiên đăng nhập hay dữ liệu."
-            : "Classic UI at / remains the default until explicitly authorized for replacement. Toggle the /v2 feature flag or return to Classic at any moment with zero session or data loss."}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => onSwitchUiVersion("classic")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--v2-border-strong)] px-3.5 py-2 text-xs font-medium text-[var(--v2-ink)] hover:bg-[var(--v2-surface-subtle)]"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            {lang === "vi" ? "Quay lại Classic Workspace (/)" : "Fall back to Classic Workspace (/)"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleV2Rollout(!v2Enabled)}
-            className="rounded-lg border border-[var(--v2-border)] px-3.5 py-2 text-xs font-medium text-[var(--v2-ink-muted)] hover:bg-[var(--v2-surface-subtle)] hover:text-[var(--v2-ink)]"
-          >
-            {v2Enabled
-              ? lang === "vi"
-                ? "Tắt cờ Preview /v2 (về Classic)"
-                : "Disable /v2 preview flag"
-              : lang === "vi"
-                ? "Bật lại cờ Preview /v2"
-                : "Enable /v2 preview flag"}
-          </button>
-        </div>
-      </section>
-
-      {/* Shared V2.11 Go-Live Center */}
-      <SociviV211GoLiveCenterPanel workspaceId={workspaceNamespace || "roar-coffee-pilot"} lang={lang} />
-
-      {/* Shared Security, Backups & Export */}
-      <Suspense
-        fallback={
-          <div className="v2-surface rounded-lg p-6 text-xs text-[var(--v2-ink-subtle)]">
-            {lang === "vi" ? "Đang tải cài đặt bảo mật..." : "Loading security & backups..."}
-          </div>
+      <V2PageHeader
+        title={lang === "vi" ? "Cài đặt, Go-Live & Sẵn sàng vận hành" : "Settings & Go-Live Center"}
+        subtitle={
+          lang === "vi"
+            ? "Kiểm tra trực tiếp Firebase, Storage, OAuth, Scheduler, Worker, bảo mật và quyền quay lại Classic UI."
+            : "Live checks for Firebase, Cloud Storage, OAuth, Scheduler, Worker health, security, and Classic UI rollback."
         }
-      >
-        <SecurityCloudView
-          lang={lang}
-          antiBan={antiBan}
-          twoFactorEnabled={twoFactorEnabled}
-          twoFactorVerified={twoFactorVerified}
-          offlineMode={offlineMode}
-          pendingOfflineSyncCount={pendingOfflineSyncCount}
-          backups={backups}
-          isAuthenticated={Boolean(user || activeAccount)}
-          onUpdateAntiBan={onUpdateAntiBan}
-          onToggleTwoFactor={onToggleTwoFactor}
-          onToggleOfflineMode={onToggleOfflineMode}
-          onCreateBackup={onCreateBackup}
-          onExportWorkspaceJson={onExportWorkspaceJson}
-          onImportWorkspaceJson={onImportWorkspaceJson}
-        />
-      </Suspense>
+        actions={
+          <V2SegmentedTabs<"go-live" | "preferences" | "security">
+            ariaLabel="Settings tabs"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { id: "go-live", label: "Go-Live Center" },
+              { id: "preferences", label: lang === "vi" ? "Tùy chọn & Rollout" : "Preferences" },
+              { id: "security", label: lang === "vi" ? "Bảo mật & Sao lưu" : "Security & Backups" },
+            ]}
+          />
+        }
+      />
+
+      {error && <V2Banner tone="error" message={error} />}
+
+      {tab === "go-live" && (
+        <div className="space-y-5">
+          {/* Quick Readiness Matrix */}
+          <V2Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-ink)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--v2-teal)]" />
+                <span>{lang === "vi" ? "Ma trận sẵn sàng tích hợp" : "Integration Readiness Matrix"}</span>
+              </div>
+              <button type="button" onClick={() => void loadReadiness()} className={v2BtnSecondary} disabled={loading}>
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                {lang === "vi" ? "Kiểm tra lại" : "Refresh"}
+              </button>
+            </div>
+
+            {loading ? (
+              <V2LoadingSkeleton rows={4} />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b v2-hairline text-[11px] font-medium text-[var(--v2-ink-subtle)]">
+                      <th className="py-2 pr-4">{lang === "vi" ? "Hạng mục" : "Subsystem"}</th>
+                      <th className="py-2 pr-4">{lang === "vi" ? "Trạng thái" : "Status"}</th>
+                      <th className="py-2">{lang === "vi" ? "Chi tiết thực" : "Observed detail"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y v2-hairline">
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">Firebase / Firestore</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText
+                          label={sysHealth?.persistence?.durable ? "DURABLE" : "CONFIGURATION_REQUIRED"}
+                          tone={sysHealth?.persistence?.durable ? "success" : "warning"}
+                        />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        {sysHealth?.persistence?.backend || "unknown"} · {sysHealth?.persistence?.code || "n/a"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">Cloud Media Storage</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText
+                          label={storage?.configured ? "CONFIGURED_NOT_VERIFIED" : "NOT_CONFIGURED"}
+                          tone={storage?.configured ? "accent" : "warning"}
+                        />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        {storage?.provider || "adapter"} · bucket={storage?.bucket || "unset"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">OAuth (Meta / TikTok / Zalo)</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText
+                          label={
+                            sysHealth?.integrations?.facebookAppConfigured ? "PARTIAL_CONFIGURED" : "NOT_CONFIGURED"
+                          }
+                          tone={sysHealth?.integrations?.facebookAppConfigured ? "accent" : "warning"}
+                        />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        meta={String(Boolean(sysHealth?.integrations?.facebookAppConfigured))} · tiktok=
+                        {String(Boolean(sysHealth?.integrations?.tiktokClientConfigured))} · zalo=
+                        {String(Boolean(sysHealth?.integrations?.zaloAppConfigured))}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">Scheduler & Worker</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText
+                          label={sysHealth?.scheduler?.ready24x7 ? "READY_24X7" : "LOCAL_OR_DEGRADED"}
+                          tone={sysHealth?.scheduler?.ready24x7 ? "success" : "warning"}
+                        />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        worker={sysHealth?.scheduler?.workerHealth || "unknown"} · mode=
+                        {sysHealth?.scheduler?.schedulerMode || "unknown"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">Gemini AI Key</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText
+                          label={sysHealth?.integrations?.geminiApiKey ? "CONFIGURED" : "NOT_CONFIGURED"}
+                          tone={sysHealth?.integrations?.geminiApiKey ? "success" : "warning"}
+                        />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        cronSecret={String(Boolean(sysHealth?.integrations?.cronSecret))} · webhookSecret=
+                        {String(Boolean(sysHealth?.integrations?.inboundWebhookSecret))}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2.5 pr-4 font-medium text-[var(--v2-ink)]">Release & Billing Guard</td>
+                      <td className="py-2.5 pr-4">
+                        <V2StatusText label="BILLING_DISABLED" tone="success" />
+                      </td>
+                      <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
+                        version={sysHealth?.version || "2.11.0-rc.1"} · defaultUI=classic (/)
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </V2Card>
+
+          <SociviV211GoLiveCenterPanel workspaceId={workspaceNamespace || "roar-coffee-pilot"} lang={lang} />
+        </div>
+      )}
+
+      {tab === "preferences" && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <V2Card className="space-y-4">
+            <h2 className="text-sm font-semibold text-[var(--v2-ink)]">
+              {lang === "vi" ? "Giao diện & Ngôn ngữ" : "Display & Language"}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={onToggleDarkMode} className={v2BtnSecondary}>
+                {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                {darkMode ? (lang === "vi" ? "Chuyển sang sáng" : "Switch to Light") : lang === "vi" ? "Chuyển sang tối" : "Switch to Dark"}
+              </button>
+              <button type="button" onClick={onToggleLang} className={v2BtnSecondary}>
+                {lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t v2-hairline pt-4">
+              <button type="button" onClick={onExportWorkspaceJson} className={v2BtnSecondary}>
+                <Download className="h-3.5 w-3.5" />
+                {lang === "vi" ? "Xuất JSON workspace" : "Export Workspace JSON"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void onCreateBackup(`V2 Manual Backup ${new Date().toISOString().slice(0, 16)}`);
+                  onNotify(lang === "vi" ? "Đã tạo bản sao lưu workspace." : "Backup snapshot created.");
+                }}
+                className={v2BtnPrimary}
+              >
+                {lang === "vi" ? "Tạo bản sao lưu" : "Create Backup"}
+              </button>
+            </div>
+          </V2Card>
+
+          <V2Card className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--v2-ink)]">
+                {lang === "vi" ? "Kiểm soát triển khai /v2" : "Dual-UI Rollout Control"}
+              </h2>
+              <span className="font-mono text-[11px] text-[var(--v2-ink-subtle)]">default: /</span>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--v2-ink-muted)]">
+              {lang === "vi"
+                ? "Classic Workspace tại / luôn là mặc định. Tắt cờ preview hoặc quay lại bất kỳ lúc nào mà không mất phiên đăng nhập hay dữ liệu."
+                : "Classic UI at / stays default. Disable the /v2 preview flag or fall back immediately with zero session or data loss."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => onSwitchUiVersion("classic")} className={v2BtnSecondary}>
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                {lang === "vi" ? "Quay lại Classic (/)" : "Fall back to Classic (/)"}
+              </button>
+              <button type="button" onClick={() => onToggleV2Rollout(!v2Enabled)} className={v2BtnSecondary}>
+                {v2Enabled
+                  ? lang === "vi"
+                    ? "Tắt cờ Preview /v2"
+                    : "Disable /v2 flag"
+                  : lang === "vi"
+                    ? "Bật lại cờ Preview /v2"
+                    : "Enable /v2 flag"}
+              </button>
+            </div>
+          </V2Card>
+        </div>
+      )}
+
+      {tab === "security" && (
+        <Suspense fallback={<V2LoadingSkeleton rows={5} />}>
+          <SecurityCloudView
+            lang={lang}
+            antiBan={antiBan}
+            twoFactorEnabled={twoFactorEnabled}
+            twoFactorVerified={twoFactorVerified}
+            offlineMode={offlineMode}
+            pendingOfflineSyncCount={pendingOfflineSyncCount}
+            backups={backups}
+            isAuthenticated={Boolean(user || activeAccount)}
+            onUpdateAntiBan={onUpdateAntiBan}
+            onToggleTwoFactor={onToggleTwoFactor}
+            onToggleOfflineMode={onToggleOfflineMode}
+            onCreateBackup={onCreateBackup}
+            onExportWorkspaceJson={onExportWorkspaceJson}
+            onImportWorkspaceJson={onImportWorkspaceJson}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
