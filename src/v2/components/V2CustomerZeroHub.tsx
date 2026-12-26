@@ -113,6 +113,8 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const [overview, setOverview] = useState<CzOverview | null>(null);
   const [platforms, setPlatforms] = useState<CzPlatformSpec[]>([]);
   const [metrics, setMetrics] = useState<CzMetrics | null>(null);
+  const [reviews,setReviews]=useState<Array<{jobId:string;contentCode:string;postId:string;permalink:string}>>([]);
+  const [reviewChecked,setReviewChecked]=useState<Record<string,boolean>>({});
   const [loading, setLoading] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -135,11 +137,14 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [ovRes, plRes, mtRes] = await Promise.allSettled([
+      const [ovRes, plRes, mtRes, reviewRes] = await Promise.allSettled([
         fetch("/api/socivi/customer-zero/overview", { headers: wsHeader }),
         fetch("/api/socivi/customer-zero/platforms", { headers: wsHeader }),
         fetch("/api/socivi/customer-zero/metrics", { headers: wsHeader }),
+        fetch("/api/socivi/customer-zero/pilot/reviews",{headers:wsHeader}),
       ]);
+      setReviews(reviewRes.status==="fulfilled"&&reviewRes.value.ok ? ((await reviewRes.value.json()).reviews??[]) : []);
+      setReviewChecked({});
       if (ovRes.status === "fulfilled" && ovRes.value.ok) {
         const data = (await ovRes.value.json()) as CzOverview;
         setOverview(data);
@@ -249,6 +254,21 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmVisualReview=async (review:{jobId:string;postId:string})=>{
+    if(!reviewChecked[review.jobId]) return;
+    setBusy(true);
+    try {
+      const res=await fetch("/api/socivi/customer-zero/pilot/review",{method:"POST",headers:{...wsHeader,"Content-Type":"application/json"},
+        body:JSON.stringify({jobId:review.jobId,postId:review.postId,visualOrderConfirmed:true})});
+      const data=await res.json().catch(()=>({}));
+      const ok=res.ok&&data.ok;
+      setFeedback({tone:ok?(data.sheetSynced?"success":"warning"):"error",text:lang==="vi"?
+        (ok?(data.sheetSynced?"Đã xác minh bài và cập nhật bảng.":"Đã xác minh bài, cần thử ghi lại bảng."):"Chưa xác minh được bài; không đăng lại."):
+        (ok?(data.sheetSynced?"Post verified; Sheet updated.":"Post verified; retry Sheet sync."):"Could not verify this post; do not repost.")});
+      await loadData();
+    }finally{setBusy(false);}
   };
 
   const toggleChannelPause = async () => {
@@ -472,6 +492,20 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
             </button>
           </div>
         </div>
+
+        {reviews.length>0 && <div className="space-y-2 rounded-lg border v2-hairline p-3">
+          <h3 className="text-sm font-semibold">{lang==="vi"?"Bài chờ kiểm tra thứ tự ảnh":"Posts awaiting photo-order review"}</h3>
+          {reviews.map(review=><div key={review.jobId} className="flex flex-wrap items-center gap-3 text-xs">
+            <a className="underline font-medium" href={review.permalink} target="_blank" rel="noreferrer">{review.contentCode} · {lang==="vi"?"Xem bài Facebook":"View Facebook post"}</a>
+            <label className="flex gap-2 items-center"><input type="checkbox" checked={!!reviewChecked[review.jobId]}
+              onChange={e=>setReviewChecked(prev=>({...prev,[review.jobId]:e.target.checked}))}/>
+              {lang==="vi"?"Đã nhìn thấy ảnh 4:5 → 1:1 → 1:1 đúng thứ tự":"I checked the displayed order 4:5 → 1:1 → 1:1"}
+            </label>
+            <button type="button" className={v2BtnSecondary} disabled={busy||!reviewChecked[review.jobId]} onClick={()=>void confirmVisualReview(review)}>
+              {lang==="vi"?"Xác minh bài":"Verify post"}
+            </button>
+          </div>)}
+        </div>}
 
         {/* Collapsible Admin Advanced Panel */}
         <div className="border-t v2-hairline pt-3">

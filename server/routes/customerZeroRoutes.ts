@@ -10,7 +10,7 @@
  */
 import express from "express";
 import { createRateLimiter, resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
-import { getAuthContext } from "../middleware/authMiddleware";
+import { getAuthContext, hasPermission } from "../middleware/authMiddleware";
 import { createCorrelationId } from "../services/sociviV29WorkflowAndAgencyService";
 import { verifySameOriginMutation } from "../services/sociviV212Service";
 import {
@@ -39,11 +39,13 @@ import {
   getGoogleWorkspaceOAuthConfig,
   mapMasterSheetRow,
   parseGoogleResourceUrl,
-  retryPendingSheetWritebacks,
   testGoogleSheetAndDriveAccess,
 } from "../services/googleWorkspaceSyncService";
 import { rollbackV29SyncBatch, syncV29MasterDataWithRollback } from "../services/sociviV29EnterpriseService";
+import { defaultV29Store } from "../persistence/v29DurableStore";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
+
+import { getPilotGoogleAccessToken, retryPilotSheetWritebacks, confirmPilotVisualReview, listPilotVisualReviews } from "../services/customerZeroPilotWorker";
 
 export const customerZeroRouter = express.Router();
 
@@ -132,12 +134,14 @@ customerZeroRouter.get("/google/status", (_req, res) => {
 customerZeroRouter.post("/google/test-access", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
+  const ctx=getAuthContext(req);
+  if(!ctx||!hasPermission(ctx.canonicalRole,"workspace:manage")) return res.status(403).json({ok:false,error:"WORKSPACE_ADMIN_REQUIRED"});
   const cfg = await getCustomerZeroConfig(ws);
-  const body = (req.body ?? {}) as { sheetUrl?: string; driveFolderUrl?: string };
   const result = await testGoogleSheetAndDriveAccess({
-    sheetUrl: body.sheetUrl ?? cfg.googleSheetUrl,
-    driveFolderUrl: body.driveFolderUrl ?? cfg.googleDriveFolderUrl,
+    sheetUrl:cfg.googleSheetUrl, driveFolderUrl:cfg.googleDriveFolderUrl,
+    accessToken:(await getPilotGoogleAccessToken({workspaceId:ws}))??undefined,
   });
+  await defaultV29Store.put(ws,"organizations",{...cfg,googleReadWriteVerified:result.ok,updatedAt:new Date().toISOString()});
   res.json(result);
 });
 
@@ -179,7 +183,27 @@ customerZeroRouter.post("/google/rollback", async (req, res) => {
 customerZeroRouter.post("/google/retry-writeback", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
-  res.json(await retryPendingSheetWritebacks({ workspaceId: ws }));
+  const ctx=getAuthContext(req);
+  if(!ctx||!hasPermission(ctx.canonicalRole,"publish:live")) return res.status(403).json({ok:false,error:"PUBLISHER_AUTH_REQUIRED"});
+  res.json(await retryPilotSheetWritebacks({workspaceId:ws}));
+});
+
+customerZeroRouter.get("/pilot/reviews", async (req,res) => {
+  const ws=resolveWs(req,res);
+  if(!ws) return;
+  const ctx=getAuthContext(req);
+  if(!ctx||!hasPermission(ctx.canonicalRole,"publish:live")) return res.status(403).json({ok:false,error:"PUBLISHER_AUTH_REQUIRED"});
+  res.json({ok:true,reviews:await listPilotVisualReviews({workspaceId:ws})});
+});
+// Human approval for the exact existing post; never performs a Meta POST.
+customerZeroRouter.post("/pilot/review", async (req,res) => {
+  const ws=resolveWs(req,res);
+  if(!ws) return;
+  const ctx=getAuthContext(req);
+  if(!ctx||!hasPermission(ctx.canonicalRole,"publish:live")) return res.status(403).json({ok:false,error:"PUBLISHER_AUTH_REQUIRED"});
+  const body=(req.body??{}) as Record<string,unknown>;
+  const result=await confirmPilotVisualReview({workspaceId:ws,jobId:typeof body.jobId==="string"?body.jobId:"",postId:typeof body.postId==="string"?body.postId:"",visualOrderConfirmed:body.visualOrderConfirmed===true,actor:ctx.member.email});
+  res.status(result.ok?200:400).json(result);
 });
 
 // ─── 4. Ordered Media Manifest & Policies ───────────────────────────────────
