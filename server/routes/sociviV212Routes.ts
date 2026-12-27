@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.13.0-rc.1 — Canonical Production-Readiness Router (MP171–MP180).
+ * SOCIVI V2.13.1 — Canonical Production-Readiness Router (MP171–MP180).
  * Mounted at `/api/socivi/v212`.
  */
 import express from "express";
@@ -18,8 +18,8 @@ import {
   buildBiAttributionSummary,
   buildPublishIdempotencyKey,
   canTransitionContentLifecycle,
-  createOAuthStateToken,
-  createPkcePair,
+  consumeDurableOAuthStateSession,
+  createDurableOAuthPkceSession,
   deleteBinaryMediaAsset,
   evaluateProductionSecurityGuards,
   getEightPlatformOAuthMatrix,
@@ -36,7 +36,6 @@ import {
   validatePublishPayloadForPlatform,
   validateRoleTransition,
   verifyBinaryMediaIntegrity,
-  verifyOAuthStateToken,
   verifySameOriginMutation,
   type ContentLifecycleState,
   type V212ProductRole,
@@ -156,7 +155,7 @@ sociviV212Router.post("/media/upload", express.json({ limit: "22mb" }), (req, re
     expectedSha256: body.expectedSha256,
   });
   if (!result.ok) {
-    res.status(400).json(result);
+    res.status(result.code === "LOCAL_DISK_FORBIDDEN_IN_PRODUCTION" ? 409 : 400).json(result);
     return;
   }
   res.status(201).json(result);
@@ -262,7 +261,7 @@ sociviV212Router.get("/oauth/matrix", async (req, res) => {
   });
 });
 
-sociviV212Router.post("/oauth/pkce/init", (req, res) => {
+sociviV212Router.post("/oauth/pkce/init", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const body = (req.body ?? {}) as { platformId?: string };
@@ -271,21 +270,11 @@ sociviV212Router.post("/oauth/pkce/init", (req, res) => {
     res.status(400).json({ ok: false, error: "platformId is required." });
     return;
   }
-  const pkce = createPkcePair();
-  const state = createOAuthStateToken(ws, platformId);
-  res.json({
-    ok: true,
-    platformId,
-    state,
-    codeChallenge: pkce.codeChallenge,
-    codeChallengeMethod: pkce.method,
-    // Keep codeVerifier server-side in production; exposed only for client PKCE handshake verification hint
-    pkceReady: true,
-    expiresInSeconds: 600,
-  });
+  const session = await createDurableOAuthPkceSession({ workspaceId: ws, platformId });
+  res.json(session);
 });
 
-sociviV212Router.post("/oauth/state/verify", (req, res) => {
+sociviV212Router.post("/oauth/state/verify", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const body = (req.body ?? {}) as { state?: string; platformId?: string };
@@ -293,7 +282,12 @@ sociviV212Router.post("/oauth/state/verify", (req, res) => {
     res.status(400).json({ ok: false, error: "state and platformId are required." });
     return;
   }
-  res.json(verifyOAuthStateToken(body.state, ws, body.platformId));
+  const result = await consumeDurableOAuthStateSession({
+    state: body.state,
+    expectedWorkspaceId: ws,
+    expectedPlatformId: body.platformId,
+  });
+  res.status(result.ok ? 200 : 400).json(result);
 });
 
 // ─── MP175: Extended 8-Role RBAC & Production Security Guards ───────────────

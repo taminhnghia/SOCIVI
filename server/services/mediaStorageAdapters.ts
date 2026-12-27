@@ -55,13 +55,27 @@ export interface SignedUploadUrlResult {
   message: string;
 }
 
+export type ConfirmUploadStatus =
+  | "verified"
+  | "checksum_mismatch"
+  | "mime_mismatch"
+  | "size_mismatch"
+  | "object_missing"
+  | "remote_verification_failed"
+  | "configuration_required"
+  | "local_metadata_only";
+
 export interface ConfirmUploadResult {
   ok: boolean;
   verified: boolean;
-  status: "verified" | "checksum_mismatch" | "object_missing" | "configuration_required" | "local_metadata_only";
+  status: ConfirmUploadStatus;
   objectKey: string;
   checksumSha256: string | null;
   sizeBytes: number;
+  mimeType?: string | null;
+  remoteEtag?: string | null;
+  verificationMethod?: "s3_sigv4_get" | "s3_sigv4_head" | "gcs_metadata_get" | "local_only" | null;
+  verifiedAt?: string | null;
   message: string;
 }
 
@@ -71,6 +85,7 @@ export interface ObjectMetadata {
   mimeType: string | null;
   sizeBytes: number | null;
   checksumSha256: string | null;
+  etag?: string | null;
   verifiedAt: string;
 }
 
@@ -81,6 +96,8 @@ export interface StorageConnectionCheck {
   latencyMs: number;
   message: string;
 }
+
+export type StorageFetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface MediaStorageProvider {
   readonly id: MediaStorageAdapterId;
@@ -95,13 +112,21 @@ export interface MediaStorageProvider {
   confirmUpload(input: {
     objectKey: string;
     expectedSha256?: string;
+    expectedMimeType?: string;
     sizeBytes: number;
+    maxSizeBytes?: number;
     contentBytes?: Uint8Array;
+    authBearerToken?: string;
+    fetchFn?: StorageFetchLike;
+    /** @deprecated Ignored in V2.13.1 — server always verifies the remote object directly. */
     objectVerifiedOnRemote?: boolean;
   }): Promise<ConfirmUploadResult>;
   getDownloadUrl(objectKey: string, expiresInSeconds?: number): Promise<{ url: string | null; expiresInSeconds: number; message: string }>;
   deleteObject(objectKey: string): Promise<{ deleted: boolean; message: string }>;
-  getObjectMetadata(objectKey: string): Promise<ObjectMetadata>;
+  getObjectMetadata(
+    objectKey: string,
+    options?: { fetchFn?: StorageFetchLike; authBearerToken?: string },
+  ): Promise<ObjectMetadata>;
   verifyChecksum(bytes: Uint8Array, expectedSha256: string): { match: boolean; actualSha256: string };
   checkConnection(): Promise<StorageConnectionCheck>;
 }
@@ -149,7 +174,7 @@ function hmacSha256(key: Buffer | string, data: string): Buffer {
 }
 
 export function createAwsSigV4PresignedUrl(input: {
-  method: "PUT" | "GET";
+  method: "PUT" | "GET" | "HEAD";
   endpoint: string;
   bucket: string;
   objectKey: string;
@@ -513,6 +538,48 @@ export function listMediaStorageAdapters(env: NodeJS.ProcessEnv = process.env): 
   ];
 }
 
+// ─── V2.13.1 Shared Production Guards & Adapter Resolver ────────────────────
+export function isLocalDiskWriteBlocked(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.NODE_ENV === "production" ||
+    Boolean(env.VERCEL) ||
+    env.SOCIVI_STRICT_PROD_PERSISTENCE === "true"
+  );
+}
+
+export function resolveSharedDurableMediaAdapter(
+  preferred?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): MediaStorageAdapterId | null {
+  const adapters = listMediaStorageAdapters(env);
+  if (preferred) {
+    const match = adapters.find(
+      (a) => a.id === preferred && a.configured && a.durable && a.id !== "local_meta",
+    );
+    return match ? match.id : null;
+  }
+  const firstDurable = adapters.find((a) => a.configured && a.durable && a.id !== "local_meta");
+  return firstDurable ? firstDurable.id : null;
+}
+
+function getMaxBytesForMime(mimeType?: string | null): number {
+  const m = String(mimeType || "").toLowerCase();
+  if (m.startsWith("video/")) return MAX_MEDIA_SIZE_BYTES.video;
+  if (m.startsWith("audio/")) return MAX_MEDIA_SIZE_BYTES.audio;
+  return MAX_MEDIA_SIZE_BYTES.image;
+}
+
+function parseHexSha256Header(headers: Headers): string | null {
+  const raw =
+    headers.get("x-amz-checksum-sha256") ||
+    headers.get("x-amz-meta-sha256") ||
+    headers.get("x-goog-meta-sha256") ||
+    "";
+  const trimmed = raw.trim();
+  if (/^[a-f0-9]{64}$/i.test(trimmed)) return trimmed.toLowerCase();
+  return null;
+}
+
 // ─── Full Provider Implementation Factory ───────────────────────────────────
 export function createMediaStorageProvider(
   adapterId: MediaStorageAdapterId,
@@ -655,6 +722,8 @@ export function createMediaStorageProvider(
     },
 
     async confirmUpload(input) {
+      const nowIso = new Date().toISOString();
+      // Validate caller-supplied bytes immediately if provided (never sufficient alone for cloud adapters)
       if (input.contentBytes && input.expectedSha256) {
         const check = verifyMediaChecksum(input.contentBytes, input.expectedSha256);
         if (!check.match) {
@@ -669,7 +738,20 @@ export function createMediaStorageProvider(
           };
         }
       }
+
       if (adapterId === "local_meta") {
+        if (isLocalDiskWriteBlocked(env)) {
+          return {
+            ok: false,
+            verified: false,
+            status: "configuration_required",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: input.sizeBytes,
+            verificationMethod: null,
+            message: "Local metadata adapter is disabled in production. Configure R2, S3, or Firebase Storage.",
+          };
+        }
         const actual = input.contentBytes ? sha256Hex(input.contentBytes) : input.expectedSha256 ?? null;
         return {
           ok: true,
@@ -678,9 +760,13 @@ export function createMediaStorageProvider(
           objectKey: input.objectKey,
           checksumSha256: actual,
           sizeBytes: input.sizeBytes,
+          mimeType: input.expectedMimeType ?? null,
+          verificationMethod: "local_only",
+          verifiedAt: nowIso,
           message: LOCAL_BROWSER_PREP_DISCLOSURE,
         };
       }
+
       if (!status.configured) {
         return {
           ok: false,
@@ -692,40 +778,395 @@ export function createMediaStorageProvider(
           message: `${status.displayName} is not configured.`,
         };
       }
-      if (input.contentBytes && input.expectedSha256) {
-        const check = verifyMediaChecksum(input.contentBytes, input.expectedSha256);
-        if (!check.match) {
+
+      // V2.13.1: NEVER trust client-supplied `objectVerifiedOnRemote`.
+      // Always inspect the real object on cloud storage via authenticated HEAD/GET.
+      const fetchFn: StorageFetchLike = input.fetchFn ?? fetch;
+      const expectedSha = input.expectedSha256 ? input.expectedSha256.trim().toLowerCase() : null;
+      const expectedMime = input.expectedMimeType ? input.expectedMimeType.trim().toLowerCase() : null;
+      const maxAllowedBytes = Math.max(
+        1,
+        Math.min(
+          MAX_MEDIA_SIZE_BYTES.video,
+          input.maxSizeBytes ?? getMaxBytesForMime(expectedMime),
+        ),
+      );
+
+      const s3 = getS3Params();
+      if (s3) {
+        try {
+          const headUrl = createAwsSigV4PresignedUrl({
+            method: "HEAD",
+            endpoint: s3.endpoint,
+            bucket: s3.bucket,
+            objectKey: input.objectKey,
+            accessKeyId: s3.accessKeyId,
+            secretAccessKey: s3.secretAccessKey,
+            region: s3.region,
+            expiresInSeconds: 180,
+          });
+          const headRes = await fetchFn(headUrl, {
+            method: "HEAD",
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (headRes.status === 404) {
+            return {
+              ok: false,
+              verified: false,
+              status: "object_missing",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: input.sizeBytes,
+              message: `Object not found on ${status.displayName} (HTTP 404).`,
+            };
+          }
+          if (!headRes.ok) {
+            return {
+              ok: false,
+              verified: false,
+              status: "remote_verification_failed",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: input.sizeBytes,
+              message: `Remote HEAD verification failed on ${status.displayName} (HTTP ${headRes.status}).`,
+            };
+          }
+
+          const remoteSizeHeader = headRes.headers.get("content-length");
+          const remoteSize = remoteSizeHeader !== null ? Number.parseInt(remoteSizeHeader, 10) : NaN;
+          const remoteMime = (headRes.headers.get("content-type") || "").split(";")[0].trim().toLowerCase() || null;
+          const remoteEtag = headRes.headers.get("etag") || null;
+          const headerSha = parseHexSha256Header(headRes.headers);
+
+          if (!Number.isFinite(remoteSize) || remoteSize <= 0) {
+            return {
+              ok: false,
+              verified: false,
+              status: "size_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: 0,
+              mimeType: remoteMime,
+              message: "Remote object is empty or missing valid Content-Length.",
+            };
+          }
+          if (remoteSize > maxAllowedBytes) {
+            return {
+              ok: false,
+              verified: false,
+              status: "size_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: remoteSize,
+              mimeType: remoteMime,
+              message: `Remote object (${remoteSize} bytes) exceeds allowed limit (${maxAllowedBytes} bytes).`,
+            };
+          }
+          if (input.sizeBytes > 0 && remoteSize !== input.sizeBytes) {
+            return {
+              ok: false,
+              verified: false,
+              status: "size_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: remoteSize,
+              mimeType: remoteMime,
+              message: `Remote object size (${remoteSize}) does not match declared size (${input.sizeBytes}).`,
+            };
+          }
+          if (remoteMime && !ALLOWED_MEDIA_MIME_TYPES.has(remoteMime)) {
+            return {
+              ok: false,
+              verified: false,
+              status: "mime_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: remoteSize,
+              mimeType: remoteMime,
+              message: `Remote MIME type "${remoteMime}" is not allowed.`,
+            };
+          }
+          if (expectedMime && remoteMime && remoteMime !== expectedMime) {
+            return {
+              ok: false,
+              verified: false,
+              status: "mime_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: remoteSize,
+              mimeType: remoteMime,
+              message: `Remote MIME mismatch: expected ${expectedMime}, got ${remoteMime}.`,
+            };
+          }
+
+          // Download bounded remote bytes to verify magic bytes & SHA-256 directly from cloud storage
+          const getUrl = createAwsSigV4PresignedUrl({
+            method: "GET",
+            endpoint: s3.endpoint,
+            bucket: s3.bucket,
+            objectKey: input.objectKey,
+            accessKeyId: s3.accessKeyId,
+            secretAccessKey: s3.secretAccessKey,
+            region: s3.region,
+            expiresInSeconds: 180,
+          });
+          const getRes = await fetchFn(getUrl, {
+            method: "GET",
+            signal: AbortSignal.timeout(20_000),
+          });
+          if (!getRes.ok) {
+            return {
+              ok: false,
+              verified: false,
+              status: "remote_verification_failed",
+              objectKey: input.objectKey,
+              checksumSha256: headerSha,
+              sizeBytes: remoteSize,
+              mimeType: remoteMime,
+              message: `Remote GET verification failed on ${status.displayName} (HTTP ${getRes.status}).`,
+            };
+          }
+          const remoteBytes = new Uint8Array(await getRes.arrayBuffer());
+          if (remoteBytes.length > maxAllowedBytes || (input.sizeBytes > 0 && remoteBytes.length !== input.sizeBytes)) {
+            return {
+              ok: false,
+              verified: false,
+              status: "size_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: null,
+              sizeBytes: remoteBytes.length,
+              mimeType: remoteMime,
+              message: `Downloaded remote object size (${remoteBytes.length}) failed validation.`,
+            };
+          }
+          const sig = detectFileSignature(remoteBytes);
+          if (!sig.safe) {
+            return {
+              ok: false,
+              verified: false,
+              status: "mime_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: sha256Hex(remoteBytes),
+              sizeBytes: remoteBytes.length,
+              mimeType: remoteMime,
+              message: "Remote object failed binary magic-byte validation.",
+            };
+          }
+          const verifiedMime = expectedMime || remoteMime || sig.detectedMime;
+          if (expectedMime && sig.detectedMime && sig.detectedMime !== expectedMime) {
+            return {
+              ok: false,
+              verified: false,
+              status: "mime_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: sha256Hex(remoteBytes),
+              sizeBytes: remoteBytes.length,
+              mimeType: sig.detectedMime,
+              message: `Magic-byte MIME mismatch: expected ${expectedMime}, detected ${sig.detectedMime}.`,
+            };
+          }
+          const actualSha = sha256Hex(remoteBytes);
+          if (expectedSha && actualSha !== expectedSha) {
+            return {
+              ok: false,
+              verified: false,
+              status: "checksum_mismatch",
+              objectKey: input.objectKey,
+              checksumSha256: actualSha,
+              sizeBytes: remoteBytes.length,
+              mimeType: verifiedMime,
+              message: "Remote object SHA-256 does not match expected checksum.",
+            };
+          }
+
+          return {
+            ok: true,
+            verified: true,
+            status: "verified",
+            objectKey: input.objectKey,
+            checksumSha256: actualSha,
+            sizeBytes: remoteBytes.length,
+            mimeType: verifiedMime,
+            remoteEtag,
+            verificationMethod: "s3_sigv4_get",
+            verifiedAt: nowIso,
+            message: `Object bytes, MIME, size, and SHA-256 verified directly on ${status.displayName}.`,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            verified: false,
+            status: "remote_verification_failed",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: input.sizeBytes,
+            message: err instanceof Error ? err.message : "Remote verification request failed.",
+          };
+        }
+      }
+
+      // Firebase Storage (GCS JSON API metadata + bounded media readback)
+      const fbBucket = (env.FIREBASE_STORAGE_BUCKET || "").trim();
+      if (!fbBucket) {
+        return {
+          ok: false,
+          verified: false,
+          status: "configuration_required",
+          objectKey: input.objectKey,
+          checksumSha256: null,
+          sizeBytes: input.sizeBytes,
+          message: "FIREBASE_STORAGE_BUCKET is not configured.",
+        };
+      }
+      try {
+        const headers: Record<string, string> = {};
+        if (input.authBearerToken) {
+          headers.Authorization = `Bearer ${input.authBearerToken}`;
+        }
+        const metaUrl = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(fbBucket)}/o/${encodeURIComponent(input.objectKey)}`;
+        const metaRes = await fetchFn(metaUrl, {
+          method: "GET",
+          headers,
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (metaRes.status === 404) {
+          return {
+            ok: false,
+            verified: false,
+            status: "object_missing",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: input.sizeBytes,
+            message: "Object not found in Firebase Storage bucket (HTTP 404).",
+          };
+        }
+        if (!metaRes.ok) {
+          return {
+            ok: false,
+            verified: false,
+            status: "remote_verification_failed",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: input.sizeBytes,
+            message: `Firebase Storage metadata check failed (HTTP ${metaRes.status}).`,
+          };
+        }
+        const meta = (await metaRes.json().catch(() => ({}))) as {
+          contentType?: string;
+          size?: string;
+          etag?: string;
+          metadata?: Record<string, string>;
+        };
+        const remoteSize = meta.size ? Number.parseInt(meta.size, 10) : NaN;
+        const remoteMime = (meta.contentType || "").split(";")[0].trim().toLowerCase() || null;
+        if (!Number.isFinite(remoteSize) || remoteSize <= 0 || remoteSize > maxAllowedBytes) {
+          return {
+            ok: false,
+            verified: false,
+            status: "size_mismatch",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: Number.isFinite(remoteSize) ? remoteSize : 0,
+            mimeType: remoteMime,
+            message: "Firebase Storage object size failed validation.",
+          };
+        }
+        if (input.sizeBytes > 0 && remoteSize !== input.sizeBytes) {
+          return {
+            ok: false,
+            verified: false,
+            status: "size_mismatch",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: remoteSize,
+            mimeType: remoteMime,
+            message: `Firebase Storage size mismatch: expected ${input.sizeBytes}, got ${remoteSize}.`,
+          };
+        }
+        if (!remoteMime || !ALLOWED_MEDIA_MIME_TYPES.has(remoteMime) || (expectedMime && remoteMime !== expectedMime)) {
+          return {
+            ok: false,
+            verified: false,
+            status: "mime_mismatch",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: remoteSize,
+            mimeType: remoteMime,
+            message: `Firebase Storage MIME validation failed (${remoteMime || "unknown"}).`,
+          };
+        }
+
+        // Verify SHA-256 via alt=media readback (do not trust custom metadata alone if expectedSha is specified)
+        const mediaUrl = `${metaUrl}?alt=media`;
+        const mediaRes = await fetchFn(mediaUrl, {
+          method: "GET",
+          headers,
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!mediaRes.ok) {
+          return {
+            ok: false,
+            verified: false,
+            status: "remote_verification_failed",
+            objectKey: input.objectKey,
+            checksumSha256: null,
+            sizeBytes: remoteSize,
+            mimeType: remoteMime,
+            message: `Firebase Storage byte readback failed (HTTP ${mediaRes.status}).`,
+          };
+        }
+        const remoteBytes = new Uint8Array(await mediaRes.arrayBuffer());
+        const sig = detectFileSignature(remoteBytes);
+        if (!sig.safe || (expectedMime && sig.detectedMime && sig.detectedMime !== expectedMime)) {
+          return {
+            ok: false,
+            verified: false,
+            status: "mime_mismatch",
+            objectKey: input.objectKey,
+            checksumSha256: sha256Hex(remoteBytes),
+            sizeBytes: remoteBytes.length,
+            mimeType: sig.detectedMime || remoteMime,
+            message: "Firebase Storage object failed binary magic-byte validation.",
+          };
+        }
+        const actualSha = sha256Hex(remoteBytes);
+        if (expectedSha && actualSha !== expectedSha) {
           return {
             ok: false,
             verified: false,
             status: "checksum_mismatch",
             objectKey: input.objectKey,
-            checksumSha256: check.actualSha256,
-            sizeBytes: input.sizeBytes,
-            message: "SHA-256 checksum mismatch; object NOT marked as uploaded.",
+            checksumSha256: actualSha,
+            sizeBytes: remoteBytes.length,
+            mimeType: remoteMime,
+            message: "Firebase Storage object SHA-256 does not match expected checksum.",
           };
         }
-      }
-      if (!input.objectVerifiedOnRemote) {
+
+        return {
+          ok: true,
+          verified: true,
+          status: "verified",
+          objectKey: input.objectKey,
+          checksumSha256: actualSha,
+          sizeBytes: remoteBytes.length,
+          mimeType: remoteMime,
+          remoteEtag: meta.etag || null,
+          verificationMethod: "gcs_metadata_get",
+          verifiedAt: nowIso,
+          message: "Object verified directly on Firebase Storage (metadata, magic bytes, size, SHA-256).",
+        };
+      } catch (err) {
         return {
           ok: false,
           verified: false,
-          status: "object_missing",
+          status: "remote_verification_failed",
           objectKey: input.objectKey,
-          checksumSha256: input.expectedSha256 ?? null,
+          checksumSha256: null,
           sizeBytes: input.sizeBytes,
-          message: "Remote object existence has not been confirmed yet; asset remains pending.",
+          message: err instanceof Error ? err.message : "Firebase Storage verification error.",
         };
       }
-      return {
-        ok: true,
-        verified: true,
-        status: "verified",
-        objectKey: input.objectKey,
-        checksumSha256: input.expectedSha256 ?? (input.contentBytes ? sha256Hex(input.contentBytes) : null),
-        sizeBytes: input.sizeBytes,
-        message: `Object verified on ${status.displayName}.`,
-      };
     },
 
     async getDownloadUrl(objectKey, expiresInSeconds = 900) {
@@ -759,15 +1200,72 @@ export function createMediaStorageProvider(
       return { deleted: false, message: `Remote delete for "${objectKey}" requires live SDK confirmation on ${status.displayName}.` };
     },
 
-    async getObjectMetadata(objectKey) {
-      return {
+    async getObjectMetadata(objectKey, options) {
+      const verifiedAt = new Date().toISOString();
+      const empty: ObjectMetadata = {
         objectKey,
         exists: false,
         mimeType: null,
         sizeBytes: null,
         checksumSha256: null,
-        verifiedAt: new Date().toISOString(),
+        etag: null,
+        verifiedAt,
       };
+      if (!status.configured || adapterId === "local_meta") return empty;
+      const fetchFn: StorageFetchLike = options?.fetchFn ?? fetch;
+      const s3 = getS3Params();
+      try {
+        if (s3) {
+          const headUrl = createAwsSigV4PresignedUrl({
+            method: "HEAD",
+            endpoint: s3.endpoint,
+            bucket: s3.bucket,
+            objectKey,
+            accessKeyId: s3.accessKeyId,
+            secretAccessKey: s3.secretAccessKey,
+            region: s3.region,
+            expiresInSeconds: 180,
+          });
+          const res = await fetchFn(headUrl, { method: "HEAD", signal: AbortSignal.timeout(10_000) });
+          if (!res.ok) return empty;
+          const len = res.headers.get("content-length");
+          return {
+            objectKey,
+            exists: true,
+            mimeType: (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase() || null,
+            sizeBytes: len !== null ? Number.parseInt(len, 10) : null,
+            checksumSha256: parseHexSha256Header(res.headers),
+            etag: res.headers.get("etag") || null,
+            verifiedAt,
+          };
+        }
+        const fbBucket = (env.FIREBASE_STORAGE_BUCKET || "").trim();
+        if (!fbBucket) return empty;
+        const headers: Record<string, string> = {};
+        if (options?.authBearerToken) headers.Authorization = `Bearer ${options.authBearerToken}`;
+        const metaUrl = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(fbBucket)}/o/${encodeURIComponent(objectKey)}`;
+        const res = await fetchFn(metaUrl, { method: "GET", headers, signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return empty;
+        const meta = (await res.json().catch(() => ({}))) as {
+          contentType?: string;
+          size?: string;
+          etag?: string;
+          metadata?: Record<string, string>;
+        };
+        return {
+          objectKey,
+          exists: true,
+          mimeType: (meta.contentType || "").split(";")[0].trim().toLowerCase() || null,
+          sizeBytes: meta.size ? Number.parseInt(meta.size, 10) : null,
+          checksumSha256: meta.metadata?.sha256 && /^[a-f0-9]{64}$/i.test(meta.metadata.sha256)
+            ? meta.metadata.sha256.toLowerCase()
+            : null,
+          etag: meta.etag || null,
+          verifiedAt,
+        };
+      } catch {
+        return empty;
+      }
     },
 
     verifyChecksum: verifyMediaChecksum,

@@ -259,6 +259,26 @@
       "version": 1,
       "createdAt": "2026-12-27T12:36:48.212Z",
       "updatedAt": "2026-12-27T12:36:48.212Z"
+    },
+    "aud_sec_confirm_1798377890256_33ysxn": {
+      "id": "aud_sec_confirm_1798377890256_33ysxn",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-27T13:24:50.256Z",
+      "updatedAt": "2026-12-27T13:24:50.256Z"
+    },
+    "aud_sec_1798377890292_rixg0u": {
+      "id": "aud_sec_1798377890292_rixg0u",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-27T13:24:50.292Z",
+      "updatedAt": "2026-12-27T13:24:50.292Z"
     }
   },
   "mem-1798364263224-5sl": {
@@ -471,6 +491,77 @@
       "outcome": "allowed",
       "correlationId": "corr_1798375019476_7be448c1",
       "targetId": "cz_metric_1798375019476_691d89",
+      "summary": "Recorded metric event verified_post."
+    }
+  },
+  "mem-1798377903186-2f8": {
+    "cz_audit_1798377903555_c392eabe": {
+      "id": "cz_audit_1798377903555_c392eabe",
+      "workspaceId": "mem-1798377903186-2f8",
+      "version": 1,
+      "createdAt": "2026-12-27T13:25:03.555Z",
+      "updatedAt": "2026-12-27T13:25:03.555Z",
+      "action": "workflow.step_update",
+      "actorId": "mem-1798377903186-2f8",
+      "actorEmail": "mp181_manager_mgr_1798377903119_u6ha@example.com",
+      "actorRole": "manager",
+      "outcome": "allowed",
+      "correlationId": "corr_1798377903552_335bf9ec",
+      "targetId": "select_workspace_brand_cip",
+      "summary": "Updated workflow step select_workspace_brand_cip -> completed."
+    }
+  },
+  "mem-1798377903046-7pb": {
+    "cz_audit_1798377903570_4f85ea69": {
+      "id": "cz_audit_1798377903570_4f85ea69",
+      "workspaceId": "mem-1798377903046-7pb",
+      "version": 1,
+      "createdAt": "2026-12-27T13:25:03.570Z",
+      "updatedAt": "2026-12-27T13:25:03.570Z",
+      "action": "onboarding.update",
+      "actorId": "mem-1798377903046-7pb",
+      "actorEmail": "mp181_admin_owner_1798377902944_uwv3@example.com",
+      "actorRole": "workspace_owner",
+      "outcome": "allowed",
+      "correlationId": "corr_1798377903567_868ef61b",
+      "targetId": "customer_zero_onboarding",
+      "summary": "Updated Customer Zero onboarding (dryRunMode=true, livePublishEnabled=false, paused=false).",
+      "metadata": {
+        "brandId": "pilot",
+        "cipVersion": "v1.0",
+        "postsPerDay": 2,
+        "orderingPolicyId": "standard_01_02_03",
+        "channelKillSwitch": false
+      }
+    },
+    "cz_metric_1798377903579_da8d50": {
+      "id": "cz_metric_1798377903579_da8d50",
+      "workspaceId": "mem-1798377903046-7pb",
+      "version": 1,
+      "createdAt": "2026-12-27T13:25:03.579Z",
+      "updatedAt": "2026-12-27T13:25:03.579Z",
+      "eventType": "verified_post",
+      "durationSeconds": 45,
+      "success": true,
+      "costUsd": 0.02,
+      "actorId": "mem-1798377903046-7pb",
+      "actorEmail": "mp181_admin_owner_1798377902944_uwv3@example.com",
+      "actorRole": "workspace_owner",
+      "recordedAt": "2026-12-27T13:25:03.579Z"
+    },
+    "cz_audit_1798377903580_134e1ec0": {
+      "id": "cz_audit_1798377903580_134e1ec0",
+      "workspaceId": "mem-1798377903046-7pb",
+      "version": 1,
+      "createdAt": "2026-12-27T13:25:03.580Z",
+      "updatedAt": "2026-12-27T13:25:03.580Z",
+      "action": "metrics.record",
+      "actorId": "mem-1798377903046-7pb",
+      "actorEmail": "mp181_admin_owner_1798377902944_uwv3@example.com",
+      "actorRole": "workspace_owner",
+      "outcome": "allowed",
+      "correlationId": "corr_1798377903579_d85a3ada",
+      "targetId": "cz_metric_1798377903579_da8d50",
       "summary": "Recorded metric event verified_post."
     }
   }

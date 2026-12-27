@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.13.0-rc.1 — Production Integration & Go Live Regression Suite (MP186–MP192).
+ * SOCIVI V2.13.1 — Production Integration & Go Live Regression Suite (MP186–MP192).
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -63,9 +63,9 @@ async function withServer(router: express.Router, basePath: string, fn: (baseUrl
   }
 }
 
-test("V2.13 MP192: Unified version 2.13.0-rc.1 across brand and Customer Zero", () => {
-  assert.equal(SOCIVI_BRAND.version, "2.13.0-rc.1");
-  assert.equal(CUSTOMER_ZERO_VERSION, "2.13.0-rc.1");
+test("V2.13 MP192: Unified version 2.13.1 across brand and Customer Zero", () => {
+  assert.equal(SOCIVI_BRAND.version, "2.13.1");
+  assert.equal(CUSTOMER_ZERO_VERSION, "2.13.1");
 });
 
 test("V2.13 MP188: Asia/Ho_Chi_Minh midnight reset (17:00:00.000Z) & concurrent 200-request quota cap (150/day)", async () => {

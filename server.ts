@@ -74,6 +74,9 @@ import {
 import { v13Router } from "./server/routes/v13Routes";
 import { platformRouter } from "./server/routes/platformRoutes";
 import { sociviRouter } from "./server/routes/sociviRoutes";
+import { defaultV29Store, type V29StoredRecord } from "./server/persistence/v29DurableStore";
+import { resolveSharedDurableMediaAdapter } from "./server/services/mediaStorageAdapters";
+import { getCustomerZeroConfig } from "./server/services/customerZeroService";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -263,7 +266,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.13.0-rc.1",
+    version: "2.13.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -286,55 +289,145 @@ app.get("/api/health", async (_req, res) => {
   });
 });
 
-app.get("/api/ready", async (_req, res) => {
+app.get("/api/ready", async (req, res) => {
   await ensureRuntimeInitialized();
-  const schedulerHealth = getSchedulerHealth();
-  const persistenceReady = schedulerHealth.queueStorage.durable && !schedulerHealth.queueStorage.configurationRequired;
-  const mediaStorageReady = Boolean(
-    process.env.FIREBASE_STORAGE_BUCKET?.trim() ||
-      (process.env.CLOUDFLARE_R2_ACCOUNT_ID?.trim() &&
-        process.env.CLOUDFLARE_R2_ACCESS_KEY_ID?.trim() &&
-        process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY?.trim() &&
-        process.env.CLOUDFLARE_R2_BUCKET?.trim()) ||
-      (process.env.S3_ENDPOINT?.trim() &&
-        process.env.S3_ACCESS_KEY_ID?.trim() &&
-        process.env.S3_SECRET_ACCESS_KEY?.trim() &&
-        process.env.S3_BUCKET?.trim()),
-  );
+  const wsParam = typeof req.query.workspaceId === "string" ? sanitizeWorkspaceId(req.query.workspaceId) : "default";
+  const schedulerHealth = getSchedulerHealth({ workspaceId: wsParam });
   const authReady = process.env.REQUIRE_BACKEND_AUTH === "true";
-  const googleOAuthReady = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
-  const metaOAuthReady = Boolean(
+
+  // 1. Persistence check (durable Firestore evidence vs local/unconfigured)
+  const persistenceConfigured = schedulerHealth.queueStorage.durable && !schedulerHealth.queueStorage.configurationRequired;
+  const persistenceVerifiedLive = persistenceConfigured && schedulerHealth.queueStorage.backend === "firestore" && defaultV29Store.backend === "firestore" && defaultV29Store.durable;
+  const persistenceStatus = persistenceVerifiedLive
+    ? "VERIFIED_LIVE"
+    : persistenceConfigured
+      ? "CONFIGURED"
+      : "CONFIGURATION_REQUIRED";
+
+  // 2. Cloud media storage check (configured env vs verified remote object in durable store)
+  const durableMediaAdapter = resolveSharedDurableMediaAdapter();
+  const mediaConfigured = Boolean(durableMediaAdapter);
+  const verifiedMediaRecords = await defaultV29Store
+    .list<V29StoredRecord & { verified?: boolean }>(wsParam, "mediaMetadata", {
+      filter: (r) => r.verified === true,
+    })
+    .catch(() => []);
+  const mediaVerifiedLive = mediaConfigured && verifiedMediaRecords.length > 0;
+  const mediaStatus = mediaVerifiedLive
+    ? "VERIFIED_LIVE"
+    : mediaConfigured
+      ? "CONFIGURED"
+      : "CONFIGURATION_REQUIRED";
+
+  // 3. Google OAuth check (env configured vs non-expired encrypted credential + read/write probe)
+  const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+  const googleCred = await defaultV29Store
+    .get<V29StoredRecord & { accessEnvelope?: string; expiresAtMs?: number }>(wsParam, "encryptedCredentials", "google_workspace_oauth")
+    .catch(() => null);
+  const czCfg = await getCustomerZeroConfig(wsParam, defaultV29Store).catch(() => null);
+  const googleTokenActive = Boolean(googleCred?.accessEnvelope && (googleCred.expiresAtMs ?? 0) > Date.now());
+  const googleVerifiedLive = googleConfigured && googleTokenActive && Boolean(czCfg?.googleReadWriteVerified);
+  const googleStatus = googleVerifiedLive
+    ? "VERIFIED_LIVE"
+    : googleConfigured
+      ? "CONFIGURED"
+      : "CONFIGURATION_REQUIRED";
+
+  // 4. Meta OAuth check (env configured vs live-verified connected account)
+  const metaConfigured = Boolean(
     (process.env.FACEBOOK_APP_ID || process.env.META_APP_ID)?.trim() &&
       (process.env.FACEBOOK_APP_SECRET || process.env.META_APP_SECRET)?.trim(),
   );
-  const allReady = persistenceReady && mediaStorageReady && googleOAuthReady && metaOAuthReady;
+  const socialAccounts = await defaultV29Store
+    .list<V29StoredRecord & { platformId?: string; platform?: string; status?: string; liveVerified?: boolean; tokenExpired?: boolean }>(
+      wsParam,
+      "socialAccounts",
+    )
+    .catch(() => []);
+  const metaVerifiedLive =
+    metaConfigured &&
+    socialAccounts.some(
+      (a) =>
+        (a.platformId === "facebook_pages" || a.platform === "facebook_pages") &&
+        a.status !== "revoked" &&
+        a.status !== "disconnected" &&
+        a.tokenExpired !== true &&
+        a.liveVerified === true,
+    );
+  const metaStatus = metaVerifiedLive
+    ? "VERIFIED_LIVE"
+    : metaConfigured
+      ? "CONFIGURED"
+      : "CONFIGURATION_REQUIRED";
+
+  // 5. Scheduler heartbeat check (runtimeVerified evidence)
+  const heartbeat = await defaultV29Store
+    .get<V29StoredRecord & { lastExecutionAt?: string; runtimeVerified?: boolean }>(wsParam, "auditEvents", "scheduler_heartbeat_latest")
+    .catch(() => null);
+  const schedulerVerifiedLive = Boolean(heartbeat?.lastExecutionAt && heartbeat?.runtimeVerified === true);
+  const schedulerConfigured = schedulerHealth.ready24x7 || Boolean(process.env.CRON_SECRET?.trim());
+  const schedulerStatus = schedulerVerifiedLive
+    ? "VERIFIED_LIVE"
+    : schedulerConfigured
+      ? "CONFIGURED"
+      : "CONFIGURATION_REQUIRED";
+
+  const anyConfigMissing =
+    !persistenceConfigured || !mediaConfigured || !googleConfigured || !metaConfigured || !schedulerConfigured;
+  const allReady =
+    authReady &&
+    persistenceVerifiedLive &&
+    mediaVerifiedLive &&
+    googleVerifiedLive &&
+    metaVerifiedLive &&
+    schedulerVerifiedLive;
+
   res.status(allReady ? 200 : 503).json({
     ok: allReady,
-    status: allReady ? "ready" : "configuration_required",
-    version: "2.13.0-rc.1",
+    status: allReady ? "READY" : anyConfigMissing ? "CONFIGURATION_REQUIRED" : "NOT_READY",
+    version: "2.13.1",
+    workspaceId: wsParam,
     billingEnabled: false,
     autoLivePublish: process.env.SOCIVI_AUTO_LIVE_PUBLISH === "true",
     checks: {
-      persistence: {
-        ready: persistenceReady,
-        backend: schedulerHealth.queueStorage.backend,
-        status: persistenceReady ? "READY" : "CONFIGURATION_REQUIRED",
-      },
-      mediaStorage: {
-        ready: mediaStorageReady,
-        status: mediaStorageReady ? "READY" : "CONFIGURATION_REQUIRED",
-      },
       backendAuth: {
         enforced: authReady,
+        ready: authReady,
         status: authReady ? "ENFORCED" : "OPTIONAL_PREVIEW",
       },
+      persistence: {
+        configured: persistenceConfigured,
+        verifiedLive: persistenceVerifiedLive,
+        ready: persistenceVerifiedLive,
+        backend: schedulerHealth.queueStorage.backend,
+        status: persistenceStatus,
+      },
+      mediaStorage: {
+        configured: mediaConfigured,
+        verifiedLive: mediaVerifiedLive,
+        ready: mediaVerifiedLive,
+        adapterId: durableMediaAdapter,
+        verifiedAssetCount: verifiedMediaRecords.length,
+        status: mediaStatus,
+      },
       googleOAuth: {
-        ready: googleOAuthReady,
-        status: googleOAuthReady ? "CONFIGURED" : "CONFIGURATION_REQUIRED",
+        configured: googleConfigured,
+        verifiedLive: googleVerifiedLive,
+        ready: googleVerifiedLive,
+        status: googleStatus,
       },
       metaOAuth: {
-        ready: metaOAuthReady,
-        status: metaOAuthReady ? "CONFIGURED" : "CONFIGURATION_REQUIRED",
+        configured: metaConfigured,
+        verifiedLive: metaVerifiedLive,
+        ready: metaVerifiedLive,
+        status: metaStatus,
+      },
+      scheduler: {
+        configured: schedulerConfigured,
+        verifiedLive: schedulerVerifiedLive,
+        ready: schedulerVerifiedLive,
+        lastExecutionAt: heartbeat?.lastExecutionAt ?? schedulerHealth.lastSuccessfulExecution ?? null,
+        status: schedulerStatus,
       },
     },
     timestamp: new Date().toISOString(),
@@ -348,7 +441,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.13.0-rc.1",
+    version: "2.13.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,

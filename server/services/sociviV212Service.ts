@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.13.0-rc.1 — Internal Production Ready Core Service (MP171–MP178).
+ * SOCIVI V2.13.1 — Internal Production Ready Core Service (MP171–MP178).
  *
  * Consolidates canonical services without duplicating databases, workers, or queues:
  * - MP171: API versioning, content lifecycle state machine, migration dry-run & rollback.
@@ -28,17 +28,19 @@ import {
   ALLOWED_MEDIA_MIME_TYPES,
   MAX_MEDIA_SIZE_BYTES,
   detectFileSignature,
+  isLocalDiskWriteBlocked,
   listMediaStorageAdapters,
 } from "./mediaStorageAdapters";
+import { encryptCredentialVersioned } from "./sociviV29EnterpriseService";
 import { getLivePublishKillSwitch, type V210SchedulerHeartbeat } from "./sociviV210Service";
 import type { CanonicalRole, SociviPermission } from "../middleware/authMiddleware";
 import type { Request } from "express";
 
-export const V212_VERSION = "2.13.0-rc.1" as const;
+export const V212_VERSION = "2.13.1" as const;
 
 // ─── MP171: API Versioning & Content Lifecycle ──────────────────────────────
 export const V212_API_VERSION_MATRIX = [
-  { prefix: "/api/socivi/v212", version: "2.13.0-rc.1", status: "canonical", notes: "MP171–MP180 production readiness APIs" },
+  { prefix: "/api/socivi/v212", version: "2.13.1", status: "canonical", notes: "MP171–MP180 production readiness APIs" },
   { prefix: "/api/socivi/v211", version: "2.11.0-rc.1", status: "supported", notes: "Meta Graph API live center & split health" },
   { prefix: "/api/socivi/v210", version: "2.10.0-rc.1", status: "supported", notes: "Scheduler worker, calendar conflicts & kill switch" },
   { prefix: "/api/socivi/v29", version: "2.9.0-rc.1", status: "supported", notes: "Durable enterprise repositories, inbox & Brand DNA" },
@@ -294,6 +296,14 @@ export function validateAndSaveBinaryMedia(input: {
   const usedBytes = defaultPlatformStore.getUsageBytes(input.workspaceId);
   if (usedBytes + bytes.length > bucket.settings.mediaQuotaBytes) {
     return { ok: false, code: "QUOTA_EXCEEDED", error: "Workspace media storage quota exceeded." };
+  }
+
+  if (isLocalDiskWriteBlocked()) {
+    return {
+      ok: false,
+      code: "LOCAL_DISK_FORBIDDEN_IN_PRODUCTION",
+      error: "Local disk media storage is disabled in production. Use direct cloud storage upload (/api/socivi/customer-zero/media/upload-url or /api/socivi/media-storage/create-upload-url).",
+    };
   }
 
   const assetId = `medb_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
@@ -703,6 +713,88 @@ export function verifyOAuthStateToken(
     return { ok: false, code: "STATE_MISMATCH" };
   }
   return { ok: true };
+}
+
+interface DurableLegacyOAuthSession extends V29StoredRecord {
+  platformId: string;
+  stateHash: string;
+  nonce: string;
+  codeVerifierEnvelope: string;
+  expiresAtMs: number;
+  consumedAt: string | null;
+}
+
+/**
+ * V2.13.1 — Durable OAuth PKCE & state session stored in `defaultV29Store.oauthSessions`.
+ * Replaces ephemeral in-memory Map for cold-start-safe replay protection across V1/V2 routes.
+ */
+export async function createDurableOAuthPkceSession(
+  input: { workspaceId: string; platformId: string; ttlMs?: number },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const pkce = createPkcePair();
+  const state = crypto.randomBytes(24).toString("base64url");
+  const nonce = crypto.randomBytes(16).toString("base64url");
+  const stateHash = crypto.createHash("sha256").update(state).digest("hex");
+  const expiresAtMs = Date.now() + Math.max(60_000, input.ttlMs ?? 10 * 60_000);
+  const verifierEnc = encryptCredentialVersioned(pkce.codeVerifier, env);
+  const nowIso = new Date().toISOString();
+
+  await store.put<DurableLegacyOAuthSession>(input.workspaceId, "oauthSessions", {
+    id: `oauth_${stateHash.slice(0, 24)}`,
+    workspaceId: input.workspaceId,
+    version: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    platformId: input.platformId,
+    stateHash,
+    nonce,
+    codeVerifierEnvelope: verifierEnc.envelope,
+    expiresAtMs,
+    consumedAt: null,
+  });
+
+  return {
+    ok: true as const,
+    platformId: input.platformId,
+    state,
+    nonce,
+    codeChallenge: pkce.codeChallenge,
+    codeChallengeMethod: pkce.method,
+    pkceReady: true,
+    durable: store.durable,
+    expiresInSeconds: Math.round((expiresAtMs - Date.now()) / 1000),
+    expiresAt: new Date(expiresAtMs).toISOString(),
+  };
+}
+
+export async function consumeDurableOAuthStateSession(
+  input: { state: string; expectedWorkspaceId: string; expectedPlatformId: string; nowMs?: number },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<{ ok: boolean; code?: string; nonce?: string; consumedAt?: string }> {
+  const nowMs = input.nowMs ?? Date.now();
+  const stateHash = crypto.createHash("sha256").update(String(input.state || "")).digest("hex");
+  const sessionId = `oauth_${stateHash.slice(0, 24)}`;
+
+  return store.transact(input.expectedWorkspaceId, "oauthSessions", async (tx) => {
+    const sess = await tx.get<DurableLegacyOAuthSession>(sessionId);
+    if (!sess || sess.stateHash !== stateHash) {
+      return { ok: false, code: "STATE_NOT_FOUND" };
+    }
+    if (sess.workspaceId !== input.expectedWorkspaceId || sess.platformId !== input.expectedPlatformId) {
+      return { ok: false, code: "STATE_MISMATCH" };
+    }
+    if (sess.consumedAt) {
+      return { ok: false, code: "OAUTH_STATE_REPLAYED" };
+    }
+    if (nowMs > sess.expiresAtMs) {
+      return { ok: false, code: "STATE_EXPIRED" };
+    }
+    const consumedAt = new Date(nowMs).toISOString();
+    tx.set({ ...sess, consumedAt, updatedAt: consumedAt });
+    return { ok: true, nonce: sess.nonce, consumedAt };
+  });
 }
 
 // ─── MP175: 8-Role RBAC, Self-Escalation Guard, CSRF & PII Masking ──────────

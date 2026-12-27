@@ -34,6 +34,169 @@ export interface ParsedGoogleResource {
   gid?: string | null;
 }
 
+export const ALLOWED_SHEET_WRITEBACK_FIELDS = [
+  "contentCode",
+  "status",
+  "externalPostId",
+  "permalink",
+  "actualPublishedAt",
+  "verifiedAt",
+  "syncNote",
+] as const;
+
+export type AllowedSheetWritebackField = (typeof ALLOWED_SHEET_WRITEBACK_FIELDS)[number];
+
+const SHEET_RANGE_REGEX = /^([A-Za-z0-9_ ]{1,60})!A([1-9]\d{0,5})?:([A-Z]{1,2})([1-9]\d{0,5})?$/;
+const sheetWriteLocks = new Map<string, Promise<unknown>>();
+
+function a1ColToIndex(col: string): number {
+  let num = 0;
+  for (let i = 0; i < col.length; i += 1) {
+    num = num * 26 + (col.charCodeAt(i) - 64);
+  }
+  return num;
+}
+
+async function withSheetWriteLock<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
+  const prev = sheetWriteLocks.get(lockKey) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  sheetWriteLocks.set(lockKey, chained);
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (sheetWriteLocks.get(lockKey) === chained) {
+      sheetWriteLocks.delete(lockKey);
+    }
+  }
+}
+
+export function validateSheetRange(sheetRange: string): {
+  valid: boolean;
+  tabName: string;
+  startRow: number;
+  endColIndex: number;
+  endRow: number | null;
+  error?: string;
+} {
+  const trimmed = String(sheetRange || "").trim();
+  const m = trimmed.match(SHEET_RANGE_REGEX);
+  if (!m) {
+    return {
+      valid: false,
+      tabName: "",
+      startRow: 1,
+      endColIndex: 0,
+      endRow: null,
+      error: `Invalid sheetRange "${trimmed}". Expected e.g. MasterData!A:Z.`,
+    };
+  }
+  const tabName = m[1].trim();
+  const startRow = m[2] ? Number.parseInt(m[2], 10) : 1;
+  const endColIndex = a1ColToIndex(m[3]);
+  const endRow = m[4] ? Number.parseInt(m[4], 10) : null;
+  if (!tabName || endColIndex < 1 || endColIndex > 52) {
+    return {
+      valid: false,
+      tabName,
+      startRow,
+      endColIndex,
+      endRow,
+      error: "Sheet column range must be within A:AZ (1..52 columns).",
+    };
+  }
+  if (endRow !== null && endRow < startRow) {
+    return {
+      valid: false,
+      tabName,
+      startRow,
+      endColIndex,
+      endRow,
+      error: "Sheet end row cannot be before start row.",
+    };
+  }
+  return { valid: true, tabName, startRow, endColIndex, endRow };
+}
+
+export function validateOAuthRedirectUri(
+  rawUri: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { ok: true; redirectUri: string } | { ok: false; code: string; error: string } {
+  const candidate = String(rawUri || "").trim();
+  if (!candidate) {
+    return { ok: false, code: "INVALID_REDIRECT_URI", error: "OAuth redirect_uri is required." };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, code: "INVALID_REDIRECT_URI", error: "OAuth redirect_uri is not a valid URL." };
+  }
+  if (parsed.username || parsed.password || parsed.hash) {
+    return { ok: false, code: "INVALID_REDIRECT_URI", error: "OAuth redirect_uri must not contain userinfo or fragments." };
+  }
+  const isLocalDev =
+    env.NODE_ENV !== "production" &&
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  if (parsed.protocol !== "https:" && !isLocalDev) {
+    return { ok: false, code: "INVALID_REDIRECT_URI", error: "OAuth redirect_uri must use HTTPS." };
+  }
+
+  const normalized = parsed.toString();
+  const allowlistRaw = [
+    env.GOOGLE_REDIRECT_URI || "",
+    env.ALLOWED_OAUTH_REDIRECT_URIS || "",
+  ]
+    .join(",")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (allowlistRaw.length > 0) {
+    const allowed = allowlistRaw.some((entry) => {
+      try {
+        return new URL(entry).toString() === normalized;
+      } catch {
+        return false;
+      }
+    });
+    if (!allowed) {
+      return {
+        ok: false,
+        code: "INVALID_REDIRECT_URI",
+        error: "OAuth redirect_uri is not in the server allowlist (GOOGLE_REDIRECT_URI / ALLOWED_OAUTH_REDIRECT_URIS).",
+      };
+    }
+  } else if (env.APP_URL?.trim()) {
+    try {
+      const appOrigin = new URL(env.APP_URL.trim()).origin;
+      if (parsed.origin !== appOrigin) {
+        return {
+          ok: false,
+          code: "INVALID_REDIRECT_URI",
+          error: "OAuth redirect_uri origin must match APP_URL.",
+        };
+      }
+    } catch {
+      return { ok: false, code: "INVALID_REDIRECT_URI", error: "APP_URL is malformed." };
+    }
+  } else if (env.NODE_ENV === "production") {
+    return {
+      ok: false,
+      code: "INVALID_REDIRECT_URI",
+      error: "Configure GOOGLE_REDIRECT_URI, ALLOWED_OAUTH_REDIRECT_URIS, or APP_URL in production.",
+    };
+  }
+
+  return { ok: true, redirectUri: normalized };
+}
+
 /**
  * Safely parses Google Sheets / Drive URLs or bare IDs.
  * Rejects non-Google hosts to prevent SSRF / open redirect abuse.
@@ -507,7 +670,15 @@ export async function retryPendingSheetWritebacks(
         sheetId: task.sheetId,
         sheetRange: task.sheetRange,
         contentCode: task.contentCode,
-        values: [task.contentCode, "PUBLISHED_VERIFIED", task.externalPostId, task.permalink, task.actualPublishedAt],
+        writebackOnly: true,
+        writebackFields: {
+          contentCode: task.contentCode,
+          status: "PUBLISHED_VERIFIED",
+          externalPostId: task.externalPostId,
+          permalink: task.permalink,
+          actualPublishedAt: task.actualPublishedAt,
+          verifiedAt: new Date().toISOString(),
+        },
         accessToken: input.accessToken,
         fetchFn,
       });
@@ -528,7 +699,7 @@ export async function retryPendingSheetWritebacks(
   return { ok: true as const, attempted: pending.length, synced, failed, repostedCount: 0 };
 }
 
-// ─── MP187: Exact Row Upsert by Unique contentCode (No Duplicate Append!) ────
+// ─── MP187 / V2.13.1: Hardened Row Upsert by Unique contentCode ─────────────
 function columnIndexToA1(index1Based: number): string {
   let n = Math.max(1, index1Based);
   let out = "";
@@ -544,64 +715,149 @@ export async function upsertSheetRowByContentCode(input: {
   sheetId: string;
   sheetRange: string;
   contentCode: string;
-  values: Array<string | number | boolean | null>;
+  values?: Array<string | number | boolean | null>;
+  writebackOnly?: boolean;
+  writebackFields?: Partial<Record<AllowedSheetWritebackField, string | number | boolean | null>>;
   accessToken: string;
   fetchFn?: FetchLike;
-}): Promise<{ ok: boolean; mode?: "updated" | "inserted"; rowNumber?: number; error?: string }> {
+}): Promise<{
+  ok: boolean;
+  mode?: "updated" | "inserted";
+  rowNumber?: number;
+  code?: string;
+  duplicateRows?: number[];
+  updatedColumns?: string[];
+  error?: string;
+}> {
   const fetchFn = input.fetchFn ?? fetch;
-  const codeKey = input.contentCode.trim().toUpperCase();
-  if (!codeKey) return { ok: false, error: "contentCode is required for idempotent upsert." };
+  const codeKey = String(input.contentCode || "").trim().toUpperCase();
+  if (!codeKey) return { ok: false, code: "CONTENT_CODE_REQUIRED", error: "contentCode is required for idempotent upsert." };
+  if (!/^[A-Za-z0-9_-]{12,120}$/.test(String(input.sheetId || "").trim())) {
+    return { ok: false, code: "INVALID_SHEET_ID", error: "Invalid Google Sheet ID." };
+  }
 
-  const tabName = input.sheetRange.includes("!") ? input.sheetRange.split("!")[0] : "MasterData";
+  const rangeCheck = validateSheetRange(input.sheetRange);
+  if (!rangeCheck.valid) {
+    return { ok: false, code: "INVALID_SHEET_RANGE", error: rangeCheck.error };
+  }
+
+  // Enforce explicit field allowlist for writeback-only operations
+  let rowValues: Array<string | number | boolean | null>;
+  let updatedColumns: string[];
+  if (input.writebackOnly || input.writebackFields) {
+    const fields = input.writebackFields ?? {};
+    const disallowed = Object.keys(fields).filter(
+      (k) => !(ALLOWED_SHEET_WRITEBACK_FIELDS as readonly string[]).includes(k),
+    );
+    if (disallowed.length > 0) {
+      return {
+        ok: false,
+        code: "DISALLOWED_WRITEBACK_FIELDS",
+        error: `Writeback attempted to update non-allowlisted field(s): ${disallowed.join(", ")}.`,
+      };
+    }
+    if (input.writebackFields) {
+      rowValues = ALLOWED_SHEET_WRITEBACK_FIELDS.map((key) =>
+        key === "contentCode" ? codeKey : (fields[key] ?? null),
+      );
+      updatedColumns = [...ALLOWED_SHEET_WRITEBACK_FIELDS];
+    } else {
+      const provided = Array.isArray(input.values) ? input.values : [];
+      if (provided.length > ALLOWED_SHEET_WRITEBACK_FIELDS.length) {
+        return {
+          ok: false,
+          code: "WRITEBACK_COLUMN_LIMIT_EXCEEDED",
+          error: `Writeback is limited to ${ALLOWED_SHEET_WRITEBACK_FIELDS.length} allowlisted columns.`,
+        };
+      }
+      rowValues = provided.slice(0, ALLOWED_SHEET_WRITEBACK_FIELDS.length);
+      updatedColumns = ALLOWED_SHEET_WRITEBACK_FIELDS.slice(0, rowValues.length);
+    }
+  } else {
+    rowValues = Array.isArray(input.values) ? input.values : [];
+    if (rowValues.length === 0) {
+      return { ok: false, code: "EMPTY_VALUES", error: "At least one value is required." };
+    }
+    if (rowValues.length > rangeCheck.endColIndex) {
+      return {
+        ok: false,
+        code: "RANGE_COLUMN_BOUNDS_EXCEEDED",
+        error: `Row contains ${rowValues.length} values, exceeding range limit (${rangeCheck.endColIndex}).`,
+      };
+    }
+    updatedColumns = rowValues.map((_, i) => columnIndexToA1(i + 1));
+  }
+
+  const lockKey = `${input.sheetId.trim()}:${rangeCheck.tabName}`;
   const authHeader = {
     Authorization: `Bearer ${input.accessToken}`,
     "Content-Type": "application/json",
   };
 
-  try {
-    const readUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(input.sheetRange)}`;
-    const readRes = await fetchFn(readUrl, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${input.accessToken}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!readRes.ok) {
-      return { ok: false, error: `Google Sheets read HTTP ${readRes.status}` };
-    }
-    const readJson = (await readRes.json().catch(() => ({}))) as { values?: unknown[][] };
-    const rows = Array.isArray(readJson.values) ? readJson.values : [];
-
-    let matchIdx = -1;
-    for (let i = 0; i < rows.length; i += 1) {
-      const cell = String(rows[i]?.[0] ?? "").trim().toUpperCase();
-      if (cell === codeKey) {
-        matchIdx = i;
-        break;
+  return withSheetWriteLock(lockKey, async () => {
+    try {
+      const readUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(input.sheetRange)}`;
+      const readRes = await fetchFn(readUrl, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${input.accessToken}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!readRes.ok) {
+        return { ok: false, code: `SHEETS_READ_${readRes.status}`, error: `Google Sheets read HTTP ${readRes.status}` };
       }
-    }
+      const readJson = (await readRes.json().catch(() => ({}))) as { values?: unknown[][] };
+      const rows = Array.isArray(readJson.values) ? readJson.values : [];
 
-    const rowNumber = matchIdx >= 0 ? matchIdx + 1 : rows.length + 1;
-    const endCol = columnIndexToA1(Math.max(1, input.values.length));
-    const targetRange = `${tabName}!A${rowNumber}:${endCol}${rowNumber}`;
-    const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(targetRange)}?valueInputOption=USER_ENTERED`;
+      const matchingIndices: number[] = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const cell = String(rows[i]?.[0] ?? "").trim().toUpperCase();
+        if (cell === codeKey) {
+          matchingIndices.push(i);
+        }
+      }
 
-    const putRes = await fetchFn(putUrl, {
-      method: "PUT",
-      headers: authHeader,
-      body: JSON.stringify({ range: targetRange, majorDimension: "ROWS", values: [input.values] }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!putRes.ok) {
-      return { ok: false, error: `Google Sheets upsert HTTP ${putRes.status}` };
+      if (matchingIndices.length > 1) {
+        return {
+          ok: false,
+          code: "DUPLICATE_CONTENT_CODE_IN_SHEET",
+          duplicateRows: matchingIndices.map((idx) => rangeCheck.startRow + idx),
+          error: `Duplicate contentCode "${codeKey}" detected on rows ${matchingIndices.map((idx) => rangeCheck.startRow + idx).join(", ")}. Aborting write to prevent overwriting the wrong row.`,
+        };
+      }
+
+      const matchIdx = matchingIndices.length === 1 ? matchingIndices[0] : -1;
+      const rowNumber = matchIdx >= 0 ? rangeCheck.startRow + matchIdx : rangeCheck.startRow + rows.length;
+      if (rangeCheck.endRow !== null && rowNumber > rangeCheck.endRow) {
+        return {
+          ok: false,
+          code: "RANGE_ROW_BOUNDS_EXCEEDED",
+          error: `Target row ${rowNumber} exceeds configured sheet range end row ${rangeCheck.endRow}.`,
+        };
+      }
+
+      const endCol = columnIndexToA1(Math.max(1, rowValues.length));
+      const targetRange = `${rangeCheck.tabName}!A${rowNumber}:${endCol}${rowNumber}`;
+      const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(targetRange)}?valueInputOption=USER_ENTERED`;
+
+      const putRes = await fetchFn(putUrl, {
+        method: "PUT",
+        headers: authHeader,
+        body: JSON.stringify({ range: targetRange, majorDimension: "ROWS", values: [rowValues] }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!putRes.ok) {
+        return { ok: false, code: `SHEETS_WRITE_${putRes.status}`, error: `Google Sheets upsert HTTP ${putRes.status}` };
+      }
+      return {
+        ok: true,
+        mode: matchIdx >= 0 ? "updated" : "inserted",
+        rowNumber,
+        updatedColumns,
+      };
+    } catch (err) {
+      return { ok: false, code: "SHEETS_NETWORK_ERROR", error: err instanceof Error ? err.message : "Sheet upsert network error" };
     }
-    return {
-      ok: true,
-      mode: matchIdx >= 0 ? "updated" : "inserted",
-      rowNumber,
-    };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Sheet upsert network error" };
-  }
+  });
 }
 
 // ─── MP187 & MP188: Durable Google OAuth State / PKCE / Nonce & Token Vault ──
@@ -630,6 +886,29 @@ interface EncryptedGoogleCredential extends V29StoredRecord {
   ephemeralKeyUsed: boolean;
 }
 
+const GOOGLE_OAUTH_INDEX_WS = "__oauth_index__";
+
+interface GoogleOAuthStateIndex extends V29StoredRecord {
+  targetWorkspaceId: string;
+  stateHash: string;
+  expiresAtMs: number;
+}
+
+export async function resolveWorkspaceForGoogleOAuthState(
+  state: string,
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<string | null> {
+  if (!state) return null;
+  const stateHash = sha256Hex(state);
+  const idx = await store.get<GoogleOAuthStateIndex>(
+    GOOGLE_OAUTH_INDEX_WS,
+    "oauthSessions",
+    `goauth_idx_${stateHash.slice(0, 24)}`,
+  );
+  if (!idx || idx.stateHash !== stateHash || Date.now() > idx.expiresAtMs) return null;
+  return idx.targetWorkspaceId || null;
+}
+
 export async function createGoogleOAuthSession(
   input: {
     workspaceId: string;
@@ -641,7 +920,26 @@ export async function createGoogleOAuthSession(
   env: NodeJS.ProcessEnv = process.env,
 ) {
   const oauthCfg = getGoogleWorkspaceOAuthConfig(env);
-  const redirectUri = (input.redirectUri || env.GOOGLE_REDIRECT_URI || "").trim();
+  const rawRedirectUri = (input.redirectUri || env.GOOGLE_REDIRECT_URI || "").trim();
+  let redirectUri = rawRedirectUri;
+  if (rawRedirectUri) {
+    const uriCheck = validateOAuthRedirectUri(rawRedirectUri, env);
+    if (!uriCheck.ok) {
+      return {
+        ok: false as const,
+        code: uriCheck.code,
+        error: uriCheck.error,
+        status: "ERROR" as GoogleAdapterStatus,
+        missingEnvVars: oauthCfg.missingEnvVars,
+        state: null,
+        nonce: null,
+        expiresAt: null,
+        authUrl: null,
+      };
+    }
+    redirectUri = uriCheck.redirectUri;
+  }
+
   const state = crypto.randomBytes(24).toString("base64url");
   const nonce = crypto.randomBytes(16).toString("base64url");
   const codeVerifier = crypto.randomBytes(32).toString("base64url");
@@ -666,6 +964,18 @@ export async function createGoogleOAuthSession(
     actorEmail: input.actorEmail,
     expiresAtMs,
     consumedAt: null,
+  });
+
+  // Durable state->workspace pointer for real browser GET /google/oauth/callback
+  await store.put<GoogleOAuthStateIndex>(GOOGLE_OAUTH_INDEX_WS, "oauthSessions", {
+    id: `goauth_idx_${stateHash.slice(0, 24)}`,
+    workspaceId: GOOGLE_OAUTH_INDEX_WS,
+    version: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    targetWorkspaceId: input.workspaceId,
+    stateHash,
+    expiresAtMs,
   });
 
   if (!oauthCfg.configured || !redirectUri) {
@@ -708,6 +1018,7 @@ export async function completeGoogleOAuthCallback(
     state: string;
     code: string;
     nonce?: string;
+    redirectUri?: string;
     fetchFn?: FetchLike;
     nowMs?: number;
   },
@@ -741,6 +1052,9 @@ export async function completeGoogleOAuthCallback(
     if (input.nonce && input.nonce !== sess.nonce) {
       return { ok: false, code: "INVALID_OAUTH_NONCE", error: "OAuth nonce mismatch." };
     }
+    if (input.redirectUri && input.redirectUri.trim() !== sess.redirectUri) {
+      return { ok: false, code: "INVALID_REDIRECT_URI", error: "Callback redirect_uri does not match initiated session." };
+    }
     tx.set({ ...sess, consumedAt: new Date(nowMs).toISOString() });
     return { ok: true, session: sess };
   });
@@ -751,6 +1065,11 @@ export async function completeGoogleOAuthCallback(
   const clientSecret = (env.GOOGLE_CLIENT_SECRET || "").trim();
   if (!clientId || !clientSecret) {
     return { ok: false, code: "CONFIGURATION_REQUIRED", error: "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing." };
+  }
+
+  const uriCheck = validateOAuthRedirectUri(consumed.session.redirectUri, env);
+  if (!uriCheck.ok) {
+    return { ok: false, code: uriCheck.code, error: uriCheck.error };
   }
 
   const codeVerifier = decryptCredentialVersioned(consumed.session.codeVerifierEnvelope, env);

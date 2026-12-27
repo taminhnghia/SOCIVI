@@ -1,5 +1,15 @@
 # Changelog — SOCIVI
 
+## [2.13.1] — 2026-12-27 (Production Final Patch)
+### Security & Reliability
+- **Real Cloud `confirm-upload`:** Removed reliance on client `objectVerifiedOnRemote` flag in `mediaStorageAdapters.ts`; added authenticated SigV4 `HEAD`/`GET` (R2/S3) and GCS metadata + `alt=media` readback (Firebase Storage) verifying MIME magic bytes, size limits, and SHA-256 checksums before persisting verified `mediaMetadata` in `defaultV29Store`. Implemented real `getObjectMetadata`.
+- **Legacy Media & OAuth Unification:** Migrated `/api/socivi/media-storage/*` onto `resolveSharedDurableMediaAdapter()` (fail-closed `409 CONFIGURATION_REQUIRED` in production, persists verified `mediaMetadata`). Migrated `/api/socivi/v212/oauth/pkce/init` and `/oauth/state/verify` onto durable transactional `oauthSessions` (`createDurableOAuthPkceSession`, `consumeDurableOAuthStateSession`). Blocked local disk media writes in `sociviV212Service.ts` when `NODE_ENV=production`, `VERCEL`, or `SOCIVI_STRICT_PROD_PERSISTENCE=true`.
+- **Hardened Google Sheets Writeback:** Added per-sheet+tab async concurrency locking (`withSheetWriteLock`), duplicate `contentCode` detection (`DUPLICATE_CONTENT_CODE_IN_SHEET`), strict A1 range/column bounds validation (`validateSheetRange`), and explicit writeback field allowlisting (`ALLOWED_SHEET_WRITEBACK_FIELDS`).
+- **Transactional ROAR Batch Scheduling:** Rewrote `batchApproveAndScheduleRoar` to enforce per-channel RBAC (`allowedChannelIds` -> `403 CHANNEL_ACCESS_DENIED`), create real idempotent `publishingJobs` inside `store.transact`, skip duplicates (`duplicateSkippedCount`), and mutate/persist content items strictly after commit succeeds.
+- **Strict `/api/ready`:** Now returns HTTP `200 READY` only when `REQUIRE_BACKEND_AUTH=true` AND persistence, cloud media storage, Google OAuth, Meta OAuth, and scheduler heartbeat have live verification evidence; explicitly distinguishes `CONFIGURATION_REQUIRED`, `CONFIGURED`, and `VERIFIED_LIVE`.
+- **Real OAuth Callback & Redirect URI Guard:** Added `validateOAuthRedirectUri` (HTTPS enforcement outside local dev, allowlist check via `GOOGLE_REDIRECT_URI` / `ALLOWED_OAUTH_REDIRECT_URIS` / `APP_URL`, exact match against stored session) and `GET /api/socivi/customer-zero/google/oauth/callback` browser redirect handler with durable state->workspace lookup and zero token leakage.
+- **Release & Tests:** Bumped version from `2.13.0-rc.1` to `2.13.1`, added `ALLOWED_OAUTH_REDIRECT_URIS` to `.env.example`, created `tests/socivi-v2131.test.ts` (`test:v2131` in `test:all`), and added `docs/SOCIVI_V2131_RELEASE_REPORT.md`.
+
 ## [2.13.0-rc.1] — 2026-12-27 (MP186–MP192 — Production Integration & Go Live)
 ### Added
 - **MP186 — Cloud Media Upload Readiness:** Added `GET /api/socivi/customer-zero/media/adapters`, `POST /media/upload-url`, and `POST /media/confirm-upload` enforcing SHA-256 checksums, workspace prefix isolation, and durable cloud storage adapters (R2/S3/Firebase Storage); refuses silent local disk fallback for production media.

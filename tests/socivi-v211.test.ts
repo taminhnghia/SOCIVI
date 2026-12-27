@@ -68,7 +68,7 @@ const VALID_PNG_BYTES = Uint8Array.from([
 const VALID_PNG_SHA256 = crypto.createHash("sha256").update(VALID_PNG_BYTES).digest("hex");
 
 test("MP131: Canonical domain registry & demo/seed content live publish guard", () => {
-  assert.equal(V211_VERSION, "2.13.0-rc.1");
+  assert.equal(V211_VERSION, "2.13.1");
   assert.equal(V211_CANONICAL_DOMAINS.liveIntegration, "server/services/sociviV211LiveService.ts");
   assert.equal(getMetaGraphApiVersion({}), "v21.0");
   assert.equal(getMetaGraphApiVersion(TEST_ENC_ENV), "v22.0");
@@ -586,7 +586,7 @@ test("MP140: Go-Live Center exposes all 11 checks with exact 6 V2.11 status cate
   const { store, cleanup } = makeTempStore();
   try {
     const center = await buildV211GoLiveCenter("ws_v211_center", store, {});
-    assert.equal(center.version, "2.13.0-rc.1");
+    assert.equal(center.version, "2.13.1");
     assert.equal(center.billingEnabled, false);
     assert.equal(center.checks.length, 11);
     const allowed = new Set([
@@ -636,7 +636,7 @@ test("HTTP E2E (port 3098): V2.11 routes enforce auth, block worker-only confirm
     });
     assert.equal(centerRes.status, 200);
     const centerJson = (await centerRes.json()) as { version: string; checks: unknown[] };
-    assert.equal(centerJson.version, "2.13.0-rc.1");
+    assert.equal(centerJson.version, "2.13.1");
     assert.equal(centerJson.checks.length, 11);
 
     // 2. Meta config leaks NO app secret

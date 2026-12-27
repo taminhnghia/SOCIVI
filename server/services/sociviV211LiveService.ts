@@ -40,7 +40,7 @@ import {
 } from "./customerZeroService";
 import { enqueueSheetWritebackOnly } from "./googleWorkspaceSyncService";
 
-export const V211_VERSION = "2.13.0-rc.1" as const;
+export const V211_VERSION = "2.13.1" as const;
 
 export type V211StatusCategory =
   | "NOT_CONFIGURED"

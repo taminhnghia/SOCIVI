@@ -484,7 +484,7 @@ export const V2AnalyticsHubView: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF();
       doc.setFontSize(16);
-      doc.text("SOCIVI Analytics Report (V2.13.0-rc.1)", 14, 18);
+      doc.text("SOCIVI Analytics Report (V2.13.1)", 14, 18);
       doc.setFontSize(10);
       doc.text(`Workspace: ${workspaceNamespace || "default"}`, 14, 28);
       doc.text(`Range: ${rangeDays === "all" ? "All dates" : `${rangeDays} days`}`, 14, 34);

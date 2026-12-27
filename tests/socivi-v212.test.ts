@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.13.0-rc.1 — Internal Production Ready Regression Tests (MP171–MP180).
+ * SOCIVI V2.13.1 — Internal Production Ready Regression Tests (MP171–MP180).
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -46,8 +46,8 @@ const TINY_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 test("MP171: Version sync, API versioning matrix, and content lifecycle transitions", () => {
-  assert.equal(V212_VERSION, "2.13.0-rc.1");
-  assert.equal(SOCIVI_BRAND.version, "2.13.0-rc.1");
+  assert.equal(V212_VERSION, "2.13.1");
+  assert.equal(SOCIVI_BRAND.version, "2.13.1");
   assert.equal(SOCIVI_BRAND.apiAliases.sociviV212, "/api/socivi/v212");
   assert.ok(V212_API_VERSION_MATRIX.some((r) => r.prefix === "/api/socivi/v212"));
   assert.equal(CONTENT_LIFECYCLE_STATES.length, 8);
@@ -259,7 +259,7 @@ test("MP176 & MP177 & MP178: Prompt library, CRM scoring, and V2.12 HTTP router 
     const metaRes = await fetch(`${base}/meta`);
     assert.equal(metaRes.status, 200);
     const meta = (await metaRes.json()) as { version: string; billingEnabled: boolean };
-    assert.equal(meta.version, "2.13.0-rc.1");
+    assert.equal(meta.version, "2.13.1");
     assert.equal(meta.billingEnabled, false);
 
     const oauthRes = await fetch(`${base}/oauth/matrix?workspaceId=roar-coffee-pilot`);

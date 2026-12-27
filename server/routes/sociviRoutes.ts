@@ -3,9 +3,17 @@
  * Keeps `/api/platform/*` and `/api/v13/*` operational for backward compatibility.
  */
 import express from "express";
+import crypto from "node:crypto";
 import { resolveVerifiedWorkspace, verifyWorkspaceAccess } from "../middleware/workspaceGuard";
 import type { CanonicalRole } from "../middleware/authMiddleware";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
+import { defaultV29Store } from "../persistence/v29DurableStore";
+import {
+  createMediaStorageProvider as createSharedMediaProvider,
+  isLocalDiskWriteBlocked,
+  listMediaStorageAdapters as listSharedMediaAdapters,
+  resolveSharedDurableMediaAdapter,
+} from "../services/mediaStorageAdapters";
 import { generateWorkflowFromPrompt } from "../workflows/aiFlowGenerator";
 import {
   MAGIC_UPLOAD_STAGES,
@@ -131,7 +139,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI Unified Social & Content OS",
-    version: "2.13.0-rc.1",
+    version: "2.13.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -381,7 +389,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.13.0-rc.1",
+    version: "2.13.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,
@@ -414,13 +422,31 @@ sociviRouter.post("/repositories/migrate", adminActionLimiter, (req, res) => {
   });
 });
 
-// ─── MP12: Media Storage Provider & Smart Organizer ─────────────────────────
+// ─── MP12 / V2.13.1: Shared Production Media Storage Provider ───────────────
 sociviRouter.get("/media-storage/status", async (_req, res) => {
-  const provider = createMediaStorageProvider("local_meta");
+  const durableId = resolveSharedDurableMediaAdapter();
+  const blockLocal = isLocalDiskWriteBlocked();
+  const effectiveId = durableId ?? (blockLocal ? null : "local_meta");
+  if (!effectiveId) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      productionCloudReady: false,
+      localDiskProductionForbidden: true,
+      adapters: listSharedMediaAdapters().map((a) => ({ id: a.id, configured: a.configured, durable: a.durable })),
+      message: "No durable cloud storage adapter configured. Local disk is prohibited in production.",
+    });
+    return;
+  }
+  const provider = createSharedMediaProvider(effectiveId);
   const health = await provider.checkConnection();
   res.json({
+    ok: health.ok,
+    productionCloudReady: Boolean(durableId),
+    localDiskProductionForbidden: true,
+    adapterId: effectiveId,
     provider: health,
-    browserPrepDisclosure: LOCAL_BROWSER_PREP_DISCLOSURE,
+    browserPrepDisclosure: effectiveId === "local_meta" ? LOCAL_BROWSER_PREP_DISCLOSURE : null,
   });
 });
 
@@ -428,6 +454,7 @@ sociviRouter.post("/media-storage/create-upload-url", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const body = req.body as {
+    adapterId?: string;
     filename?: string;
     mimeType?: string;
     sizeBytes?: number;
@@ -437,7 +464,17 @@ sociviRouter.post("/media-storage/create-upload-url", async (req, res) => {
     res.status(400).json({ error: "filename and mimeType are required." });
     return;
   }
-  const provider = createMediaStorageProvider("local_meta");
+  const durableId = resolveSharedDurableMediaAdapter(body.adapterId);
+  const effectiveId = durableId ?? (isLocalDiskWriteBlocked() ? null : "local_meta");
+  if (!effectiveId) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "No durable cloud storage adapter configured (R2/S3/Firebase Storage). Local disk is prohibited in production.",
+    });
+    return;
+  }
+  const provider = createSharedMediaProvider(effectiveId);
   const result = await provider.createUploadUrl({
     workspaceId: ws,
     filename: body.filename,
@@ -452,21 +489,62 @@ sociviRouter.post("/media-storage/confirm-upload", async (req, res) => {
   const ws = resolveWs(req, res);
   if (!ws) return;
   const body = req.body as {
+    adapterId?: string;
     objectKey?: string;
     expectedSha256?: string;
+    expectedMimeType?: string;
     sizeBytes?: number;
   };
   if (!body.objectKey) {
     res.status(400).json({ error: "objectKey is required." });
     return;
   }
-  const provider = createMediaStorageProvider("local_meta");
+  if (!body.objectKey.includes(`/${ws}/`) && !body.objectKey.startsWith(`${ws}/`)) {
+    res.status(403).json({
+      ok: false,
+      code: "CROSS_WORKSPACE_OBJECT_DENIED",
+      error: "Object key does not belong to the verified workspace.",
+    });
+    return;
+  }
+  const durableId = resolveSharedDurableMediaAdapter(body.adapterId);
+  const effectiveId = durableId ?? (isLocalDiskWriteBlocked() ? null : "local_meta");
+  if (!effectiveId) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "No durable cloud storage adapter configured.",
+    });
+    return;
+  }
+  const provider = createSharedMediaProvider(effectiveId);
   const result = await provider.confirmUpload({
     objectKey: body.objectKey,
     expectedSha256: body.expectedSha256,
+    expectedMimeType: body.expectedMimeType,
     sizeBytes: Number(body.sizeBytes ?? 0),
   });
-  res.status(result.ok ? 200 : 400).json(result);
+  if (result.ok && result.verified) {
+    const nowIso = new Date().toISOString();
+    const recId = `med_${crypto.createHash("sha256").update(`${ws}:${result.objectKey}`).digest("hex").slice(0, 20)}`;
+    await defaultV29Store.put(ws, "mediaMetadata", {
+      id: recId,
+      workspaceId: ws,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      adapterId: effectiveId,
+      objectKey: result.objectKey,
+      mimeType: result.mimeType ?? body.expectedMimeType ?? null,
+      sizeBytes: result.sizeBytes,
+      checksumSha256: result.checksumSha256,
+      remoteEtag: result.remoteEtag ?? null,
+      verificationMethod: result.verificationMethod ?? null,
+      verified: true,
+      verifiedAt: result.verifiedAt ?? nowIso,
+    });
+  }
+  res.status(result.ok ? 200 : 400).json({ ...result, adapterId: effectiveId });
 });
 
 sociviRouter.post("/media-storage/organize", (req, res) => {

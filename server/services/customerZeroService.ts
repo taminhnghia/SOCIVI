@@ -26,7 +26,7 @@ import { listMediaStorageAdapters } from "./mediaStorageAdapters";
 import { getLivePublishKillSwitch } from "./sociviV210Service";
 import { DEFAULT_VN_TIMEZONE, getDateKeyInTimezone } from "./sociviV28OAuthAndPublishService";
 
-export const CUSTOMER_ZERO_VERSION = "2.13.0-rc.1" as const;
+export const CUSTOMER_ZERO_VERSION = "2.13.1" as const;
 export const DEFAULT_DAILY_RENDER_QUOTA = 150;
 export const MIN_DAILY_SLOTS_PER_CHANNEL = 2;
 export const MAX_DAILY_SLOTS_PER_CHANNEL = 5;
@@ -2455,6 +2455,8 @@ export async function getRoarCustomerZeroSummary(
 export async function batchApproveAndScheduleRoar(input: {
   workspaceId: string;
   contentIds?: string[];
+  channelId?: string;
+  allowedChannelIds?: string[];
   startDateLocal?: string;
   days?: number;
   postsPerDay?: number;
@@ -2467,6 +2469,25 @@ export async function batchApproveAndScheduleRoar(input: {
   const cfg = await getCustomerZeroConfig(input.workspaceId, store);
   const ks = await getLivePublishKillSwitch(input.workspaceId, store);
   const dryRun = input.dryRun !== false;
+  const targetChannelId = (input.channelId || cfg.expectedCanonicalPageId || cfg.selectedChannelName || "default_channel").trim();
+
+  // Per-channel RBAC check (fail closed when allowedChannelIds restriction is supplied)
+  if (Array.isArray(input.allowedChannelIds) && input.allowedChannelIds.length > 0) {
+    const allowedSet = new Set(input.allowedChannelIds.map((c) => String(c).trim()));
+    if (!allowedSet.has("*") && !allowedSet.has(targetChannelId)) {
+      return {
+        ok: false,
+        code: "CHANNEL_ACCESS_DENIED",
+        error: `Actor is not authorized to schedule content for channel "${targetChannelId}".`,
+        dryRun,
+        channelId: targetChannelId,
+        affectedCount: 0,
+        createdJobIds: [] as string[],
+        duplicateSkippedCount: 0,
+        autoPublished: false,
+      };
+    }
+  }
 
   if (!dryRun && (ks.enabled || cfg.channelKillSwitch)) {
     return {
@@ -2474,7 +2495,11 @@ export async function batchApproveAndScheduleRoar(input: {
       code: "KILL_SWITCH_ACTIVE",
       error: "Không thể áp dụng hàng loạt khi công tắc dừng khẩn cấp đang bật.",
       dryRun,
+      channelId: targetChannelId,
       affectedCount: 0,
+      createdJobIds: [] as string[],
+      duplicateSkippedCount: 0,
+      autoPublished: false,
     };
   }
 
@@ -2527,12 +2552,86 @@ export async function batchApproveAndScheduleRoar(input: {
   });
 
   let appliedCount = 0;
+  let duplicateSkippedCount = 0;
+  const createdJobIds: string[] = [];
+
   if (!dryRun) {
     const nowIso = new Date().toISOString();
-    for (const slot of plan.slots) {
-      if (!slot.assignedContentCode) continue;
-      const target = validItems.find((i) => i.contentCode === slot.assignedContentCode);
-      if (!target) continue;
+    const plannedAssignments = plan.slots
+      .filter((slot) => Boolean(slot.assignedContentCode))
+      .map((slot) => ({
+        slot,
+        target: validItems.find((i) => i.contentCode === slot.assignedContentCode),
+      }))
+      .filter((pair): pair is { slot: PlannedChannelSlot; target: ContentMasterItem } => Boolean(pair.target));
+
+    let txOutcome: { committed: Array<{ target: ContentMasterItem; slot: PlannedChannelSlot; jobId: string }>; duplicateSkipped: number };
+    try {
+      txOutcome = await store.transact(input.workspaceId, "publishingJobs", async (tx) => {
+        const committed: Array<{ target: ContentMasterItem; slot: PlannedChannelSlot; jobId: string }> = [];
+        let duplicateSkipped = 0;
+
+        for (const { slot, target } of plannedAssignments) {
+          const idempotencyKey = `roar_pub_${sha256Hex(`${input.workspaceId}:${target.contentCode}:${targetChannelId}:${slot.scheduledAtUtc}`).slice(0, 24)}`;
+          const existing = await tx.get<V29StoredRecord>(idempotencyKey);
+          if (existing) {
+            duplicateSkipped += 1;
+            continue;
+          }
+          tx.set({
+            id: idempotencyKey,
+            workspaceId: input.workspaceId,
+            version: 1,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            contentId: target.id,
+            contentCode: target.contentCode,
+            channelId: targetChannelId,
+            platformId: "facebook_pages",
+            format: slot.format,
+            scheduledAtUtc: slot.scheduledAtUtc,
+            timezone: slot.timezone,
+            state: "scheduled",
+            idempotencyKey,
+            fencingToken: 0,
+            verifiedEvidence: false,
+            autoLivePublish: false,
+            approvedBy: input.actor.email,
+            approvedAt: nowIso,
+            source: "roar_customer_zero_batch",
+          });
+          committed.push({ target, slot, jobId: idempotencyKey });
+        }
+
+        return { committed, duplicateSkipped };
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        code: "PERSISTENCE_TRANSACTION_FAILED",
+        error: err instanceof Error ? err.message : "Failed to persist ROAR batch publishing jobs transactionally.",
+        dryRun,
+        channelId: targetChannelId,
+        cipVersion: cfg.cipVersion,
+        postsPerDay,
+        videosPerDay,
+        candidateCount: candidates.length,
+        eligibleCount: validItems.length,
+        rejectedCount: rejected.length,
+        rejected,
+        appliedCount: 0,
+        createdJobIds: [] as string[],
+        duplicateSkippedCount: 0,
+        plannedSlots: plan.slots,
+        shortageCount: plan.shortageCount,
+        emptySlotAlerts: plan.emptySlotAlerts,
+        autoPublished: false,
+      };
+    }
+
+    // Mutate & persist content master records ONLY after the durable transaction succeeds
+    duplicateSkippedCount = txOutcome.duplicateSkipped;
+    for (const { target, slot, jobId } of txOutcome.committed) {
       target.approvalStatus = "approved";
       target.scheduledAt = slot.scheduledAtUtc;
       target.publishStatus = "scheduled";
@@ -2544,19 +2643,23 @@ export async function batchApproveAndScheduleRoar(input: {
           version: target.version,
           at: nowIso,
           actor: input.actor.email,
-          note: "Batch approved & scheduled via ROAR Customer Zero Hub",
+          note: `Batch approved & scheduled via ROAR Customer Zero Hub (jobId=${jobId})`,
           snapshotTitle: target.title,
         },
       ];
+      createdJobIds.push(jobId);
       appliedCount += 1;
     }
-    defaultPlatformStore.persist();
+    if (appliedCount > 0) {
+      defaultPlatformStore.persist();
+    }
   }
 
   return {
     ok: true,
     version: CUSTOMER_ZERO_VERSION,
     workspaceId: input.workspaceId,
+    channelId: targetChannelId,
     dryRun,
     cipVersion: cfg.cipVersion,
     postsPerDay,
@@ -2567,6 +2670,8 @@ export async function batchApproveAndScheduleRoar(input: {
     rejectedCount: rejected.length,
     rejected,
     appliedCount,
+    createdJobIds,
+    duplicateSkippedCount,
     plannedSlots: plan.slots,
     shortageCount: plan.shortageCount,
     emptySlotAlerts: plan.emptySlotAlerts,
