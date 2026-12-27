@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-26T09:45:21.473Z",
-  "lastSuccessfulExecution": "2026-12-26T09:45:21.473Z",
+  "lastCronExecution": "2026-12-27T09:37:30.538Z",
+  "lastSuccessfulExecution": "2026-12-27T09:37:30.538Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,35 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-26T09:45:21.473Z",
-      "lastSuccessfulCronAt": "2026-12-26T09:45:21.473Z",
+      "lastSweepAt": "2026-12-27T09:37:30.538Z",
+      "lastSuccessfulCronAt": "2026-12-27T09:37:30.538Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1798364070515-9yig",
+          "timestamp": "09:34:30",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 12:00] Kích hoạt: Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới."
+        },
+        {
+          "id": "clog-1798364070515-tsje",
+          "timestamp": "09:34:30",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 08:00] Kích hoạt: Bắn Bản Tin Điều Hành CEO về Telegram / Zalo."
+        },
+        {
+          "id": "clog-1798364070515-px1y",
+          "timestamp": "09:34:30",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 07:30] Kích hoạt: Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ."
+        },
         {
           "id": "clog-1798272318392-wvrp",
           "timestamp": "08:05:18",
@@ -177,9 +198,9 @@
           "labelVi": "Chốt mẻ rang đêm qua & Tự sinh đơn định kỳ quán sỉ",
           "labelEn": "Lock overnight roast batch & generate recurring B2B orders",
           "enabled": true,
-          "lastRunDate": "2026-12-26",
-          "lastRunAt": "2026-12-26T08:05:18.389Z",
-          "runCount": 5
+          "lastRunDate": "2026-12-27",
+          "lastRunAt": "2026-12-27T09:34:30.514Z",
+          "runCount": 6
         },
         {
           "id": "ceo_digest_0800",
@@ -187,9 +208,9 @@
           "labelVi": "Bắn Bản Tin Điều Hành CEO về Telegram / Zalo",
           "labelEn": "Push 08:00 Morning CEO Briefing to Telegram / Zalo",
           "enabled": true,
-          "lastRunDate": "2026-12-26",
-          "lastRunAt": "2026-12-26T08:05:18.389Z",
-          "runCount": 5
+          "lastRunDate": "2026-12-27",
+          "lastRunAt": "2026-12-27T09:34:30.514Z",
+          "runCount": 6
         },
         {
           "id": "social_growth_1200",
@@ -197,9 +218,9 @@
           "labelVi": "Tự bơm bài MXH đa Fanpage, kéo view chéo & quét tệp khách mới",
           "labelEn": "Auto-fill multi-page social queue, cross-share & discover target leads",
           "enabled": true,
-          "lastRunDate": "2026-12-26",
-          "lastRunAt": "2026-12-26T08:05:18.389Z",
-          "runCount": 4
+          "lastRunDate": "2026-12-27",
+          "lastRunAt": "2026-12-27T09:34:30.514Z",
+          "runCount": 5
         },
         {
           "id": "receivables_1700",

@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.12.0-rc.1 — Internal Production Ready Core Service (MP171–MP178).
+ * SOCIVI V2.12.1-rc.1 — Internal Production Ready Core Service (MP171–MP178).
  *
  * Consolidates canonical services without duplicating databases, workers, or queues:
  * - MP171: API versioning, content lifecycle state machine, migration dry-run & rollback.
@@ -34,11 +34,11 @@ import { getLivePublishKillSwitch, type V210SchedulerHeartbeat } from "./sociviV
 import type { CanonicalRole, SociviPermission } from "../middleware/authMiddleware";
 import type { Request } from "express";
 
-export const V212_VERSION = "2.12.0-rc.1" as const;
+export const V212_VERSION = "2.12.1-rc.1" as const;
 
 // ─── MP171: API Versioning & Content Lifecycle ──────────────────────────────
 export const V212_API_VERSION_MATRIX = [
-  { prefix: "/api/socivi/v212", version: "2.12.0-rc.1", status: "canonical", notes: "MP171–MP180 production readiness APIs" },
+  { prefix: "/api/socivi/v212", version: "2.12.1-rc.1", status: "canonical", notes: "MP171–MP180 production readiness APIs" },
   { prefix: "/api/socivi/v211", version: "2.11.0-rc.1", status: "supported", notes: "Meta Graph API live center & split health" },
   { prefix: "/api/socivi/v210", version: "2.10.0-rc.1", status: "supported", notes: "Scheduler worker, calendar conflicts & kill switch" },
   { prefix: "/api/socivi/v29", version: "2.9.0-rc.1", status: "supported", notes: "Durable enterprise repositories, inbox & Brand DNA" },

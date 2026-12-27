@@ -1,4 +1,4 @@
-# SOCIVI V2.12 RC — One-Time Production Setup Handbook
+# SOCIVI V2.12.1 RC — One-Time Production Setup Handbook
 
 Keep this setup strictly server-side. Never place OAuth secrets, encryption keys, or real customer Page/Sheet/Drive tokens inside GitHub, frontend code, `localStorage`, or Google Sheets.
 
@@ -11,14 +11,19 @@ Keep this setup strictly server-side. Never place OAuth secrets, encryption keys
 | `SOCIVI_TOKEN_ENCRYPTION_KEY` | 32-byte hex AES key for OAuth credential vault | Required for prod |
 | `SOCIVI_STRICT_PROD_PERSISTENCE` | Fail closed if durable DB unavailable | `true` in production |
 | `REQUIRE_BACKEND_AUTH` | Require verified backend session for API mutations | `true` in production |
-| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | Meta Graph API OAuth App | Required for live FB |
-| `META_REDIRECT_URI` | Server OAuth callback URL | Required for live FB |
+| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | Meta Graph API OAuth App (Facebook/Instagram/Threads) | Required for live Meta |
+| `META_REDIRECT_URI` | Server OAuth callback URL | Required for live Meta |
 | `META_GRAPH_API_VERSION` | Pinned Graph API version | `v21.0` |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Native Google Sheets & Drive OAuth App | Required for live Drive/Sheet sync |
-| `GOOGLE_REDIRECT_URI` | Server OAuth callback URL for Google | Required for live Drive/Sheet sync |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Native Google Sheets, Drive & YouTube OAuth App | Required for live Google |
+| `GOOGLE_REDIRECT_URI` | Server OAuth callback URL for Google | Required for live Google |
+| `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` | TikTok Content Posting API | Optional (`CONFIGURATION_REQUIRED`) |
+| `ZALO_APP_ID` / `ZALO_APP_SECRET` | Zalo Official Account API | Optional (`CONFIGURATION_REQUIRED`) |
+| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | LinkedIn Organization API | Optional (`CONFIGURATION_REQUIRED`) |
+| `THREADS_APP_ID` / `THREADS_APP_SECRET` | Meta Threads API | Optional (`CONFIGURATION_REQUIRED`) |
+| `X_CLIENT_ID` / `X_CLIENT_SECRET` | X (Twitter) OAuth 2.0 API | Optional (`CONFIGURATION_REQUIRED`) |
 | `FIREBASE_STORAGE_BUCKET` (or R2/S3 vars) | Durable cloud binary media storage | Required for prod media |
 | `GEMINI_API_KEY` | Gemini / Veo content & video generation | Optional (`local_fallback` disclosed) |
-| `CRON_SECRET` / `SOCIVI_WORKER_SECRET` | Authenticate 24/7 scheduler ticks | Required for prod worker |
+| `CRON_SECRET` / `SOCIVI_WORKER_SECRET` | Authenticate 24/7 scheduler ticks & quota worker | Required for prod worker |
 | `INBOUND_WEBHOOK_SECRET` / `INBOX_WEBHOOK_VERIFY_TOKEN` | Verify raw-body Meta webhook HMAC | Required for webhooks |
 | `SOCIVI_LIVE_PUBLISH_KILL_SWITCH` | Emergency global stop | `false` (flip `true` to pause all) |
 | `SOCIVI_AUTO_LIVE_PUBLISH` | Auto live publishing master flag | **`false`** (never auto-enable) |

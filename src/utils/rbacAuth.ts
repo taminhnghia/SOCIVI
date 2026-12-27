@@ -54,6 +54,10 @@ export const ALL_NAV_SECTIONS: {
 let inMemoryBearerToken: string | null = null;
 let serverAuthAvailable: boolean | null = null;
 
+export function getMemberBearerAuthHeader(): Record<string, string> {
+  return inMemoryBearerToken ? { Authorization: `Bearer ${inMemoryBearerToken}` } : {};
+}
+
 export const ROLE_META: Record<
   UserRole,
   {

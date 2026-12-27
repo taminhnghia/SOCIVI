@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import type { SociviV2SharedProps } from "../types";
+import { getMemberBearerAuthHeader } from "../../utils/rbacAuth";
 import {
   V2Banner,
   V2Card,
@@ -106,18 +107,91 @@ interface CzMetrics {
   recordedCostUsd: number | null;
 }
 
+interface CzWorkflowStep {
+  stepNumber: number;
+  stepId: string;
+  titleVi: string;
+  titleEn: string;
+  status: "pending" | "in_progress" | "completed" | "failed" | "blocked";
+  updatedAt: string | null;
+  actorEmail: string | null;
+  actorRole: string | null;
+  verificationResult: string | null;
+  evidenceRef: string | null;
+  errorSummary: string | null;
+}
+
+interface CzWorkflowState {
+  completedCount: number;
+  totalSteps: number;
+  lastActorEmail: string | null;
+  steps: CzWorkflowStep[];
+}
+
+interface CzDurabilityReport {
+  overallStatus: "READY_FOR_PILOT" | "CONFIGURATION_REQUIRED";
+  persistence: {
+    backend: string;
+    durable: boolean;
+    firestoreActive: boolean;
+    coldStartSafe: boolean;
+    vercelTmpReliance: boolean;
+    status: string;
+  };
+  mediaStorage: {
+    status: string;
+    configuredDurableAdapters: string[];
+  };
+  queueAndWorker: {
+    totalJobs: number;
+    deadLetter: number;
+    confirmationPending: number;
+    sheetWritebackPending: number;
+    idempotencyRecordsCount: number;
+    schedulerHeartbeat: { recorded: boolean; lastExecutionAt: string | null; runtimeVerified: boolean };
+  };
+}
+
+function makeRequestNonce(): string {
+  return `cz_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx }) => {
   const { lang, workspaceNamespace, onNavigateV2, onNotify } = ctx;
-  const wsHeader = { "x-workspace-id": workspaceNamespace || "roar-coffee-pilot" };
+  const authHeaders = () => ({
+    "x-workspace-id": workspaceNamespace || "roar-coffee-pilot",
+    ...getMemberBearerAuthHeader(),
+  });
+  const mutationHeaders = () => ({
+    ...authHeaders(),
+    "Content-Type": "application/json",
+    "x-request-nonce": makeRequestNonce(),
+  });
 
   const [overview, setOverview] = useState<CzOverview | null>(null);
   const [platforms, setPlatforms] = useState<CzPlatformSpec[]>([]);
   const [metrics, setMetrics] = useState<CzMetrics | null>(null);
+  const [workflow, setWorkflow] = useState<CzWorkflowState | null>(null);
+  const [durability, setDurability] = useState<CzDurabilityReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
+
+  const authErrorText = (status: number, fallback: string) => {
+    if (status === 401) {
+      return lang === "vi"
+        ? "Vui lòng đăng nhập tài khoản Owner, Admin hoặc Manager để thực hiện thao tác này."
+        : "Please sign in with an Owner, Admin, or Manager account to perform this action.";
+    }
+    if (status === 403) {
+      return lang === "vi"
+        ? "Tài khoản hiện tại không có quyền thực hiện thao tác này."
+        : "Your current role does not have permission for this action.";
+    }
+    return fallback;
+  };
 
   // Onboarding form state (never stores tokens or secrets)
   const [brandId, setBrandId] = useState("default");
@@ -135,10 +209,13 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [ovRes, plRes, mtRes] = await Promise.allSettled([
-        fetch("/api/socivi/customer-zero/overview", { headers: wsHeader }),
-        fetch("/api/socivi/customer-zero/platforms", { headers: wsHeader }),
-        fetch("/api/socivi/customer-zero/metrics", { headers: wsHeader }),
+      const headers = authHeaders();
+      const [ovRes, plRes, mtRes, wfRes, drRes] = await Promise.allSettled([
+        fetch("/api/socivi/customer-zero/overview", { headers }),
+        fetch("/api/socivi/customer-zero/platforms", { headers }),
+        fetch("/api/socivi/customer-zero/metrics", { headers }),
+        fetch("/api/socivi/customer-zero/workflow", { headers }),
+        fetch("/api/socivi/customer-zero/readiness/durability", { headers }),
       ]);
       if (ovRes.status === "fulfilled" && ovRes.value.ok) {
         const data = (await ovRes.value.json()) as CzOverview;
@@ -161,6 +238,14 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
         const data = (await mtRes.value.json()) as CzMetrics;
         setMetrics(data);
       }
+      if (wfRes.status === "fulfilled" && wfRes.value.ok) {
+        const data = (await wfRes.value.json()) as { workflow?: CzWorkflowState };
+        if (data.workflow) setWorkflow(data.workflow);
+      }
+      if (drRes.status === "fulfilled" && drRes.value.ok) {
+        const data = (await drRes.value.json()) as { report?: CzDurabilityReport };
+        if (data.report) setDurability(data.report);
+      }
     } finally {
       setLoading(false);
     }
@@ -176,7 +261,7 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     try {
       const res = await fetch("/api/socivi/customer-zero/onboarding", {
         method: "PUT",
-        headers: { ...wsHeader, "Content-Type": "application/json" },
+        headers: mutationHeaders(),
         body: JSON.stringify({
           brandId,
           cipVersion,
@@ -194,7 +279,7 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
       if (!res.ok || !data.ok) {
         setFeedback({
           tone: "error",
-          text: data.error || (lang === "vi" ? "Không thể lưu cấu hình." : "Could not save onboarding settings."),
+          text: authErrorText(res.status, data.error || (lang === "vi" ? "Không thể lưu cấu hình." : "Could not save onboarding settings.")),
         });
         return;
       }
@@ -216,9 +301,16 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     try {
       const res = await fetch("/api/socivi/customer-zero/google/test-access", {
         method: "POST",
-        headers: { ...wsHeader, "Content-Type": "application/json" },
+        headers: mutationHeaders(),
         body: JSON.stringify({ sheetUrl, driveFolderUrl: folderUrl }),
       });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Không thể kiểm tra nguồn Google." : "Could not test Google access."),
+        });
+        return;
+      }
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; messageVi?: string; messageEn?: string };
       setFeedback({
         tone: data.ok ? "success" : "warning",
@@ -235,8 +327,15 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     try {
       const res = await fetch("/api/socivi/customer-zero/google/retry-writeback", {
         method: "POST",
-        headers: { ...wsHeader, "Content-Type": "application/json" },
+        headers: mutationHeaders(),
       });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Không thể thử ghi lại Sheet." : "Could not retry Sheet write-back."),
+        });
+        return;
+      }
       const data = (await res.json().catch(() => ({}))) as { attempted?: number; synced?: number; failed?: number };
       setFeedback({
         tone: (data.failed ?? 0) > 0 ? "warning" : "success",
@@ -255,11 +354,18 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     if (!overview) return;
     setBusy(true);
     try {
-      await fetch("/api/socivi/customer-zero/onboarding", {
+      const res = await fetch("/api/socivi/customer-zero/onboarding", {
         method: "PUT",
-        headers: { ...wsHeader, "Content-Type": "application/json" },
+        headers: mutationHeaders(),
         body: JSON.stringify({ channelKillSwitch: !overview.onboarding.channelKillSwitch }),
       });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Không thể đổi trạng thái kênh." : "Could not toggle channel pause."),
+        });
+        return;
+      }
       await loadData();
     } finally {
       setBusy(false);
@@ -271,8 +377,15 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     try {
       const res = await fetch("/api/socivi/customer-zero/fixtures/sanitized", {
         method: "POST",
-        headers: { ...wsHeader, "Content-Type": "application/json" },
+        headers: mutationHeaders(),
       });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Cần quyền Owner/Admin." : "Owner/Admin permission required."),
+        });
+        return;
+      }
       const data = (await res.json().catch(() => ({}))) as {
         contentCount?: number;
         imageManifestCount?: number;
@@ -488,55 +601,130 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
           </button>
 
           {advancedOpen && (
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 text-xs">
-              <div className="rounded-lg border v2-hairline p-4 space-y-2">
-                <div className="font-semibold text-[var(--v2-ink)]">
-                  {lang === "vi" ? "Hạn mức render & Chính sách thứ tự ảnh" : "Render quota & Media ordering policy"}
+            <div className="mt-4 space-y-4 text-xs">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                  <div className="font-semibold text-[var(--v2-ink)]">
+                    {lang === "vi" ? "Hạn mức render & Chính sách thứ tự ảnh" : "Render quota & Media ordering policy"}
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--v2-ink-muted)]">
+                      {lang === "vi" ? "Lượt render hôm nay (tính cả thử lại)" : "Render attempts today (incl. retries)"}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      {overview?.quota.attemptsUsed ?? 0} / {overview?.quota.effectiveLimit ?? 150}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--v2-ink-muted)]">
+                      {lang === "vi" ? "Chính sách thứ tự hiện tại" : "Active ordering policy"}
+                    </span>
+                    <span className="font-mono">{overview?.orderingPolicy.policyId ?? "standard_01_02_03"}</span>
+                  </div>
+                  {durability && (
+                    <div className="mt-2 space-y-1 border-t v2-hairline pt-2 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-[var(--v2-ink-muted)]">
+                          {lang === "vi" ? "Lưu trữ bền vững" : "Durable persistence"}
+                        </span>
+                        <V2StatusText
+                          label={`${durability.persistence.backend} · ${durability.persistence.status}`}
+                          tone={durability.persistence.firestoreActive ? "success" : "warning"}
+                        />
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[var(--v2-ink-muted)]">
+                          {lang === "vi" ? "Kho ảnh/video đám mây" : "Cloud media storage"}
+                        </span>
+                        <V2StatusText
+                          label={durability.mediaStorage.status}
+                          tone={durability.mediaStorage.status === "READY" ? "success" : "warning"}
+                        />
+                      </div>
+                      <div className="flex justify-between font-mono tabular-nums text-[var(--v2-ink-subtle)]">
+                        <span>DLQ: {durability.queueAndWorker.deadLetter}</span>
+                        <span>{lang === "vi" ? "Khóa lặp" : "Idempotency"}: {durability.queueAndWorker.idempotencyRecordsCount}</span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="text-[11px] text-[var(--v2-warning)]">
+                    {lang === "vi"
+                      ? "Thứ tự ngược chỉ là giả thuyết thử nghiệm (bài học RWA001), bắt buộc duyệt trực quan 4:5 → 1:1 → 1:1 trên trang test."
+                      : "Reverse upload/attached order is a pilot hypothesis only (RWA001 lesson); requires visual review per new test post."}
+                  </div>
+                  <button type="button" onClick={() => void runSanitizedFixtureCheck()} disabled={busy} className={v2BtnSecondary}>
+                    {lang === "vi" ? "Kiểm tra bộ dữ liệu mẫu (200 mã / 600 ảnh)" : "Verify sanitized fixture (200 codes / 600 images)"}
+                  </button>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--v2-ink-muted)]">
-                    {lang === "vi" ? "Lượt render hôm nay (tính cả thử lại)" : "Render attempts today (incl. retries)"}
-                  </span>
-                  <span className="font-mono font-semibold tabular-nums">
-                    {overview?.quota.attemptsUsed ?? 0} / {overview?.quota.effectiveLimit ?? 150}
-                  </span>
+
+                <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                  <div className="font-semibold text-[var(--v2-ink)]">
+                    {lang === "vi" ? "Ma trận 8 nền tảng & Chỉ số Customer Zero" : "8-Platform Matrix & Customer Zero metrics"}
+                  </div>
+                  <div className="divide-y v2-hairline">
+                    {platforms.map((p) => (
+                      <div key={p.platformId} className="flex items-center justify-between py-1.5 gap-2">
+                        <span className="font-medium text-[var(--v2-ink)]">{p.displayName}</span>
+                        <V2StatusText
+                          label={p.mode}
+                          tone={
+                            p.mode === "VERIFIED_LIVE" || p.mode === "CONNECTED"
+                              ? "success"
+                              : p.mode === "MANUAL"
+                                ? "accent"
+                                : "warning"
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-1 flex justify-between text-[11px] text-[var(--v2-ink-subtle)] font-mono tabular-nums">
+                    <span>{lang === "vi" ? "Trùng/xuyên tenant" : "Dup/cross-tenant"}: {metrics?.duplicateOrCrossTenantIncidents ?? 0}</span>
+                    <span>{lang === "vi" ? "Mẫu ghi nhận" : "Recorded events"}: {metrics?.sampleCount ?? 0}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--v2-ink-muted)]">
-                    {lang === "vi" ? "Chính sách thứ tự hiện tại" : "Active ordering policy"}
-                  </span>
-                  <span className="font-mono">{overview?.orderingPolicy.policyId ?? "standard_01_02_03"}</span>
-                </div>
-                <div className="text-[11px] text-[var(--v2-warning)]">
-                  {lang === "vi"
-                    ? "Thứ tự ngược chỉ là giả thuyết thử nghiệm (bài học RWA001), bắt buộc duyệt trực quan 4:5 → 1:1 → 1:1 trên trang test."
-                    : "Reverse upload/attached order is a pilot hypothesis only (RWA001 lesson); requires visual review per new test post."}
-                </div>
-                <button type="button" onClick={() => void runSanitizedFixtureCheck()} disabled={busy} className={v2BtnSecondary}>
-                  {lang === "vi" ? "Kiểm tra bộ dữ liệu mẫu (200 mã / 600 ảnh)" : "Verify sanitized fixture (200 codes / 600 images)"}
-                </button>
               </div>
 
-              <div className="rounded-lg border v2-hairline p-4 space-y-2">
-                <div className="font-semibold text-[var(--v2-ink)]">
-                  {lang === "vi" ? "Hợp đồng đa nền tảng & Chỉ số Customer Zero" : "Multiplatform contract & Customer Zero metrics"}
-                </div>
-                <div className="divide-y v2-hairline">
-                  {platforms.map((p) => (
-                    <div key={p.platformId} className="flex items-center justify-between py-1.5 gap-2">
-                      <span className="font-medium text-[var(--v2-ink)]">{p.displayName}</span>
-                      <V2StatusText
-                        label={p.mode}
-                        tone={p.mode === "VERIFIED_LIVE" ? "success" : p.mode === "MANUAL" ? "accent" : "warning"}
-                      />
+              {workflow && (
+                <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-semibold text-[var(--v2-ink)]">
+                      {lang === "vi" ? "Quy trình triển khai Customer Zero (15 bước)" : "Customer Zero 15-Step Rollout Tracker"}
                     </div>
-                  ))}
+                    <span className="font-mono text-[11px] text-[var(--v2-ink-muted)] tabular-nums">
+                      {workflow.completedCount} / {workflow.totalSteps}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {workflow.steps.map((step) => (
+                      <div key={step.stepId} className="rounded border v2-hairline px-2.5 py-2 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-[var(--v2-ink)] truncate">
+                            {step.stepNumber}. {lang === "vi" ? step.titleVi : step.titleEn}
+                          </span>
+                          <V2StatusText
+                            label={step.status}
+                            tone={
+                              step.status === "completed"
+                                ? "success"
+                                : step.status === "failed" || step.status === "blocked"
+                                  ? "danger"
+                                  : step.status === "in_progress"
+                                    ? "accent"
+                                    : "warning"
+                            }
+                          />
+                        </div>
+                        {(step.actorEmail || step.updatedAt) && (
+                          <div className="truncate text-[10px] text-[var(--v2-ink-subtle)] font-mono">
+                            {step.actorEmail || "—"} · {step.updatedAt ? step.updatedAt.slice(0, 16).replace("T", " ") : "—"}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="pt-1 flex justify-between text-[11px] text-[var(--v2-ink-subtle)] font-mono tabular-nums">
-                  <span>{lang === "vi" ? "Trùng/xuyên tenant" : "Dup/cross-tenant"}: {metrics?.duplicateOrCrossTenantIncidents ?? 0}</span>
-                  <span>{lang === "vi" ? "Mẫu ghi nhận" : "Recorded events"}: {metrics?.sampleCount ?? 0}</span>
-                </div>
-              </div>
+              )}
             </div>
           )}
         </div>

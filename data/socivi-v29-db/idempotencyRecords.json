@@ -179,6 +179,24 @@
       "version": 1,
       "createdAt": "2026-12-26T09:45:13.525Z",
       "updatedAt": "2026-12-26T09:45:13.525Z"
+    },
+    "wnonce_f493259d2e80da236511d2872dfa5aee": {
+      "id": "wnonce_f493259d2e80da236511d2872dfa5aee",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798364850387,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:30.387Z",
+      "updatedAt": "2026-12-27T09:37:30.387Z"
+    },
+    "wnonce_0ba69240b27e3a88198a21cab1112924": {
+      "id": "wnonce_0ba69240b27e3a88198a21cab1112924",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798364850393,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:30.394Z",
+      "updatedAt": "2026-12-27T09:37:30.394Z"
     }
   }
 }

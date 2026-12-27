@@ -1265,6 +1265,14 @@ export default function App() {
 
     const uid = user.uid;
     const unsubs: (() => void)[] = [];
+    const handleListenerError = (error: unknown, path: string) => {
+      const code = (error as { code?: string })?.code || "";
+      if (code === "unavailable") {
+        console.warn(`Cloud Firestore temporarily unavailable for ${path}; using local cache.`);
+        return;
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    };
 
     const fanpagesQuery = query(collection(db, "fanpages"), where("ownerId", "==", uid));
     unsubs.push(
@@ -1282,7 +1290,7 @@ export default function App() {
             return [...loaded, ...unsyncedLocal];
           });
         },
-        (error) => handleFirestoreError(error, OperationType.LIST, "fanpages"),
+        (error) => handleListenerError(error, "fanpages"),
       ),
     );
 
@@ -1302,7 +1310,7 @@ export default function App() {
             return [...loaded, ...unsyncedLocal];
           });
         },
-        (error) => handleFirestoreError(error, OperationType.LIST, "scheduledPosts"),
+        (error) => handleListenerError(error, "scheduledPosts"),
       ),
     );
 
@@ -1322,7 +1330,7 @@ export default function App() {
             return [...loaded, ...unsyncedLocal];
           });
         },
-        (error) => handleFirestoreError(error, OperationType.LIST, "contacts"),
+        (error) => handleListenerError(error, "contacts"),
       ),
     );
 
@@ -3882,7 +3890,7 @@ export default function App() {
                 {brandConfig.enabled ? brandConfig.brandName : "SOCIVI"}
               </span>
               <span className="rounded bg-[#101C35] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#2DD4BF]">
-                v2.12.0-rc.1
+                v2.12.1-rc.1
               </span>
               <span>·</span>
               <span>

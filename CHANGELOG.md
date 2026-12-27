@@ -1,5 +1,26 @@
 # Changelog — SOCIVI
 
+## [2.12.1-rc.1] — 2026-12-27 (MP181–MP185 — Customer Zero Hardening & Operational Completion)
+### Security (MP181)
+- Hardened all `/api/socivi/customer-zero/*` mutating routes and sensitive reads with real Bearer session auth (`allowPreviewWhenAuthOptional: false`) and explicit RBAC (`Owner`/`Admin`/`Manager`).
+- Kept `verifySameOriginMutation` strictly as CSRF defense-in-depth — never as a substitute for authentication.
+- Added replay nonce protection (`x-request-nonce` / `x-idempotency-key` -> `409 REPLAY_DETECTED`), cross-workspace denial (`403 CROSS_WORKSPACE_DENIED`), quota/metrics tamper rejection, and immutable secret-redacted audit logging (`GET /api/socivi/customer-zero/audit`).
+- Added in-memory `getMemberBearerAuthHeader()` helper in `src/utils/rbacAuth.ts` and wired it into `V2CustomerZeroHub.tsx` with clean 401/403 bilingual messages.
+
+### Added (MP182–MP184)
+- **15-Step Tracked Customer Zero Workflow (`customerZeroService.ts`, `customerZeroRoutes.ts`, `V2CustomerZeroHub.tsx`):** Persistent per-workspace step state recording status, timestamp, actor, verification result, and evidence reference.
+- **Durability & Cold-Start Readiness Report:** `GET /api/socivi/customer-zero/readiness/durability` reporting Firestore backend status, cloud media storage adapters, queue/DLQ/idempotency counts, scheduler heartbeat, backup/rollback snapshots, and zero Vercel `/tmp` reliance.
+- **8-Platform Verified Matrix:** Expanded `getMultiplatformHubContract()` and added `getVerifiedMultiplatformMatrix()` covering `facebook_pages`, `instagram_professional`, `tiktok`, `youtube`, `zalo_oa`, `linkedin_org`, `threads`, and `x_twitter` plus Google Sheets/Drive status; marks `CONNECTED` strictly only when credentials AND a verified account exist in store.
+- **Tests:** Added `tests/customer-zero-mp181.test.ts` (`test:mp181`) verifying per-endpoint RBAC, same-origin-without-Bearer rejection, cross-workspace isolation, replay protection, quota/metrics tampering guards, audit logs, 15-step workflow persistence, durability honesty, and 8-platform `CONNECTED` strictness.
+
+### Changed (MP185)
+- Bumped version from `2.12.0-rc.1` to `2.12.1-rc.1` across code, UI, routes, and regression tests.
+- Synced `README.md`, `docs/GO_LIVE_READINESS.md`, `docs/PRODUCTION_SETUP_HANDBOOK.md`, and added `docs/SOCIVI_V2121_ACCEPTANCE_REPORT.md`.
+
+## [2.12.0-rc.1] — 2026-12-26 (MP171–MP180 — Customer Zero Foundation)
+- Added `customerZeroService.ts`, `googleWorkspaceSyncService.ts`, `customerZeroRoutes.ts`, `V2CustomerZeroHub.tsx`, ordered media manifests, fail-closed pre-publish gates, readback verification, write-back-only Sheet retry, 150/day render quota ledger, sanitized 200-code/600-image fixture, and `tests/customer-zero.test.ts`.
+- Previous baseline verified at 22/22 suites (148/148 tests PASS).
+
 ## [2.5.0-rc.1] — 2026-12-23 (MP41–MP55)
 ### Added
 - `src/components/ui/SociviPrimitives.tsx`: Reusable flat UI primitives (`SociviButton`, `SociviCard`, `SociviSectionHeader`, `SociviEmptyState`, `SociviErrorState`, `SociviSkeleton`, `SociviToast`).

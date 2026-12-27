@@ -7,7 +7,7 @@ export const SOCIVI_BRAND = {
   name: "SOCIVI",
   productName: "SOCIVI Unified Social & Content OS",
   shortName: "SOCIVI",
-  version: "2.12.0-rc.1",
+  version: "2.12.1-rc.1",
   releaseLabel: "V2.12 Internal Production Ready",
   taglineEn: "Create. Automate. Publish. Convert.",
   taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",

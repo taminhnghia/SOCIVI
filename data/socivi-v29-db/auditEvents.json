@@ -199,6 +199,97 @@
       "version": 1,
       "createdAt": "2026-12-26T09:45:13.526Z",
       "updatedAt": "2026-12-26T09:45:13.526Z"
+    },
+    "aud_sec_confirm_1798364250388_8dodbf": {
+      "id": "aud_sec_confirm_1798364250388_8dodbf",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:30.388Z",
+      "updatedAt": "2026-12-27T09:37:30.388Z"
+    },
+    "aud_sec_1798364250394_kgl26n": {
+      "id": "aud_sec_1798364250394_kgl26n",
+      "workspaceId": "roar-coffee-pilot",
+      "action": "security.unverified_provider_confirm_rejected",
+      "targetId": "job_fake",
+      "detail": "Direct confirm by internal-worker rejected; publishing proof requires canonical provider adapter execution.",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:30.394Z",
+      "updatedAt": "2026-12-27T09:37:30.394Z"
+    }
+  },
+  "mem-1798364263224-5sl": {
+    "cz_audit_1798364263577_a624b936": {
+      "id": "cz_audit_1798364263577_a624b936",
+      "workspaceId": "mem-1798364263224-5sl",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:43.577Z",
+      "updatedAt": "2026-12-27T09:37:43.577Z",
+      "action": "workflow.step_update",
+      "actorId": "mem-1798364263224-5sl",
+      "actorEmail": "mp181_manager_mgr_1798364263166_xbct@example.com",
+      "actorRole": "manager",
+      "outcome": "allowed",
+      "correlationId": "corr_1798364263575_59c30f7e",
+      "targetId": "select_workspace_brand_cip",
+      "summary": "Updated workflow step select_workspace_brand_cip -> completed."
+    }
+  },
+  "mem-1798364263074-jil": {
+    "cz_audit_1798364263592_4ca49644": {
+      "id": "cz_audit_1798364263592_4ca49644",
+      "workspaceId": "mem-1798364263074-jil",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:43.592Z",
+      "updatedAt": "2026-12-27T09:37:43.592Z",
+      "action": "onboarding.update",
+      "actorId": "mem-1798364263074-jil",
+      "actorEmail": "mp181_admin_owner_1798364262966_q2mm@example.com",
+      "actorRole": "workspace_owner",
+      "outcome": "allowed",
+      "correlationId": "corr_1798364263589_c44cfa73",
+      "targetId": "customer_zero_onboarding",
+      "summary": "Updated Customer Zero onboarding (dryRunMode=true, livePublishEnabled=false, paused=false).",
+      "metadata": {
+        "brandId": "pilot",
+        "cipVersion": "v1.0",
+        "postsPerDay": 2,
+        "orderingPolicyId": "standard_01_02_03",
+        "channelKillSwitch": false
+      }
+    },
+    "cz_metric_1798364263602_9cd210": {
+      "id": "cz_metric_1798364263602_9cd210",
+      "workspaceId": "mem-1798364263074-jil",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:43.602Z",
+      "updatedAt": "2026-12-27T09:37:43.602Z",
+      "eventType": "verified_post",
+      "durationSeconds": 45,
+      "success": true,
+      "costUsd": 0.02,
+      "actorId": "mem-1798364263074-jil",
+      "actorEmail": "mp181_admin_owner_1798364262966_q2mm@example.com",
+      "actorRole": "workspace_owner",
+      "recordedAt": "2026-12-27T09:37:43.602Z"
+    },
+    "cz_audit_1798364263603_14c42bf1": {
+      "id": "cz_audit_1798364263603_14c42bf1",
+      "workspaceId": "mem-1798364263074-jil",
+      "version": 1,
+      "createdAt": "2026-12-27T09:37:43.603Z",
+      "updatedAt": "2026-12-27T09:37:43.603Z",
+      "action": "metrics.record",
+      "actorId": "mem-1798364263074-jil",
+      "actorEmail": "mp181_admin_owner_1798364262966_q2mm@example.com",
+      "actorRole": "workspace_owner",
+      "outcome": "allowed",
+      "correlationId": "corr_1798364263602_3d29e9ce",
+      "targetId": "cz_metric_1798364263602_9cd210",
+      "summary": "Recorded metric event verified_post."
     }
   }
 }
