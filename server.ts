@@ -263,7 +263,7 @@ app.get("/api/health", async (_req, res) => {
   const runtime = getAutonomousRuntimeStatus();
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.12.1-rc.1",
+    version: "2.13.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     executionMode: runtime.executionMode,
@@ -280,6 +280,63 @@ app.get("/api/health", async (_req, res) => {
     lastSuccessfulCronAt: schedulerHealth.lastSuccessfulExecution,
     workerHealth: schedulerHealth.workerHealth,
     schedulerMode: schedulerHealth.schedulerMode,
+    billingEnabled: false,
+    autoLivePublish: process.env.SOCIVI_AUTO_LIVE_PUBLISH === "true",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/ready", async (_req, res) => {
+  await ensureRuntimeInitialized();
+  const schedulerHealth = getSchedulerHealth();
+  const persistenceReady = schedulerHealth.queueStorage.durable && !schedulerHealth.queueStorage.configurationRequired;
+  const mediaStorageReady = Boolean(
+    process.env.FIREBASE_STORAGE_BUCKET?.trim() ||
+      (process.env.CLOUDFLARE_R2_ACCOUNT_ID?.trim() &&
+        process.env.CLOUDFLARE_R2_ACCESS_KEY_ID?.trim() &&
+        process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY?.trim() &&
+        process.env.CLOUDFLARE_R2_BUCKET?.trim()) ||
+      (process.env.S3_ENDPOINT?.trim() &&
+        process.env.S3_ACCESS_KEY_ID?.trim() &&
+        process.env.S3_SECRET_ACCESS_KEY?.trim() &&
+        process.env.S3_BUCKET?.trim()),
+  );
+  const authReady = process.env.REQUIRE_BACKEND_AUTH === "true";
+  const googleOAuthReady = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+  const metaOAuthReady = Boolean(
+    (process.env.FACEBOOK_APP_ID || process.env.META_APP_ID)?.trim() &&
+      (process.env.FACEBOOK_APP_SECRET || process.env.META_APP_SECRET)?.trim(),
+  );
+  const allReady = persistenceReady && mediaStorageReady && googleOAuthReady && metaOAuthReady;
+  res.status(allReady ? 200 : 503).json({
+    ok: allReady,
+    status: allReady ? "ready" : "configuration_required",
+    version: "2.13.0-rc.1",
+    billingEnabled: false,
+    autoLivePublish: process.env.SOCIVI_AUTO_LIVE_PUBLISH === "true",
+    checks: {
+      persistence: {
+        ready: persistenceReady,
+        backend: schedulerHealth.queueStorage.backend,
+        status: persistenceReady ? "READY" : "CONFIGURATION_REQUIRED",
+      },
+      mediaStorage: {
+        ready: mediaStorageReady,
+        status: mediaStorageReady ? "READY" : "CONFIGURATION_REQUIRED",
+      },
+      backendAuth: {
+        enforced: authReady,
+        status: authReady ? "ENFORCED" : "OPTIONAL_PREVIEW",
+      },
+      googleOAuth: {
+        ready: googleOAuthReady,
+        status: googleOAuthReady ? "CONFIGURED" : "CONFIGURATION_REQUIRED",
+      },
+      metaOAuth: {
+        ready: metaOAuthReady,
+        status: metaOAuthReady ? "CONFIGURED" : "CONFIGURATION_REQUIRED",
+      },
+    },
     timestamp: new Date().toISOString(),
   });
 });
@@ -291,7 +348,7 @@ app.get("/api/system/health", async (req, res) => {
   const schedulerHealth = getSchedulerHealth(wsParam ? { workspaceId: wsParam } : undefined);
   res.json({
     status: schedulerHealth.queueStorage.configurationRequired || !schedulerHealth.queueStorage.durable ? "degraded" : "ok",
-    version: "2.12.1-rc.1",
+    version: "2.13.0-rc.1",
     runtime: process.env.VERCEL ? "vercel-serverless" : "node-express",
     region: process.env.VERCEL_REGION || "local",
     workspaceId: runtime.workspaceId,

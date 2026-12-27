@@ -25,17 +25,19 @@ import { verifySameOriginMutation } from "../services/sociviV212Service";
 import {
   CUSTOMER_ZERO_VERSION,
   MEDIA_ORDERING_POLICIES,
+  batchApproveAndScheduleRoar,
   buildMp183DurabilityReport,
   checkMutationReplayNonce,
   computeNextContentCode,
   consumeRenderQuotaAttempt,
-  evaluatePrePublishGates,
+  evaluateServerAuthoritativePreflight,
   generateSanitizedCustomerZeroFixture,
   getCustomerZeroConfig,
   getCustomerZeroMetrics,
   getCustomerZeroOverview,
   getCustomerZeroWorkflow,
   getRenderQuotaStatus,
+  getRoarCustomerZeroSummary,
   getVerifiedMultiplatformMatrix,
   listCustomerZeroAudit,
   planChannelSlots,
@@ -45,6 +47,7 @@ import {
   saveCustomerZeroConfig,
   updateCustomerZeroWorkflowStep,
   validateOrderedMediaManifest,
+  verifyWorkspaceBackupAndRestore,
   type CustomerZeroWorkflowStepId,
   type CustomerZeroWorkflowStepStatus,
   type MediaFormatSpec,
@@ -54,12 +57,23 @@ import {
   type VideoQcCheck,
 } from "../services/customerZeroService";
 import {
+  completeGoogleOAuthCallback,
+  createGoogleOAuthSession,
+  getGoogleOAuthConnectionStatus,
   getGoogleWorkspaceOAuthConfig,
+  getStoredGoogleAccessToken,
   mapMasterSheetRow,
   parseGoogleResourceUrl,
+  refreshGoogleWorkspaceToken,
   retryPendingSheetWritebacks,
   testGoogleSheetAndDriveAccess,
+  upsertSheetRowByContentCode,
 } from "../services/googleWorkspaceSyncService";
+import {
+  createMediaStorageProvider,
+  listMediaStorageAdapters,
+  type MediaStorageAdapterId,
+} from "../services/mediaStorageAdapters";
 import { rollbackV29SyncBatch, syncV29MasterDataWithRollback } from "../services/sociviV29EnterpriseService";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
 
@@ -258,9 +272,133 @@ customerZeroRouter.put("/onboarding", async (req, res) => {
   res.json({ ok: true, config: saved });
 });
 
-// ─── 3. Google Sheets / Drive Live Adapter & Write-Back Retry ───────────────
+// ─── 3. Google Sheets / Drive Live Adapter & Write-Back Retry (MP187) ───────
 customerZeroRouter.get("/google/status", (_req, res) => {
   res.json({ ok: true, version: CUSTOMER_ZERO_VERSION, ...getGoogleWorkspaceOAuthConfig() });
+});
+
+customerZeroRouter.get("/google/oauth/status", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  const status = await getGoogleOAuthConnectionStatus(auth.workspaceId);
+  res.json({ ok: true, version: CUSTOMER_ZERO_VERSION, ...status });
+});
+
+customerZeroRouter.post("/google/oauth/start", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "google_oauth_start")) return;
+  const body = (req.body ?? {}) as { redirectUri?: string };
+  const session = await createGoogleOAuthSession({
+    workspaceId: auth.workspaceId,
+    actorEmail: auth.actor.email,
+    redirectUri: typeof body.redirectUri === "string" ? body.redirectUri : undefined,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "google.oauth.start",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: session.ok ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    summary: `Initiated durable Google OAuth PKCE session (configured=${session.ok}).`,
+  });
+  res.status(session.ok ? 200 : 202).json(session);
+});
+
+customerZeroRouter.post("/google/oauth/callback", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "google_oauth_callback")) return;
+  const body = (req.body ?? {}) as { state?: string; code?: string; nonce?: string };
+  const result = await completeGoogleOAuthCallback({
+    workspaceId: auth.workspaceId,
+    state: String(body.state || ""),
+    code: String(body.code || ""),
+    nonce: typeof body.nonce === "string" ? body.nonce : undefined,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "google.oauth.callback",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.ok ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    summary: result.ok
+      ? `Completed Google OAuth callback (refreshToken=${result.hasRefreshToken}).`
+      : `Rejected Google OAuth callback (${result.code}).`,
+  });
+  res.status(result.ok ? 200 : 400).json(result);
+});
+
+customerZeroRouter.post("/google/oauth/refresh", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "google_oauth_refresh")) return;
+  const result = await refreshGoogleWorkspaceToken({ workspaceId: auth.workspaceId });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "google.oauth.refresh",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.ok ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    summary: result.ok ? "Refreshed encrypted Google Workspace token." : `Refresh failed (${result.code}).`,
+  });
+  // Never leak raw accessToken back to frontend clients
+  res.status(result.ok ? 200 : 400).json({
+    ok: result.ok,
+    expiresAt: result.expiresAt,
+    code: result.code,
+    error: result.error,
+  });
+});
+
+customerZeroRouter.post("/google/upsert-row", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "google_upsert_row")) return;
+  const cfg = await getCustomerZeroConfig(auth.workspaceId);
+  const body = (req.body ?? {}) as {
+    sheetUrl?: string;
+    sheetRange?: string;
+    contentCode?: string;
+    values?: Array<string | number | boolean | null>;
+  };
+  const parsedSheet = parseGoogleResourceUrl(body.sheetUrl ?? cfg.googleSheetUrl, "sheet");
+  if (!parsedSheet) {
+    res.status(400).json({ ok: false, code: "INVALID_SHEET_URL", error: "Valid Google Sheet URL or ID is required." });
+    return;
+  }
+  const accessToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
+  if (!accessToken) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "Google Workspace OAuth token not connected for this workspace.",
+    });
+    return;
+  }
+  const outcome = await upsertSheetRowByContentCode({
+    sheetId: parsedSheet.id,
+    sheetRange: body.sheetRange || "MasterData!A:Z",
+    contentCode: String(body.contentCode || ""),
+    values: Array.isArray(body.values) ? body.values : [],
+    accessToken,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "google.upsert_row",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: outcome.ok ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    targetId: String(body.contentCode || ""),
+    summary: outcome.ok
+      ? `Idempotent Sheet upsert (${outcome.mode} row ${outcome.rowNumber}).`
+      : `Sheet upsert failed: ${outcome.error}`,
+  });
+  res.status(outcome.ok ? 200 : 400).json(outcome);
 });
 
 customerZeroRouter.post("/google/test-access", async (req, res) => {
@@ -268,9 +406,11 @@ customerZeroRouter.post("/google/test-access", async (req, res) => {
   if (!auth) return;
   const cfg = await getCustomerZeroConfig(auth.workspaceId);
   const body = (req.body ?? {}) as { sheetUrl?: string; driveFolderUrl?: string };
+  const storedToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
   const result = await testGoogleSheetAndDriveAccess({
     sheetUrl: body.sheetUrl ?? cfg.googleSheetUrl,
     driveFolderUrl: body.driveFolderUrl ?? cfg.googleDriveFolderUrl,
+    accessToken: storedToken ?? undefined,
   });
   await recordCustomerZeroAudit(auth.workspaceId, {
     action: "google.test_access",
@@ -347,7 +487,11 @@ customerZeroRouter.post("/google/retry-writeback", async (req, res) => {
   const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
   if (!auth) return;
   if (!enforceReplayNonce(req, res, auth.workspaceId, "google_retry_writeback")) return;
-  const outcome = await retryPendingSheetWritebacks({ workspaceId: auth.workspaceId });
+  const storedToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
+  const outcome = await retryPendingSheetWritebacks({
+    workspaceId: auth.workspaceId,
+    accessToken: storedToken ?? undefined,
+  });
   await recordCustomerZeroAudit(auth.workspaceId, {
     action: "google.retry_writeback",
     actorId: auth.actor.id,
@@ -520,36 +664,26 @@ customerZeroRouter.get("/platforms", async (req, res) => {
   res.json({ ok: true, version: CUSTOMER_ZERO_VERSION, ...matrix });
 });
 
-// ─── 8. Fail-Closed Pre-Publish Gate Dry-Run Check ──────────────────────────
+// ─── 8. Server-Authoritative Pre-Publish Gate Dry-Run Check (MP188) ─────────
 customerZeroRouter.post("/publish/preflight", async (req, res) => {
   const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
   if (!auth) return;
-  const body = (req.body ?? {}) as Partial<PrePublishGateInput>;
+  const body = (req.body ?? {}) as Partial<PrePublishGateInput> & {
+    contentId?: string;
+    accountId?: string;
+  };
   if (!body.manifestValidation) {
     res.status(400).json({ ok: false, error: "manifestValidation is required." });
     return;
   }
-  const result = evaluatePrePublishGates({
+  // Never trust client-provided security flags (tokenPresent, approval, livePublishEnabled, killSwitch)
+  const result = await evaluateServerAuthoritativePreflight({
     workspaceId: auth.workspaceId,
-    accountWorkspaceId: body.accountWorkspaceId ?? auth.workspaceId,
-    expectedCanonicalPageId: body.expectedCanonicalPageId ?? "",
-    verifiedCanonicalPageId: body.verifiedCanonicalPageId ?? "",
-    platformId: body.platformId ?? "facebook_pages",
-    targetPlatformId: body.targetPlatformId ?? "facebook_pages",
-    tokenPresent: Boolean(body.tokenPresent),
-    tokenExpired: Boolean(body.tokenExpired),
-    grantedScopes: Array.isArray(body.grantedScopes) ? body.grantedScopes : [],
-    livePublishEnabled: Boolean(body.livePublishEnabled),
-    globalKillSwitchActive: Boolean(body.globalKillSwitchActive),
-    channelKillSwitchActive: Boolean(body.channelKillSwitchActive),
-    isDemoContent: Boolean(body.isDemoContent),
+    contentId: typeof body.contentId === "string" ? body.contentId : undefined,
+    accountId: typeof body.accountId === "string" ? body.accountId : undefined,
+    targetPlatformId: typeof body.targetPlatformId === "string" ? body.targetPlatformId : "facebook_pages",
     format: body.format ?? "rwa_three_image",
     manifestValidation: body.manifestValidation,
-    approval: body.approval ?? null,
-    currentRevision: body.currentRevision ?? 1,
-    currentContentHash: body.currentContentHash ?? "",
-    publishedTodayCount: body.publishedTodayCount ?? 0,
-    dailyCap: body.dailyCap ?? 4,
     scheduledAtUtc: body.scheduledAtUtc ?? null,
   });
   await recordCustomerZeroAudit(auth.workspaceId, {
@@ -559,7 +693,7 @@ customerZeroRouter.post("/publish/preflight", async (req, res) => {
     actorRole: auth.actor.role,
     outcome: result.allowed ? "allowed" : "denied",
     correlationId: getCorrId(res),
-    summary: `Preflight gate check (allowed=${result.allowed}, code=${result.code ?? "OK"}).`,
+    summary: `Server-authoritative preflight check (allowed=${result.allowed}, code=${result.code ?? "OK"}).`,
   });
   res.json({ ok: true, ...result });
 });
@@ -733,5 +867,193 @@ customerZeroRouter.get("/readiness/durability", async (req, res) => {
   res.json({ ok: true, report: await buildMp183DurabilityReport(ws) });
 });
 
+// ─── 14. MP186 Cloud Media Direct Upload URL & Verification ─────────────────
+function pickConfiguredDurableAdapter(preferred?: string): MediaStorageAdapterId | null {
+  const adapters = listMediaStorageAdapters();
+  if (preferred) {
+    const match = adapters.find((a) => a.id === preferred && a.configured && a.durable && a.id !== "local_meta");
+    if (match) return match.id;
+    return null;
+  }
+  const firstDurable = adapters.find((a) => a.configured && a.durable && a.id !== "local_meta");
+  return firstDurable ? firstDurable.id : null;
+}
+
+customerZeroRouter.get("/media/adapters", async (req, res) => {
+  const ws = resolveReadWs(req, res);
+  if (!ws) return;
+  const adapters = listMediaStorageAdapters();
+  const hasDurable = adapters.some((a) => a.configured && a.durable && a.id !== "local_meta");
+  res.json({
+    ok: true,
+    version: CUSTOMER_ZERO_VERSION,
+    productionCloudReady: hasDurable,
+    localDiskProductionForbidden: true,
+    status: hasDurable ? "READY" : "CONFIGURATION_REQUIRED",
+    adapters,
+  });
+});
+
+customerZeroRouter.post("/media/upload-url", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "media_upload_url")) return;
+  const body = (req.body ?? {}) as {
+    adapterId?: string;
+    filename?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    checksumSha256?: string;
+  };
+  if (!body.filename || !body.mimeType) {
+    res.status(400).json({ ok: false, error: "filename and mimeType are required." });
+    return;
+  }
+  if (!body.checksumSha256 || !/^[a-f0-9]{64}$/i.test(body.checksumSha256)) {
+    res.status(400).json({ ok: false, code: "SHA256_REQUIRED", error: "Valid 64-char SHA-256 checksum is required." });
+    return;
+  }
+  const chosen = pickConfiguredDurableAdapter(body.adapterId);
+  if (!chosen) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "No durable cloud storage adapter configured (R2/S3/Firebase Storage). Local disk is prohibited for production media.",
+      adapters: listMediaStorageAdapters().map((a) => ({ id: a.id, configured: a.configured, durable: a.durable })),
+    });
+    return;
+  }
+  const provider = createMediaStorageProvider(chosen);
+  const result = await provider.createUploadUrl({
+    workspaceId: auth.workspaceId,
+    filename: body.filename,
+    mimeType: body.mimeType,
+    sizeBytes: Number(body.sizeBytes ?? 0),
+    checksumSha256: body.checksumSha256,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "media.upload_url",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.status === "ready" ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    summary: `Issued direct cloud upload URL via ${chosen} (status=${result.status}).`,
+  });
+  res.status(result.status === "ready" ? 200 : 202).json({ ok: result.status === "ready", ...result, adapterId: chosen });
+});
+
+customerZeroRouter.post("/media/confirm-upload", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "media_confirm_upload")) return;
+  const body = (req.body ?? {}) as {
+    adapterId?: string;
+    objectKey?: string;
+    expectedSha256?: string;
+    sizeBytes?: number;
+  };
+  if (!body.objectKey || !body.expectedSha256 || !/^[a-f0-9]{64}$/i.test(body.expectedSha256)) {
+    res.status(400).json({ ok: false, error: "objectKey and valid expectedSha256 are required." });
+    return;
+  }
+  // Enforce workspace prefix isolation on objectKey
+  if (!body.objectKey.includes(`/${auth.workspaceId}/`) && !body.objectKey.startsWith(`${auth.workspaceId}/`)) {
+    res.status(403).json({
+      ok: false,
+      code: "CROSS_WORKSPACE_OBJECT_DENIED",
+      error: "Object key does not belong to the verified workspace.",
+    });
+    return;
+  }
+  const chosen = pickConfiguredDurableAdapter(body.adapterId);
+  if (!chosen) {
+    res.status(409).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "No durable cloud storage adapter configured.",
+    });
+    return;
+  }
+  const provider = createMediaStorageProvider(chosen);
+  const result = await provider.confirmUpload({
+    objectKey: body.objectKey,
+    expectedSha256: body.expectedSha256,
+    sizeBytes: Number(body.sizeBytes ?? 0),
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "media.confirm_upload",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.ok ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    targetId: body.objectKey,
+    summary: `Confirmed cloud upload via ${chosen} (ok=${result.ok}).`,
+  });
+  res.status(result.ok ? 200 : 400).json({ ...result, adapterId: chosen });
+});
+
+// ─── 15. MP188 Backup & Isolated Restore Verification ───────────────────────
+customerZeroRouter.post("/backup/verify", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "backup_verify")) return;
+  const result = await verifyWorkspaceBackupAndRestore(auth.workspaceId);
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "backup.verify",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.ok ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    targetId: result.backupId,
+    summary: `Verified backup/restore parity (${result.restoredCount}/${result.exportedCount}, rawSecrets=${result.rawSecretsDetected}).`,
+  });
+  res.status(result.ok ? 200 : 500).json(result);
+});
+
+// ─── 16. MP190 ROAR Coffee Customer Zero Summary & Batch Hub ────────────────
+customerZeroRouter.get("/roar/summary", async (req, res) => {
+  const ws = resolveReadWs(req, res);
+  if (!ws) return;
+  res.json(await getRoarCustomerZeroSummary(ws));
+});
+
+customerZeroRouter.post("/roar/batch", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "roar_batch")) return;
+  const body = (req.body ?? {}) as {
+    contentIds?: string[];
+    startDateLocal?: string;
+    days?: number;
+    postsPerDay?: number;
+    videosPerDay?: number;
+    dryRun?: boolean;
+  };
+  const result = await batchApproveAndScheduleRoar({
+    workspaceId: auth.workspaceId,
+    contentIds: Array.isArray(body.contentIds) ? body.contentIds.map(String) : undefined,
+    startDateLocal: typeof body.startDateLocal === "string" ? body.startDateLocal : undefined,
+    days: typeof body.days === "number" ? body.days : undefined,
+    postsPerDay: typeof body.postsPerDay === "number" ? body.postsPerDay : undefined,
+    videosPerDay: typeof body.videosPerDay === "number" ? body.videosPerDay : undefined,
+    dryRun: body.dryRun !== false,
+    actor: auth.actor,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: result.dryRun ? "roar.batch.dry_run" : "roar.batch.apply",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.ok ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    summary: `ROAR batch (dryRun=${result.dryRun}, ok=${result.ok}).`,
+  });
+  res.status(result.ok ? 200 : 409).json(result);
+});
+
 // Keep reference used for future route diagnostics without exposing anonymous actors
 void actorFromReq;
+

@@ -197,6 +197,42 @@
       "version": 1,
       "createdAt": "2026-12-27T09:37:30.394Z",
       "updatedAt": "2026-12-27T09:37:30.394Z"
+    },
+    "wnonce_db3ffa4ab37733742863093cb212313e": {
+      "id": "wnonce_db3ffa4ab37733742863093cb212313e",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798375503748,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T12:35:03.749Z",
+      "updatedAt": "2026-12-27T12:35:03.749Z"
+    },
+    "wnonce_e4efc75d02b999b7fd2bd512da708af3": {
+      "id": "wnonce_e4efc75d02b999b7fd2bd512da708af3",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798375503789,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T12:35:03.790Z",
+      "updatedAt": "2026-12-27T12:35:03.790Z"
+    },
+    "wnonce_d74706a6b51f772fb84845de1dcc4885": {
+      "id": "wnonce_d74706a6b51f772fb84845de1dcc4885",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798375608198,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T12:36:48.198Z",
+      "updatedAt": "2026-12-27T12:36:48.198Z"
+    },
+    "wnonce_180e707f1d0226f839041233024a467d": {
+      "id": "wnonce_180e707f1d0226f839041233024a467d",
+      "workspaceId": "roar-coffee-pilot",
+      "expiresAtMs": 1798375608211,
+      "createdBy": "internal-worker",
+      "version": 1,
+      "createdAt": "2026-12-27T12:36:48.211Z",
+      "updatedAt": "2026-12-27T12:36:48.211Z"
     }
   }
 }

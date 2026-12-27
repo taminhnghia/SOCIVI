@@ -1,7 +1,7 @@
 # SOCIVI — Unified AI Social & Content Operating System
 
-**Version:** `2.12.1-rc.1` (Customer Zero Hardening — MP181–MP185)
-**Baseline:** `2.12.0-rc.1` (Customer Zero Foundation — MP171–MP180)
+**Version:** `2.13.0-rc.1` (Production Integration & Go Live — MP186–MP192)
+**Baseline:** `2.12.1-rc.1` (Customer Zero Hardening — MP181–MP185)
 **Deployment:** https://socivi.vercel.app/
 **Repository:** https://github.com/taminhnghia/SOCIVI.git
 **Tagline:** *One Platform. Infinite Possibilities.* — *Create. Automate. Publish. Convert.* / *Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.*
@@ -24,14 +24,14 @@ npm run test:all      # Full automated regression suite
 npm run build         # Production Vite build
 ```
 
-## V2.12.1-rc.1 Highlights (MP181–MP185)
-- **MP181 — Customer Zero Security:** Real Bearer session auth (`allowPreviewWhenAuthOptional: false`), Owner/Admin/Manager RBAC matrix, replay nonce protection (`409 REPLAY_DETECTED`), cross-workspace denial (`403 CROSS_WORKSPACE_DENIED`), tamper-resistant quota & metrics endpoints, and secret-redacted immutable audit logs (`GET /api/socivi/customer-zero/audit`).
-- **MP182 — 15-Step Customer Zero Workflow:** Tracked operational workflow from workspace/brand/CIP selection through incident recovery (`GET /workflow`, `POST /workflow/steps/:stepId`, `POST /workflow/reset`), storing status, timestamp, actor, verification result, and evidence reference.
-- **MP183 — Durable Storage & Cold-Start Report:** Honest runtime report (`GET /readiness/durability`) covering Firestore durability, cloud media storage adapters, queue/DLQ/idempotency counts, scheduler heartbeat, backup/rollback snapshots, and zero reliance on Vercel `/tmp`.
-- **MP184 — 8-Platform Verified Matrix:** Expands platform hub registry to all 8 channels (`facebook_pages`, `instagram_professional`, `tiktok`, `youtube`, `zalo_oa`, `linkedin_org`, `threads`, `x_twitter`) plus Google Sheets/Drive status; reports `CONNECTED` only when server credentials AND a verified non-expired account record exist.
-- **MP185 — Release Sync & Acceptance Evidence:** Version synced to `2.12.1-rc.1`, updated `GO_LIVE_READINESS.md` & `PRODUCTION_SETUP_HANDBOOK.md`, and added `docs/SOCIVI_V2121_ACCEPTANCE_REPORT.md`.
+## V2.13.0-rc.1 Highlights (MP186–MP192)
+- **MP186 — Production Infrastructure:** Direct cloud media upload URL & confirmation routes (`/api/socivi/customer-zero/media/*`) enforcing SHA-256, workspace prefix isolation, and durable adapter check (local disk forbidden for prod media; returns honest `CONFIGURATION_REQUIRED` when unset).
+- **MP187 — Google Workspace Integration:** Durable OAuth PKCE/state/nonce sessions (`oauthSessions`), versioned encrypted token vault (`encryptedCredentials`), token refresh (`POST /google/oauth/refresh`), and exact row upsert by unique `contentCode` (`upsertSheetRowByContentCode`, replacing duplicate `:append`). Write-back-only retry never reposts.
+- **MP188 — Security & Reliability:** Atomic transactional daily render quota (`store.transact`, max 150/day incl. retries, reset `00:00 Asia/Ho_Chi_Minh` = `17:00:00.000Z`), server-authoritative preflight (`evaluateServerAuthoritativePreflight` ignoring client flags), isolated backup/restore parity & secret-redaction verification (`POST /backup/verify`), and workspace/RBAC hardening on legacy `sociviRoutes.ts`.
+- **MP189–MP190 — Honest 8-Platform Matrix & ROAR Customer Zero Hub:** Strict connected/live checks across 8 platforms plus ROAR summary & batch dry-run APIs (`/roar/summary`, `/roar/batch` enforcing 2–5 posts/day, 2–3 videos/day, VI–EN bilingual, `4:5 -> 1:1 -> 1:1`, Mr. Dot quota, kill switch).
+- **MP191–MP192 — Standardized Readiness & Release Sync:** Added `GET /api/ready` (returns `503 configuration_required` honestly until required cloud/OAuth integrations are set), updated V2 Customer Zero Admin controls, synced version to `2.13.0-rc.1`, and added `tests/socivi-v213.test.ts`.
 
 ## Verification & Documentation
-- See `docs/SOCIVI_V2121_ACCEPTANCE_REPORT.md`, `docs/GO_LIVE_READINESS.md`, and `docs/PRODUCTION_SETUP_HANDBOOK.md`.
+- See `docs/SOCIVI_V213_RELEASE_REPORT.md`, `docs/SOCIVI_V2121_ACCEPTANCE_REPORT.md`, `docs/GO_LIVE_READINESS.md`, and `docs/PRODUCTION_SETUP_HANDBOOK.md`.
 - `test:emulator` requires Java 11+ (unavailable in this sandbox environment).
 

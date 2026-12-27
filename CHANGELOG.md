@@ -1,5 +1,18 @@
 # Changelog — SOCIVI
 
+## [2.13.0-rc.1] — 2026-12-27 (MP186–MP192 — Production Integration & Go Live)
+### Added
+- **MP186 — Cloud Media Upload Readiness:** Added `GET /api/socivi/customer-zero/media/adapters`, `POST /media/upload-url`, and `POST /media/confirm-upload` enforcing SHA-256 checksums, workspace prefix isolation, and durable cloud storage adapters (R2/S3/Firebase Storage); refuses silent local disk fallback for production media.
+- **MP187 — Durable Google OAuth & Exact Row Upsert:** Added `createGoogleOAuthSession`, `completeGoogleOAuthCallback` (transactional state consume, replay/expiry/nonce checks, PKCE `code_verifier`), `refreshGoogleWorkspaceToken`, `getStoredGoogleAccessToken`, `getGoogleOAuthConnectionStatus`, and `upsertSheetRowByContentCode` (exact `contentCode` match + `PUT`, eliminating duplicate `:append`). Wired `/google/oauth/*` and `/google/upsert-row` routes.
+- **MP188 — Transactional Quota, Server-Authoritative Preflight & Backup Verifier:** Rewrote `consumeRenderQuotaAttempt` with `store.transact` + `computeNextMidnightInTimezoneUtc` (`00:00 Asia/Ho_Chi_Minh` = `17:00:00.000Z`). Added `evaluateServerAuthoritativePreflight` (ignores client security booleans) and `verifyWorkspaceBackupAndRestore` (`POST /backup/verify` checking parity, secret redaction, and cross-tenant denial). Hardened legacy `sociviRoutes.ts` routes with workspace guards and Owner/Admin RBAC on `/scheduler/pause` & `/scheduler/resume`.
+- **MP190 — ROAR Customer Zero Hub:** Added `getRoarCustomerZeroSummary` and `batchApproveAndScheduleRoar` (`GET /roar/summary`, `POST /roar/batch` with `dryRun` default `true`, 2–5 posts/day, 2–3 videos/day, VI–EN bilingual enforcement, `4:5 -> 1:1 -> 1:1`, Mr. Dot quota, kill switch).
+- **MP192 — Standardized Readiness & Tests:** Added `GET /api/ready` returning HTTP `200` when ready or `503 configuration_required` honestly. Added `tests/socivi-v213.test.ts` (`test:v213`) and `docs/SOCIVI_V213_RELEASE_REPORT.md`.
+
+### Changed
+- Bumped version from `2.12.1-rc.1` to `2.13.0-rc.1` across code, UI, routes, services, `package.json`, and regression tests.
+- Deduplicated `FIREBASE_STORAGE_BUCKET=` in `.env.example`.
+- Surfaced Google OAuth status, direct cloud upload readiness, backup/restore verifier, and ROAR batch dry-run in `V2CustomerZeroHub.tsx` Admin Advanced panel.
+
 ## [2.12.1-rc.1] — 2026-12-27 (MP181–MP185 — Customer Zero Hardening & Operational Completion)
 ### Security (MP181)
 - Hardened all `/api/socivi/customer-zero/*` mutating routes and sensitive reads with real Bearer session auth (`allowPreviewWhenAuthOptional: false`) and explicit RBAC (`Owner`/`Admin`/`Manager`).

@@ -139,6 +139,34 @@
       "version": 1,
       "createdAt": "2026-12-27T09:37:30.404Z",
       "updatedAt": "2026-12-27T09:37:30.404Z"
+    },
+    "fbwh_c8d3049941f062da903c3718": {
+      "id": "fbwh_c8d3049941f062da903c3718",
+      "workspaceId": "roar-coffee-pilot",
+      "eventId": "page_e2e_1798374903793",
+      "providerId": "facebook_pages",
+      "pageId": "page_e2e",
+      "eventType": "page",
+      "signatureVerified": true,
+      "payloadSummary": "{\"object\":\"page\",\"entry\":[{\"id\":\"page_e2e\",\"time\":1798374903793}]}",
+      "receivedAt": "2026-12-27T12:35:03.800Z",
+      "version": 1,
+      "createdAt": "2026-12-27T12:35:03.800Z",
+      "updatedAt": "2026-12-27T12:35:03.800Z"
+    },
+    "fbwh_128ab5cdb99a03eea91b5a96": {
+      "id": "fbwh_128ab5cdb99a03eea91b5a96",
+      "workspaceId": "roar-coffee-pilot",
+      "eventId": "page_e2e_1798375008214",
+      "providerId": "facebook_pages",
+      "pageId": "page_e2e",
+      "eventType": "page",
+      "signatureVerified": true,
+      "payloadSummary": "{\"object\":\"page\",\"entry\":[{\"id\":\"page_e2e\",\"time\":1798375008214}]}",
+      "receivedAt": "2026-12-27T12:36:48.219Z",
+      "version": 1,
+      "createdAt": "2026-12-27T12:36:48.219Z",
+      "updatedAt": "2026-12-27T12:36:48.219Z"
     }
   }
 }

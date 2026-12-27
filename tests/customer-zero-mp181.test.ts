@@ -261,7 +261,7 @@ test("MP181: Per-endpoint RBAC matrix, cross-workspace denial, replay guard, tam
 });
 
 test("MP182: 15-step workflow persists across fresh store reload with actor, timestamp & evidenceRef", async () => {
-  assert.equal(CUSTOMER_ZERO_VERSION, "2.12.1-rc.1");
+  assert.equal(CUSTOMER_ZERO_VERSION, "2.13.0-rc.1");
   assert.equal(CUSTOMER_ZERO_WORKFLOW_DEFINITIONS.length, 15);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "socivi-mp182-"));

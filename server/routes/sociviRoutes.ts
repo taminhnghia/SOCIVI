@@ -3,7 +3,8 @@
  * Keeps `/api/platform/*` and `/api/v13/*` operational for backward compatibility.
  */
 import express from "express";
-import { resolveVerifiedWorkspace } from "../middleware/workspaceGuard";
+import { resolveVerifiedWorkspace, verifyWorkspaceAccess } from "../middleware/workspaceGuard";
+import type { CanonicalRole } from "../middleware/authMiddleware";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
 import { generateWorkflowFromPrompt } from "../workflows/aiFlowGenerator";
 import {
@@ -115,6 +116,13 @@ function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
 }
 
+const SCHEDULER_ADMIN_ROLES: readonly CanonicalRole[] = [
+  "super_admin",
+  "organization_owner",
+  "workspace_owner",
+  "workspace_admin",
+];
+
 // Identity & Diagnostics
 sociviRouter.get("/info", (req, res) => {
   const ws = resolveWs(req, res);
@@ -123,7 +131,7 @@ sociviRouter.get("/info", (req, res) => {
   res.json({
     brand: "SOCIVI",
     product: "SOCIVI Unified Social & Content OS",
-    version: "2.12.1-rc.1",
+    version: "2.13.0-rc.1",
     taglineEn: "Create. Automate. Publish. Convert.",
     taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
     statement: "One Platform. Infinite Possibilities.",
@@ -139,18 +147,20 @@ sociviRouter.get("/info", (req, res) => {
 
 // ─── Magic Upload Helpers ───────────────────────────────────────────────────
 sociviRouter.post("/magic-upload/classify", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as { fileNames?: string[]; sampleText?: string; importUrl?: string };
   const files = (body.fileNames ?? []).map((fn) => ({ fileName: fn, ...classifyUploadedFile(fn) }));
   const urlCheck = body.importUrl ? validateSafeExternalImportUrl(body.importUrl) : null;
   const language = body.sampleText ? detectLanguage(body.sampleText) : null;
-  const ws = resolveWs(req, res);
-  if (!ws) return;
   const existing = defaultPlatformStore.ensureWorkspace(ws).contentItems;
   const semanticDuplicates = body.sampleText ? findSemanticDuplicates(body.sampleText, existing) : [];
   res.json({ files, urlCheck, language, semanticDuplicates });
 });
 
 sociviRouter.post("/magic-upload/docx-preview", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   try {
     const base64Data = String((req.body as { base64Data?: string }).base64Data || "");
     if (!base64Data) {
@@ -158,7 +168,7 @@ sociviRouter.post("/magic-upload/docx-preview", (req, res) => {
       return;
     }
     const text = extractDocxPlainText(base64Data);
-    res.json({ text, language: detectLanguage(text), untrustedData: true });
+    res.json({ workspaceId: ws, text, language: detectLanguage(text), untrustedData: true });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "DOCX extraction failed." });
   }
@@ -232,6 +242,8 @@ sociviRouter.post("/brand-brain/check", (req, res) => {
 
 // ─── Campaign Autopilot ─────────────────────────────────────────────────────
 sociviRouter.post("/campaigns/autopilot", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as Partial<Parameters<typeof buildCampaignAutopilotPlan>[0]>;
   const plan = buildCampaignAutopilotPlan({
     brandName: body.brandName || "ROAR Coffee",
@@ -243,7 +255,7 @@ sociviRouter.post("/campaigns/autopilot", (req, res) => {
     postsPerDay: body.postsPerDay ?? 2,
     languages: body.languages ?? ["vi", "en"],
   });
-  res.json(plan);
+  res.json({ workspaceId: ws, ...plan });
 });
 
 // ─── Magic Upload 2.0 Stages & Filename Variant Parser ──────────────────────
@@ -255,10 +267,13 @@ sociviRouter.get("/magic-upload/stages", (_req, res) => {
 });
 
 sociviRouter.post("/magic-upload/parse-filenames", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const fileNames = Array.isArray((req.body as { fileNames?: unknown }).fileNames)
     ? ((req.body as { fileNames: unknown[] }).fileNames.map(String))
     : [];
   res.json({
+    workspaceId: ws,
     parsed: fileNames.map((fn) => ({ fileName: fn, ...parseMediaFilenameVariant(fn) })),
   });
 });
@@ -324,6 +339,8 @@ sociviRouter.post("/pilot/roar/seed", adminActionLimiter, (req, res) => {
 });
 
 sociviRouter.post("/pilot/roar/validate-coffee-journey", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as {
     contentCode?: string;
     captionVi?: string;
@@ -331,15 +348,16 @@ sociviRouter.post("/pilot/roar/validate-coffee-journey", (req, res) => {
     websiteUrl?: string;
     hasNextPostTeaser?: boolean;
   };
-  res.json(
-    validateCoffeeJourneySpec({
+  res.json({
+    workspaceId: ws,
+    ...validateCoffeeJourneySpec({
       contentCode: String(body.contentCode || "CJ001"),
       captionVi: String(body.captionVi || ""),
       mediaRatios: Array.isArray(body.mediaRatios) ? body.mediaRatios.map(String) : [],
       websiteUrl: body.websiteUrl,
       hasNextPostTeaser: body.hasNextPostTeaser,
     }),
-  );
+  });
 });
 
 sociviRouter.post("/pilot/nexo/seed", adminActionLimiter, (req, res) => {
@@ -363,7 +381,7 @@ sociviRouter.get("/repositories/status", (req, res) => {
   if (!ws) return;
   res.json({
     workspaceId: ws,
-    version: "2.12.1-rc.1",
+    version: "2.13.0-rc.1",
     backend: {
       backend: defaultRepositoryBundle.backend,
       durable: defaultRepositoryBundle.durable,
@@ -477,19 +495,37 @@ sociviRouter.get("/scheduler/modes", (_req, res) => {
   });
 });
 
-sociviRouter.post("/scheduler/pause", (req, res) => {
+sociviRouter.post("/scheduler/pause", adminActionLimiter, (req, res) => {
+  const access = verifyWorkspaceAccess(req, {
+    requiredRoles: SCHEDULER_ADMIN_ROLES,
+    allowPreviewWhenAuthOptional: false,
+  });
+  if (!access.ok) {
+    res.status(access.status).json({ ok: false, error: access.error, code: access.code });
+    return;
+  }
   const reason = typeof (req.body as { reason?: unknown }).reason === "string"
     ? (req.body as { reason: string }).reason
     : "Paused via SOCIVI Command Center";
-  res.json({ pauseState: setSchedulerPaused(true, reason) });
+  res.json({ workspaceId: access.workspaceId, pauseState: setSchedulerPaused(true, reason) });
 });
 
-sociviRouter.post("/scheduler/resume", (_req, res) => {
-  res.json({ pauseState: setSchedulerPaused(false) });
+sociviRouter.post("/scheduler/resume", adminActionLimiter, (req, res) => {
+  const access = verifyWorkspaceAccess(req, {
+    requiredRoles: SCHEDULER_ADMIN_ROLES,
+    allowPreviewWhenAuthOptional: false,
+  });
+  if (!access.ok) {
+    res.status(access.status).json({ ok: false, error: access.error, code: access.code });
+    return;
+  }
+  res.json({ workspaceId: access.workspaceId, pauseState: setSchedulerPaused(false) });
 });
 
 // ─── MP14: Manual Publish Fallback & Capability Detection ───────────────────
 sociviRouter.post("/publisher/manual-package", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as {
     contentCode?: string;
     channel?: string;
@@ -504,8 +540,9 @@ sociviRouter.post("/publisher/manual-package", (req, res) => {
     res.status(400).json({ error: "channel and caption are required." });
     return;
   }
-  res.json(
-    buildManualPublishPackage({
+  res.json({
+    workspaceId: ws,
+    ...buildManualPublishPackage({
       contentCode: body.contentCode || "POST001",
       channel: body.channel,
       title: body.title,
@@ -515,7 +552,7 @@ sociviRouter.post("/publisher/manual-package", (req, res) => {
       ctaLink: body.ctaLink,
       scheduledHint: body.scheduledHint,
     }),
-  );
+  });
 });
 
 sociviRouter.get("/publisher/capability/:providerId", (req, res) => {
@@ -531,13 +568,16 @@ sociviRouter.get("/creative-studio/presets", (_req, res) => {
 });
 
 sociviRouter.post("/creative-studio/storyboard", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as Partial<Parameters<typeof buildVideoStoryboard>[0]>;
   if (!body.title || !body.brandName) {
     res.status(400).json({ error: "title and brandName are required." });
     return;
   }
-  res.json(
-    buildVideoStoryboard({
+  res.json({
+    workspaceId: ws,
+    ...buildVideoStoryboard({
       title: body.title,
       brandName: body.brandName,
       keyMessage: body.keyMessage || body.title,
@@ -547,20 +587,23 @@ sociviRouter.post("/creative-studio/storyboard", (req, res) => {
       sceneCount: body.sceneCount,
       sceneDurationSec: body.sceneDurationSec,
     }),
-  );
+  });
 });
 
 sociviRouter.post("/creative-studio/prompts", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as Partial<Parameters<typeof buildCreativePrompts>[0]>;
-  res.json(
-    buildCreativePrompts({
+  res.json({
+    workspaceId: ws,
+    ...buildCreativePrompts({
       brandName: body.brandName || "SOCIVI",
       productOrTopic: body.productOrTopic || "Product Story",
       pillar: body.pillar || "Education",
       aspectRatio: body.aspectRatio,
       palette: body.palette,
     }),
-  );
+  });
 });
 
 // ─── MP17: AI Daily Briefing ────────────────────────────────────────────────
@@ -585,6 +628,8 @@ sociviRouter.get("/agents/daily-briefing", (req, res) => {
 
 // ─── MP18: Social Commerce & Honest Attribution ─────────────────────────────
 sociviRouter.post("/commerce/utm", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as Partial<Parameters<typeof buildUtmUrl>[0]>;
   if (!body.baseUrl || !body.source || !body.campaign) {
     res.status(400).json({ error: "baseUrl, source, and campaign are required." });
@@ -598,23 +643,26 @@ sociviRouter.post("/commerce/utm", (req, res) => {
     content: body.content,
     term: body.term,
   });
-  res.status(built.ok ? 200 : 400).json(built);
+  res.status(built.ok ? 200 : 400).json({ workspaceId: ws, ...built });
 });
 
 sociviRouter.post("/commerce/sla-check", (req, res) => {
+  const ws = resolveWs(req, res);
+  if (!ws) return;
   const body = req.body as Partial<Parameters<typeof evaluateLeadSla>[0]>;
   if (!body.leadId || !body.createdAt) {
     res.status(400).json({ error: "leadId and createdAt are required." });
     return;
   }
-  res.json(
-    evaluateLeadSla({
+  res.json({
+    workspaceId: ws,
+    ...evaluateLeadSla({
       leadId: body.leadId,
       createdAt: body.createdAt,
       firstResponseAt: body.firstResponseAt,
       targetMinutes: body.targetMinutes,
     }),
-  );
+  });
 });
 
 sociviRouter.get("/commerce/attribution", (req, res) => {

@@ -152,6 +152,36 @@ interface CzDurabilityReport {
   };
 }
 
+interface CzGoogleOAuthStatus {
+  status: string;
+  connected: boolean;
+  configured: boolean;
+  hasRefreshToken: boolean;
+  missingEnvVars?: string[];
+}
+
+interface CzMediaAdaptersStatus {
+  status: "READY" | "CONFIGURATION_REQUIRED";
+  productionCloudReady: boolean;
+}
+
+interface CzRoarSummary {
+  brandId: string;
+  cipVersion: string;
+  cadencePolicy: {
+    postsPerDayRange: [number, number];
+    videosPerDayRange: [number, number];
+    imageOrderRule: string;
+  };
+  counts: {
+    totalItems: number;
+    bilingualComplete: number;
+    approvedCount: number;
+    scheduledCount: number;
+    threeImageReady: number;
+  };
+}
+
 function makeRequestNonce(): string {
   return `cz_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -173,6 +203,9 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const [metrics, setMetrics] = useState<CzMetrics | null>(null);
   const [workflow, setWorkflow] = useState<CzWorkflowState | null>(null);
   const [durability, setDurability] = useState<CzDurabilityReport | null>(null);
+  const [googleOAuth, setGoogleOAuth] = useState<CzGoogleOAuthStatus | null>(null);
+  const [mediaStatus, setMediaStatus] = useState<CzMediaAdaptersStatus | null>(null);
+  const [roarSummary, setRoarSummary] = useState<CzRoarSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -210,12 +243,15 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     setLoading(true);
     try {
       const headers = authHeaders();
-      const [ovRes, plRes, mtRes, wfRes, drRes] = await Promise.allSettled([
+      const [ovRes, plRes, mtRes, wfRes, drRes, gRes, maRes, rsRes] = await Promise.allSettled([
         fetch("/api/socivi/customer-zero/overview", { headers }),
         fetch("/api/socivi/customer-zero/platforms", { headers }),
         fetch("/api/socivi/customer-zero/metrics", { headers }),
         fetch("/api/socivi/customer-zero/workflow", { headers }),
         fetch("/api/socivi/customer-zero/readiness/durability", { headers }),
+        fetch("/api/socivi/customer-zero/google/oauth/status", { headers }),
+        fetch("/api/socivi/customer-zero/media/adapters", { headers }),
+        fetch("/api/socivi/customer-zero/roar/summary", { headers }),
       ]);
       if (ovRes.status === "fulfilled" && ovRes.value.ok) {
         const data = (await ovRes.value.json()) as CzOverview;
@@ -245,6 +281,15 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
       if (drRes.status === "fulfilled" && drRes.value.ok) {
         const data = (await drRes.value.json()) as { report?: CzDurabilityReport };
         if (data.report) setDurability(data.report);
+      }
+      if (gRes.status === "fulfilled" && gRes.value.ok) {
+        setGoogleOAuth((await gRes.value.json()) as CzGoogleOAuthStatus);
+      }
+      if (maRes.status === "fulfilled" && maRes.value.ok) {
+        setMediaStatus((await maRes.value.json()) as CzMediaAdaptersStatus);
+      }
+      if (rsRes.status === "fulfilled" && rsRes.value.ok) {
+        setRoarSummary((await rsRes.value.json()) as CzRoarSummary);
       }
     } finally {
       setLoading(false);
@@ -397,6 +442,72 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
           lang === "vi"
             ? `Dữ liệu mẫu ẩn danh: ${data.contentCount ?? 0} mã, ${data.imageManifestCount ?? 0} ảnh, ${data.projectCount ?? 0} dự án (không chứa ID thật).`
             : `Sanitized fixture verified: ${data.contentCount ?? 0} codes, ${data.imageManifestCount ?? 0} image manifests, ${data.projectCount ?? 0} projects (zero real IDs).`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runBackupRestoreVerify = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/socivi/customer-zero/backup/verify", {
+        method: "POST",
+        headers: mutationHeaders(),
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Cần quyền Owner/Admin để kiểm tra sao lưu." : "Owner/Admin permission required to verify backup."),
+        });
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        restoredCount?: number;
+        exportedCount?: number;
+        rawSecretsDetected?: number;
+      };
+      setFeedback({
+        tone: data.ok ? "success" : "warning",
+        text:
+          lang === "vi"
+            ? `Xác minh backup/restore cô lập: ${data.restoredCount ?? 0}/${data.exportedCount ?? 0} bản ghi, secret lộ: ${data.rawSecretsDetected ?? 0}.`
+            : `Isolated backup/restore check: ${data.restoredCount ?? 0}/${data.exportedCount ?? 0} records, raw secrets: ${data.rawSecretsDetected ?? 0}.`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runRoarBatchDryRun = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/socivi/customer-zero/roar/batch", {
+        method: "POST",
+        headers: mutationHeaders(),
+        body: JSON.stringify({ dryRun: true, postsPerDay, videosPerDay: 2 }),
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: "error",
+          text: authErrorText(res.status, lang === "vi" ? "Không thể chạy thử lô bài ROAR." : "Could not run ROAR batch dry-run."),
+        });
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        eligibleCount?: number;
+        rejectedCount?: number;
+        shortageCount?: number;
+      };
+      setFeedback({
+        tone: (data.rejectedCount ?? 0) > 0 ? "warning" : "success",
+        text:
+          lang === "vi"
+            ? `Dry-run ROAR: đủ điều kiện ${data.eligibleCount ?? 0}, từ chối ${data.rejectedCount ?? 0}, khung trống ${data.shortageCount ?? 0} (không đăng thật).`
+            : `ROAR dry-run: ${data.eligibleCount ?? 0} eligible, ${data.rejectedCount ?? 0} rejected, ${data.shortageCount ?? 0} empty slots (no live publish).`,
       });
     } finally {
       setBusy(false);
@@ -647,14 +758,48 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                       </div>
                     </div>
                   )}
+                  <div className="flex justify-between">
+                    <span className="text-[var(--v2-ink-muted)]">
+                      {lang === "vi" ? "Google OAuth Workspace" : "Google Workspace OAuth"}
+                    </span>
+                    <V2StatusText
+                      label={googleOAuth?.connected ? "CONNECTED" : "CONFIGURATION_REQUIRED"}
+                      tone={googleOAuth?.connected ? "success" : "warning"}
+                    />
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--v2-ink-muted)]">
+                      {lang === "vi" ? "Tải lên cloud trực tiếp" : "Direct cloud upload"}
+                    </span>
+                    <V2StatusText
+                      label={mediaStatus?.status ?? "CONFIGURATION_REQUIRED"}
+                      tone={mediaStatus?.productionCloudReady ? "success" : "warning"}
+                    />
+                  </div>
+                  {roarSummary && (
+                    <div className="flex justify-between font-mono tabular-nums text-[var(--v2-ink-subtle)] text-[11px]">
+                      <span>{roarSummary.brandId} ({roarSummary.cipVersion})</span>
+                      <span>
+                        {lang === "vi" ? "Song ngữ" : "Bilingual"}: {roarSummary.counts.bilingualComplete}/{roarSummary.counts.totalItems}
+                      </span>
+                    </div>
+                  )}
                   <div className="text-[11px] text-[var(--v2-warning)]">
                     {lang === "vi"
                       ? "Thứ tự ngược chỉ là giả thuyết thử nghiệm (bài học RWA001), bắt buộc duyệt trực quan 4:5 → 1:1 → 1:1 trên trang test."
                       : "Reverse upload/attached order is a pilot hypothesis only (RWA001 lesson); requires visual review per new test post."}
                   </div>
-                  <button type="button" onClick={() => void runSanitizedFixtureCheck()} disabled={busy} className={v2BtnSecondary}>
-                    {lang === "vi" ? "Kiểm tra bộ dữ liệu mẫu (200 mã / 600 ảnh)" : "Verify sanitized fixture (200 codes / 600 images)"}
-                  </button>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button type="button" onClick={() => void runSanitizedFixtureCheck()} disabled={busy} className={v2BtnSecondary}>
+                      {lang === "vi" ? "Kiểm tra mẫu (200 mã / 600 ảnh)" : "Sanitized fixture (200/600)"}
+                    </button>
+                    <button type="button" onClick={() => void runBackupRestoreVerify()} disabled={busy} className={v2BtnSecondary}>
+                      {lang === "vi" ? "Xác minh Backup/Restore" : "Verify Backup/Restore"}
+                    </button>
+                    <button type="button" onClick={() => void runRoarBatchDryRun()} disabled={busy} className={v2BtnSecondary}>
+                      {lang === "vi" ? "Dry-run lô ROAR" : "ROAR Batch Dry-run"}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="rounded-lg border v2-hairline p-4 space-y-2">

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "savedAt": "2026-12-27T09:37:39.567Z",
+  "savedAt": "2026-12-27T12:36:55.891Z",
   "workspaces": {
     "roar-coffee-pilot": {
       "settings": {
@@ -800,6 +800,34 @@
         }
       ],
       "auditLogs": [
+        {
+          "id": "aud_1798374990360_p1cl",
+          "at": "2026-12-27T12:36:30.360Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798374987893_qfkg",
+          "at": "2026-12-27T12:36:27.893Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
+        {
+          "id": "aud_1798374885202_e6fx",
+          "at": "2026-12-27T12:34:45.202Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "ROAR Coffee & NEXO Pilot V2.1 initialized (9 series, 9 codes, 4:5/1:1/1:1 packs, DEMO mode)."
+        },
+        {
+          "id": "aud_1798374882123_ap5v",
+          "at": "2026-12-27T12:34:42.123Z",
+          "actor": "operator",
+          "action": "analytics.manual_reported",
+          "detail": "Manual metrics logged for instagram_professional (2026-W51)."
+        },
         {
           "id": "aud_1798364229174_64nd",
           "at": "2026-12-27T09:37:09.174Z",
@@ -2045,6 +2073,20 @@
       ],
       "auditLogs": [
         {
+          "id": "aud_1798374990362_3smm",
+          "at": "2026-12-27T12:36:30.362Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
+          "id": "aud_1798374885204_mjhy",
+          "at": "2026-12-27T12:34:45.204Z",
+          "actor": "system",
+          "action": "pilot.seeded",
+          "detail": "NEXO ERP Pilot V2.2 initialized (isolated workspace, 2 approved posts/day, DEMO mode)."
+        },
+        {
           "id": "aud_1798364229176_fd9d",
           "at": "2026-12-27T09:37:09.176Z",
           "actor": "system",
@@ -2186,7 +2228,7 @@
       },
       "contentItems": [
         {
-          "id": "cnt_1798364235650_i7wa",
+          "id": "cnt_1798374995223_1ltu",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "CAL-B",
@@ -2221,17 +2263,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:15.650Z",
+              "at": "2026-12-27T12:36:35.223Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Calendar B"
             }
           ],
-          "createdAt": "2026-12-27T09:37:15.650Z",
-          "updatedAt": "2026-12-27T09:37:15.652Z"
+          "createdAt": "2026-12-27T12:36:35.223Z",
+          "updatedAt": "2026-12-27T12:36:35.225Z"
         },
         {
-          "id": "cnt_1798364235648_g0up",
+          "id": "cnt_1798374995222_k1o6",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "CAL-A",
@@ -2266,17 +2308,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:15.648Z",
+              "at": "2026-12-27T12:36:35.222Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Calendar A"
             }
           ],
-          "createdAt": "2026-12-27T09:37:15.648Z",
-          "updatedAt": "2026-12-27T09:37:15.653Z"
+          "createdAt": "2026-12-27T12:36:35.222Z",
+          "updatedAt": "2026-12-27T12:36:35.226Z"
         },
         {
-          "id": "cnt_1798364235646_0a7j",
+          "id": "cnt_1798374995219_u57r",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "V27-APP-01-COPY",
@@ -2311,17 +2353,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:15.646Z",
+              "at": "2026-12-27T12:36:35.219Z",
               "actor": "operator",
               "note": "Duplicated from V27-APP-01",
               "snapshotTitle": "Approved Anchor Post (Copy)"
             }
           ],
-          "createdAt": "2026-12-27T09:37:15.646Z",
-          "updatedAt": "2026-12-27T09:37:15.646Z"
+          "createdAt": "2026-12-27T12:36:35.219Z",
+          "updatedAt": "2026-12-27T12:36:35.219Z"
         },
         {
-          "id": "cnt_1798364235644_npdd",
+          "id": "cnt_1798374995217_5nl0",
           "workspaceId": "socivi-v27-test-ws",
           "brandId": "default-brand",
           "contentCode": "V27-APP-01",
@@ -2356,14 +2398,14 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:15.644Z",
+              "at": "2026-12-27T12:36:35.217Z",
               "actor": "operator",
               "note": "Created via Studio Draft",
               "snapshotTitle": "Approved Anchor Post"
             }
           ],
-          "createdAt": "2026-12-27T09:37:15.644Z",
-          "updatedAt": "2026-12-27T09:37:15.644Z"
+          "createdAt": "2026-12-27T12:36:35.217Z",
+          "updatedAt": "2026-12-27T12:36:35.217Z"
         }
       ],
       "importBatches": [],
@@ -2373,6 +2415,90 @@
       "workflowRuns": [],
       "ecosystemIntegrations": [],
       "auditLogs": [
+        {
+          "id": "aud_1798374995226_tbdj",
+          "at": "2026-12-27T12:36:35.226Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798374995225_maie",
+          "at": "2026-12-27T12:36:35.225Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798374995223_dh63",
+          "at": "2026-12-27T12:36:35.223Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798374995222_dtos",
+          "at": "2026-12-27T12:36:35.222Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798374995219_p1mb",
+          "at": "2026-12-27T12:36:35.219Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798374995217_i9z9",
+          "at": "2026-12-27T12:36:35.217Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
+        {
+          "id": "aud_1798374890613_f1nb",
+          "at": "2026-12-27T12:34:50.613Z",
+          "actor": "operator",
+          "action": "calendar.schedule_cancelled",
+          "detail": "Cancelled schedule for CAL-A."
+        },
+        {
+          "id": "aud_1798374890611_znrz",
+          "at": "2026-12-27T12:34:50.611Z",
+          "actor": "operator",
+          "action": "calendar.rescheduled",
+          "detail": "Rescheduled CAL-B from 2027-01-10T09:45:00.000Z to 2027-01-11T10:00:00.000Z (Asia/Ho_Chi_Minh)."
+        },
+        {
+          "id": "aud_1798374890609_id0z",
+          "at": "2026-12-27T12:34:50.609Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-B."
+        },
+        {
+          "id": "aud_1798374890608_oi17",
+          "at": "2026-12-27T12:34:50.608Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft CAL-A."
+        },
+        {
+          "id": "aud_1798374890606_kp5v",
+          "at": "2026-12-27T12:34:50.606Z",
+          "actor": "operator",
+          "action": "studio.duplicated",
+          "detail": "Duplicated V27-APP-01."
+        },
+        {
+          "id": "aud_1798374890604_m2u2",
+          "at": "2026-12-27T12:34:50.604Z",
+          "actor": "operator",
+          "action": "studio.draft_saved",
+          "detail": "Saved draft V27-APP-01."
+        },
         {
           "id": "aud_1798364235653_d2ob",
           "at": "2026-12-27T09:37:15.653Z",
@@ -3110,7 +3236,7 @@
       },
       "contentItems": [
         {
-          "id": "cnt_1798364239319_59521f",
+          "id": "cnt_1798374998513_465c47",
           "workspaceId": "socivi-v28-unit-ws",
           "brandId": "default",
           "contentCode": "SCV-20261227-002",
@@ -3145,17 +3271,17 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:19.319Z",
+              "at": "2026-12-27T12:36:38.513Z",
               "actor": "operator",
               "note": "Created via Studio 3.0",
               "snapshotTitle": "Future FB 2"
             }
           ],
-          "createdAt": "2026-12-27T09:37:19.319Z",
-          "updatedAt": "2026-12-27T09:37:19.319Z"
+          "createdAt": "2026-12-27T12:36:38.513Z",
+          "updatedAt": "2026-12-27T12:36:38.513Z"
         },
         {
-          "id": "cnt_1798364239318_3160f4",
+          "id": "cnt_1798374998512_f424ce",
           "workspaceId": "socivi-v28-unit-ws",
           "brandId": "default",
           "contentCode": "SCV-20261227-001",
@@ -3190,14 +3316,14 @@
           "versionHistory": [
             {
               "version": 1,
-              "at": "2026-12-27T09:37:19.318Z",
+              "at": "2026-12-27T12:36:38.512Z",
               "actor": "operator",
               "note": "Created via Studio 3.0",
               "snapshotTitle": "Future FB 1"
             }
           ],
-          "createdAt": "2026-12-27T09:37:19.318Z",
-          "updatedAt": "2026-12-27T09:37:19.318Z"
+          "createdAt": "2026-12-27T12:36:38.512Z",
+          "updatedAt": "2026-12-27T12:36:38.512Z"
         }
       ],
       "importBatches": [],
@@ -3207,6 +3333,20 @@
       "workflowRuns": [],
       "ecosystemIntegrations": [],
       "auditLogs": [
+        {
+          "id": "aud_1798374998493_cq61",
+          "at": "2026-12-27T12:36:38.493Z",
+          "actor": "sync-v28",
+          "action": "content_master.sync_applied",
+          "detail": "Batch sync_1798374998492_592702: processed 507 rows (created=505, updated=0)."
+        },
+        {
+          "id": "aud_1798374893824_ra29",
+          "at": "2026-12-27T12:34:53.824Z",
+          "actor": "sync-v28",
+          "action": "content_master.sync_applied",
+          "detail": "Batch sync_1798374893824_f91615: processed 507 rows (created=505, updated=0)."
+        },
         {
           "id": "aud_1798364239299_zcll",
           "at": "2026-12-27T09:37:19.299Z",
@@ -3363,8 +3503,8 @@
           "tags": [],
           "version": 1,
           "versionHistory": [],
-          "createdAt": "2026-12-27T09:37:22.999Z",
-          "updatedAt": "2026-12-27T09:37:23.006Z"
+          "createdAt": "2026-12-27T12:36:41.753Z",
+          "updatedAt": "2026-12-27T12:36:41.760Z"
         }
       ],
       "importBatches": [],
@@ -3429,8 +3569,8 @@
           "tags": [],
           "version": 1,
           "versionHistory": [],
-          "createdAt": "2026-12-27T09:37:23.012Z",
-          "updatedAt": "2026-12-27T09:37:23.018Z"
+          "createdAt": "2026-12-27T12:36:41.764Z",
+          "updatedAt": "2026-12-27T12:36:41.768Z"
         }
       ],
       "importBatches": [],
@@ -3504,9 +3644,9 @@
           ],
           "mediaAssets": [],
           "hashtags": [],
-          "createdAt": "2026-12-27T09:37:26.636Z",
-          "updatedAt": "2026-12-27T09:37:26.636Z",
-          "scheduledAt": "2026-12-27T09:37:16.636Z",
+          "createdAt": "2026-12-27T12:36:45.059Z",
+          "updatedAt": "2026-12-27T12:36:45.060Z",
+          "scheduledAt": "2026-12-27T12:36:35.059Z",
           "timezone": "Asia/Ho_Chi_Minh"
         }
       ],
@@ -3568,9 +3708,9 @@
           "tags": [
             "launch"
           ],
-          "scheduledAt": "2026-12-27T09:37:25.241Z",
+          "scheduledAt": "2026-12-27T12:36:43.043Z",
           "timezone": "Asia/Ho_Chi_Minh",
-          "updatedAt": "2026-12-27T09:37:30.245Z",
+          "updatedAt": "2026-12-27T12:36:48.047Z",
           "externalPostIds": {
             "facebook_pages_96bb53327776": "55443322_101"
           }
@@ -4078,6 +4218,342 @@
           "enableEcosystemWebhooks": true
         },
         "updatedAt": "2026-12-27T09:37:39.561Z"
+      },
+      "contentItems": [],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_pub_1798374912238": {
+      "settings": {
+        "workspaceId": "cz_pub_1798374912238",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:35:12.238Z"
+      },
+      "contentItems": [
+        {
+          "id": "real_post_01",
+          "contentCode": "RWA901",
+          "workspaceId": "cz_pub_1798374912238",
+          "brandId": "roar",
+          "campaign": "pilot",
+          "series": "RWA",
+          "pillar": "Coffee",
+          "title": "Real bilingual post",
+          "captionVi": "Nội dung tiếng Việt đầy đủ RWA901",
+          "captionEn": "Full English bilingual caption RWA901",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [
+            "RWA901-01.png",
+            "RWA901-02.png",
+            "RWA901-03.png"
+          ],
+          "matchedMediaIds": [
+            "a1",
+            "a2",
+            "a3"
+          ],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-27T12:35:12.238Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-27T12:35:12.238Z",
+          "updatedAt": "2026-12-27T12:35:12.241Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_unc_1798374912253": {
+      "settings": {
+        "workspaceId": "cz_unc_1798374912253",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:35:12.253Z"
+      },
+      "contentItems": [
+        {
+          "id": "text_post_01",
+          "contentCode": "TXT010",
+          "workspaceId": "cz_unc_1798374912253",
+          "brandId": "roar",
+          "campaign": "pilot",
+          "series": "TXT",
+          "pillar": "Info",
+          "title": "Text test",
+          "captionVi": "Bài viết TXT010 kiểm thử timeout",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-27T12:35:12.253Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-27T12:35:12.253Z",
+          "updatedAt": "2026-12-27T12:35:12.253Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_sync_1798374912265": {
+      "settings": {
+        "workspaceId": "cz_sync_1798374912265",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:35:12.265Z"
+      },
+      "contentItems": [],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_pub_1798375015861": {
+      "settings": {
+        "workspaceId": "cz_pub_1798375015861",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:36:55.861Z"
+      },
+      "contentItems": [
+        {
+          "id": "real_post_01",
+          "contentCode": "RWA901",
+          "workspaceId": "cz_pub_1798375015861",
+          "brandId": "roar",
+          "campaign": "pilot",
+          "series": "RWA",
+          "pillar": "Coffee",
+          "title": "Real bilingual post",
+          "captionVi": "Nội dung tiếng Việt đầy đủ RWA901",
+          "captionEn": "Full English bilingual caption RWA901",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [
+            "RWA901-01.png",
+            "RWA901-02.png",
+            "RWA901-03.png"
+          ],
+          "matchedMediaIds": [
+            "a1",
+            "a2",
+            "a3"
+          ],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-27T12:36:55.861Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-27T12:36:55.861Z",
+          "updatedAt": "2026-12-27T12:36:55.863Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_unc_1798375015874": {
+      "settings": {
+        "workspaceId": "cz_unc_1798375015874",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:36:55.874Z"
+      },
+      "contentItems": [
+        {
+          "id": "text_post_01",
+          "contentCode": "TXT010",
+          "workspaceId": "cz_unc_1798375015874",
+          "brandId": "roar",
+          "campaign": "pilot",
+          "series": "TXT",
+          "pillar": "Info",
+          "title": "Text test",
+          "captionVi": "Bài viết TXT010 kiểm thử timeout",
+          "captionEn": "",
+          "otherLanguages": {},
+          "imagePrompt": "",
+          "videoPrompt": "",
+          "mediaFilenames": [],
+          "matchedMediaIds": [],
+          "targetChannels": [
+            "facebook_pages"
+          ],
+          "scheduledAt": "2026-12-27T12:36:55.874Z",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "approvalStatus": "approved",
+          "publishStatus": "scheduled",
+          "externalPostIds": {},
+          "metrics": {
+            "reach": null,
+            "impressions": null,
+            "engagement": null,
+            "clicks": null,
+            "conversions": null
+          },
+          "tags": [],
+          "version": 1,
+          "versionHistory": [],
+          "createdAt": "2026-12-27T12:36:55.874Z",
+          "updatedAt": "2026-12-27T12:36:55.875Z"
+        }
+      ],
+      "importBatches": [],
+      "mediaAssets": [],
+      "brands": [],
+      "workflows": [],
+      "workflowRuns": [],
+      "ecosystemIntegrations": [],
+      "auditLogs": []
+    },
+    "cz_sync_1798375015885": {
+      "settings": {
+        "workspaceId": "cz_sync_1798375015885",
+        "executionMode": "DEMO",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "aiMonthlyBudgetUsd": 10,
+        "aiUsedUsd": 0,
+        "aiCallsCount": 0,
+        "mediaQuotaBytes": 524288000,
+        "featureFlags": {
+          "enableBulkImport": true,
+          "enableVisualWorkflows": true,
+          "enableAiContentFactory": true,
+          "enablePaidAiProviders": false,
+          "enableRoarPilotSeries": true,
+          "enableEcosystemWebhooks": true
+        },
+        "updatedAt": "2026-12-27T12:36:55.886Z"
       },
       "contentItems": [],
       "importBatches": [],

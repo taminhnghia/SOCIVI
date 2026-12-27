@@ -1,5 +1,5 @@
 /**
- * SOCIVI V2.12.1-rc.1 — Canonical Production-Readiness Router (MP171–MP180).
+ * SOCIVI V2.13.0-rc.1 — Canonical Production-Readiness Router (MP171–MP180).
  * Mounted at `/api/socivi/v212`.
  */
 import express from "express";

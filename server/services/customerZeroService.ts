@@ -17,16 +17,16 @@
 import crypto from "node:crypto";
 import { defaultPlatformStore, type ContentMasterItem } from "../persistence/workspacePlatformStore";
 import {
+  V29DurableEnterpriseStore,
   defaultV29Store,
   redactRecordSecrets,
-  type V29DurableEnterpriseStore,
   type V29StoredRecord,
 } from "../persistence/v29DurableStore";
 import { listMediaStorageAdapters } from "./mediaStorageAdapters";
 import { getLivePublishKillSwitch } from "./sociviV210Service";
 import { DEFAULT_VN_TIMEZONE, getDateKeyInTimezone } from "./sociviV28OAuthAndPublishService";
 
-export const CUSTOMER_ZERO_VERSION = "2.12.1-rc.1" as const;
+export const CUSTOMER_ZERO_VERSION = "2.13.0-rc.1" as const;
 export const DEFAULT_DAILY_RENDER_QUOTA = 150;
 export const MIN_DAILY_SLOTS_PER_CHANNEL = 2;
 export const MAX_DAILY_SLOTS_PER_CHANNEL = 5;
@@ -960,6 +960,49 @@ export interface DailyRenderQuotaRecord extends V29StoredRecord {
   resetAtUtc: string;
 }
 
+/**
+ * Computes the UTC ISO timestamp of the NEXT midnight (00:00:00) in the given timezone.
+ * For Asia/Ho_Chi_Minh (UTC+07:00), midnight local is 17:00:00.000Z UTC.
+ */
+export function computeNextMidnightInTimezoneUtc(
+  nowMs: number = Date.now(),
+  timeZone: string = DEFAULT_VN_TIMEZONE,
+): string {
+  const dateKey = getDateKeyInTimezone(new Date(nowMs).toISOString(), timeZone);
+  const [y, m, d] = dateKey.split("-").map((n) => Number.parseInt(n, 10));
+  if (timeZone === "Asia/Ho_Chi_Minh") {
+    // Next day 00:00+07:00 == Date.UTC(y, m - 1, d + 1, -7, 0, 0)
+    return new Date(Date.UTC(y, m - 1, d + 1, -7, 0, 0, 0)).toISOString();
+  }
+  // Resolve exact offset for arbitrary IANA timezone via Intl formatter
+  try {
+    const nextDayUtcNoon = Date.UTC(y, m - 1, d + 1, 12, 0, 0, 0);
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).formatToParts(new Date(nextDayUtcNoon));
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const tzAsUtc = Date.UTC(
+      Number(map.year),
+      Number(map.month) - 1,
+      Number(map.day),
+      Number(map.hour === "24" ? "0" : map.hour),
+      Number(map.minute),
+      Number(map.second),
+    );
+    const offsetMs = tzAsUtc - nextDayUtcNoon;
+    return new Date(Date.UTC(y, m - 1, d + 1, 0, 0, 0, 0) - offsetMs).toISOString();
+  } catch {
+    return new Date(Date.UTC(y, m - 1, d + 1, 0, 0, 0, 0)).toISOString();
+  }
+}
+
 export async function getRenderQuotaStatus(
   workspaceId: string,
   options: { providerLimit?: number; store?: V29DurableEnterpriseStore; nowMs?: number } = {},
@@ -970,6 +1013,7 @@ export async function getRenderQuotaStatus(
   const id = `render_quota_${dateKey}`;
   const providerLimit = Math.max(1, options.providerLimit ?? DEFAULT_DAILY_RENDER_QUOTA);
   const effectiveLimit = Math.min(DEFAULT_DAILY_RENDER_QUOTA, providerLimit);
+  const resetAtUtc = computeNextMidnightInTimezoneUtc(nowMs, DEFAULT_VN_TIMEZONE);
 
   const saved = await store.get<DailyRenderQuotaRecord>(workspaceId, "aiUsageRecords", id);
   if (saved) {
@@ -979,9 +1023,9 @@ export async function getRenderQuotaStatus(
       providerLimit,
       effectiveLimit: eff,
       pausedUntilReset: saved.attemptsUsed >= eff,
+      resetAtUtc: saved.resetAtUtc && saved.resetAtUtc.endsWith("17:00:00.000Z") ? saved.resetAtUtc : resetAtUtc,
     };
   }
-  const tomorrow = new Date(nowMs + 86_400_000);
   const nowIso = new Date(nowMs).toISOString();
   return {
     id,
@@ -994,38 +1038,78 @@ export async function getRenderQuotaStatus(
     effectiveLimit,
     attemptsUsed: 0,
     pausedUntilReset: false,
-    resetAtUtc: `${tomorrow.toISOString().slice(0, 10)}T00:00:00.000Z`,
+    resetAtUtc,
   };
 }
 
+/**
+ * MP188 — Atomically consumes daily render quota inside a durable transaction
+ * (`Firestore runTransaction` or serialized workspace+collection lock) so concurrent
+ * requests & retries can NEVER exceed the 150/day cap.
+ */
 export async function consumeRenderQuotaAttempt(
   workspaceId: string,
   input: { attempts?: number; providerLimit?: number; isRetry?: boolean; nowMs?: number },
   store: V29DurableEnterpriseStore = defaultV29Store,
 ): Promise<{ allowed: boolean; status: DailyRenderQuotaRecord; reason?: string }> {
-  const current = await getRenderQuotaStatus(workspaceId, {
-    providerLimit: input.providerLimit,
-    store,
-    nowMs: input.nowMs,
-  });
+  const nowMs = input.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const dateKey = getDateKeyInTimezone(nowIso, DEFAULT_VN_TIMEZONE);
+  const id = `render_quota_${dateKey}`;
+  const providerLimit = Math.max(1, input.providerLimit ?? DEFAULT_DAILY_RENDER_QUOTA);
+  const effectiveLimit = Math.min(DEFAULT_DAILY_RENDER_QUOTA, providerLimit);
+  const resetAtUtc = computeNextMidnightInTimezoneUtc(nowMs, DEFAULT_VN_TIMEZONE);
   const count = Math.max(1, Math.round(input.attempts ?? 1));
-  if (current.attemptsUsed + count > current.effectiveLimit) {
-    const paused = await store.put<DailyRenderQuotaRecord>(workspaceId, "aiUsageRecords", {
+
+  return store.transact(workspaceId, "aiUsageRecords", async (tx) => {
+    const saved = await tx.get<DailyRenderQuotaRecord>(id);
+    const current: DailyRenderQuotaRecord = saved
+      ? {
+          ...saved,
+          providerLimit,
+          effectiveLimit: Math.min(effectiveLimit, saved.effectiveLimit || DEFAULT_DAILY_RENDER_QUOTA),
+          resetAtUtc,
+        }
+      : {
+          id,
+          workspaceId,
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          dateKey,
+          providerLimit,
+          effectiveLimit,
+          attemptsUsed: 0,
+          pausedUntilReset: false,
+          resetAtUtc,
+        };
+
+    if (current.attemptsUsed + count > current.effectiveLimit) {
+      const paused: DailyRenderQuotaRecord = {
+        ...current,
+        version: (current.version || 1) + (saved ? 1 : 0),
+        pausedUntilReset: true,
+        updatedAt: nowIso,
+      };
+      tx.set(paused);
+      return {
+        allowed: false,
+        status: paused,
+        reason: `Đã chạm hạn mức ${current.effectiveLimit} lượt render/ngày (bao gồm thử lại). Tạm dừng chờ reset 00:00 Asia/Ho_Chi_Minh, không tự mua credits.`,
+      };
+    }
+
+    const used = current.attemptsUsed + count;
+    const next: DailyRenderQuotaRecord = {
       ...current,
-      pausedUntilReset: true,
-    });
-    return {
-      allowed: false,
-      status: paused,
-      reason: `Đã chạm hạn mức ${current.effectiveLimit} lượt render/ngày (bao gồm thử lại). Tạm dừng chờ reset, không tự mua credits.`,
+      version: (current.version || 1) + (saved ? 1 : 0),
+      attemptsUsed: used,
+      pausedUntilReset: used >= current.effectiveLimit,
+      updatedAt: nowIso,
     };
-  }
-  const next = await store.put<DailyRenderQuotaRecord>(workspaceId, "aiUsageRecords", {
-    ...current,
-    attemptsUsed: current.attemptsUsed + count,
-    pausedUntilReset: current.attemptsUsed + count >= current.effectiveLimit,
+    tx.set(next);
+    return { allowed: true, status: next };
   });
-  return { allowed: true, status: next };
 }
 
 // ─── Section 7: Multiplatform / TIM Tech Hub Registry Contract (8 Platforms) ─
@@ -2115,4 +2199,379 @@ export async function buildMp183DurabilityReport(
     },
   };
 }
+
+// ─── MP188: Server-Authoritative Preflight Evaluator ─────────────────────────
+export async function evaluateServerAuthoritativePreflight(input: {
+  workspaceId: string;
+  contentId?: string;
+  accountId?: string;
+  targetPlatformId?: string;
+  manifestValidation: ManifestValidationResult;
+  scheduledAtUtc?: string | null;
+  format?: MediaFormatSpec;
+  store?: V29DurableEnterpriseStore;
+  env?: NodeJS.ProcessEnv;
+}): Promise<PrePublishGateResult & { authority: "server_state"; clientFlagsIgnored: true }> {
+  const store = input.store ?? defaultV29Store;
+  const env = input.env ?? process.env;
+  const cfg = await getCustomerZeroConfig(input.workspaceId, store);
+  const ks = await getLivePublishKillSwitch(input.workspaceId, store, env);
+  const bucket = defaultPlatformStore.ensureWorkspace(input.workspaceId);
+
+  const envLiveAllowed = env.SOCIVI_AUTO_LIVE_PUBLISH === "true";
+  const serverLivePublishEnabled = Boolean(envLiveAllowed && cfg.livePublishEnabled && !cfg.dryRunMode);
+
+  // Load account from durable store (never trust client token/scope/page flags)
+  const accounts = await store.list<
+    V29StoredRecord & {
+      platformId?: string;
+      platform?: string;
+      canonicalPageId?: string;
+      pageId?: string;
+      grantedScopes?: string[];
+      tokenExpired?: boolean;
+      status?: string;
+    }
+  >(input.workspaceId, "socialAccounts");
+  const account =
+    (input.accountId ? accounts.find((a) => a.id === input.accountId) : accounts[0]) ?? null;
+
+  const cred = account
+    ? await store.get<V29StoredRecord & { expiresAt?: string; encryptedPayload?: string; scopes?: string[] }>(
+        input.workspaceId,
+        "encryptedCredentials",
+        account.id,
+      )
+    : null;
+  const tokenPresent = Boolean(cred?.encryptedPayload);
+  const tokenExpired = Boolean(
+    account?.tokenExpired === true ||
+      (cred?.expiresAt && !Number.isNaN(Date.parse(cred.expiresAt)) && Date.parse(cred.expiresAt) <= Date.now()),
+  );
+  const grantedScopes = Array.isArray(cred?.scopes)
+    ? cred!.scopes
+    : Array.isArray(account?.grantedScopes)
+      ? account!.grantedScopes
+      : [];
+
+  // Load content item from server store
+  const contentItem = input.contentId
+    ? bucket.contentItems.find((c) => c.id === input.contentId || c.contentCode === input.contentId) ?? null
+    : null;
+  const isDemoContent = Boolean(
+    !contentItem ||
+      input.workspaceId.includes("demo") ||
+      (input.workspaceId.includes("pilot") && cfg.dryRunMode) ||
+      contentItem.tags?.some((t) => t.toLowerCase() === "demo"),
+  );
+  const currentRevision = contentItem?.version ?? 1;
+  const currentContentHash = contentItem
+    ? computeContentRevisionHash({
+        contentCode: contentItem.contentCode,
+        revision: currentRevision,
+        captionVi: contentItem.captionVi || "",
+        captionEn: contentItem.captionEn || "",
+        mediaHashes: input.manifestValidation.logicalOrder.map((idx) => `${contentItem.contentCode}:${idx}`),
+      })
+    : "";
+
+  const latestApprovalEntry = contentItem?.versionHistory
+    ? [...contentItem.versionHistory].reverse().find((v) => /approv/i.test(v.note || ""))
+    : undefined;
+  const serverApproval: ApprovalSnapshot | null =
+    contentItem && contentItem.approvalStatus === "approved" && latestApprovalEntry
+      ? {
+          approvedBy: latestApprovalEntry.actor,
+          approvedAt: latestApprovalEntry.at,
+          sourceRevision: currentRevision,
+          contentHash: currentContentHash,
+          manifestHash: input.manifestValidation.manifestHash,
+        }
+      : null;
+
+  const todayKey = getDateKeyInTimezone(new Date().toISOString(), cfg.timezone || DEFAULT_VN_TIMEZONE);
+  const publishedTodayCount = bucket.contentItems.filter(
+    (c) =>
+      c.publishStatus === "published" &&
+      c.updatedAt &&
+      getDateKeyInTimezone(c.updatedAt, cfg.timezone || DEFAULT_VN_TIMEZONE) === todayKey,
+  ).length;
+
+  const gate = evaluatePrePublishGates({
+    workspaceId: input.workspaceId,
+    accountWorkspaceId: account?.workspaceId ?? input.workspaceId,
+    expectedCanonicalPageId: cfg.expectedCanonicalPageId,
+    verifiedCanonicalPageId: account?.canonicalPageId || account?.pageId || "",
+    platformId: String(account?.platformId || account?.platform || ""),
+    targetPlatformId: input.targetPlatformId || "facebook_pages",
+    tokenPresent,
+    tokenExpired,
+    grantedScopes,
+    livePublishEnabled: serverLivePublishEnabled,
+    globalKillSwitchActive: ks.enabled,
+    channelKillSwitchActive: cfg.channelKillSwitch,
+    isDemoContent,
+    format: input.format ?? "rwa_three_image",
+    manifestValidation: input.manifestValidation,
+    approval: serverApproval,
+    currentRevision,
+    currentContentHash,
+    publishedTodayCount,
+    dailyCap: cfg.postsPerDay,
+    scheduledAtUtc: input.scheduledAtUtc ?? contentItem?.scheduledAt ?? null,
+  });
+
+  return { ...gate, authority: "server_state", clientFlagsIgnored: true };
+}
+
+// ─── MP188: Real Backup & Isolated Restore Verification ──────────────────────
+export interface BackupRestoreVerificationResult {
+  ok: boolean;
+  workspaceId: string;
+  backupId: string;
+  verifiedAt: string;
+  exportedCount: number;
+  restoredCount: number;
+  collectionsChecked: string[];
+  redactedSecretCount: number;
+  rawSecretsDetected: number;
+  crossTenantDeniedVerified: boolean;
+}
+
+const RAW_SECRET_PATTERNS = [
+  /EAAG[A-Za-z0-9]{20,}/,
+  /AIza[0-9A-Za-z_-]{20,}/,
+  /ya29\.[0-9A-Za-z_-]{20,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+];
+
+export async function verifyWorkspaceBackupAndRestore(
+  workspaceId: string,
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<BackupRestoreVerificationResult> {
+  const backup = await store.createBackup(workspaceId, true);
+  const collectionsChecked = Object.keys(backup.collections);
+  const exportedCount = Object.values(backup.collections).reduce(
+    (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
+    0,
+  );
+
+  // Scan serialized backup for any leaked raw secret signatures
+  const serialized = JSON.stringify(backup);
+  let rawSecretsDetected = 0;
+  for (const rx of RAW_SECRET_PATTERNS) {
+    if (rx.test(serialized)) rawSecretsDetected += 1;
+  }
+
+  // Restore into an isolated temporary in-memory store (zero side effects on live data)
+  const tempStore = new V29DurableEnterpriseStore({ preferredBackend: "demo_memory" });
+  const restored = await tempStore.restoreBackup(workspaceId, backup);
+
+  // Verify cross-tenant restore rejection
+  let crossTenantDeniedVerified = false;
+  try {
+    await tempStore.restoreBackup(`${workspaceId}_unauthorized_other`, backup);
+  } catch {
+    crossTenantDeniedVerified = true;
+  }
+
+  return {
+    ok: restored.restoredCount === exportedCount && rawSecretsDetected === 0 && crossTenantDeniedVerified,
+    workspaceId,
+    backupId: backup.backupId,
+    verifiedAt: new Date().toISOString(),
+    exportedCount,
+    restoredCount: restored.restoredCount,
+    collectionsChecked,
+    redactedSecretCount: backup.redactedSecretCount,
+    rawSecretsDetected,
+    crossTenantDeniedVerified,
+  };
+}
+
+// ─── MP190: ROAR Coffee Customer Zero Hub & Batch Operations ─────────────────
+export const ROAR_MIN_VIDEOS_PER_DAY = 2;
+export const ROAR_MAX_VIDEOS_PER_DAY = 3;
+
+export async function getRoarCustomerZeroSummary(
+  workspaceId: string,
+  store: V29DurableEnterpriseStore = defaultV29Store,
+) {
+  const bucket = defaultPlatformStore.ensureWorkspace(workspaceId);
+  const cfg = await getCustomerZeroConfig(workspaceId, store);
+  const quota = await getRenderQuotaStatus(workspaceId, { providerLimit: cfg.dailyRenderCap, store });
+  const ks = await getLivePublishKillSwitch(workspaceId, store);
+
+  const items = bucket.contentItems;
+  const bilingualComplete = items.filter((i) => Boolean(i.captionVi?.trim() && i.captionEn?.trim())).length;
+  const approvedCount = items.filter((i) => i.approvalStatus === "approved").length;
+  const scheduledCount = items.filter((i) => i.publishStatus === "scheduled" || i.publishStatus === "queued").length;
+  const threeImageReady = items.filter((i) => i.matchedMediaIds.length >= 3).length;
+
+  return {
+    ok: true,
+    version: CUSTOMER_ZERO_VERSION,
+    workspaceId,
+    brandId: cfg.brandId,
+    cipVersion: cfg.cipVersion,
+    ecosystemIntegrations: {
+      mrDot: {
+        role: "AI Visual/Video Render Queue",
+        dailyQuotaCap: quota.effectiveLimit,
+        attemptsUsed: quota.attemptsUsed,
+        pausedUntilReset: quota.pausedUntilReset,
+        resetAtUtc: quota.resetAtUtc,
+        resetTimezone: DEFAULT_VN_TIMEZONE,
+      },
+      timTechHub: {
+        role: "Multi-brand & Multi-platform Contract Registry",
+        platformsTracked: getMultiplatformHubContract().length,
+        autoLivePublish: false,
+      },
+    },
+    cadencePolicy: {
+      postsPerDayRange: [MIN_DAILY_SLOTS_PER_CHANNEL, MAX_DAILY_SLOTS_PER_CHANNEL],
+      videosPerDayRange: [ROAR_MIN_VIDEOS_PER_DAY, ROAR_MAX_VIDEOS_PER_DAY],
+      imageOrderRule: "4:5 -> 1:1 -> 1:1 (01 -> 02 -> 03)",
+      configuredPostsPerDay: cfg.postsPerDay,
+    },
+    counts: {
+      totalItems: items.length,
+      bilingualComplete,
+      approvedCount,
+      scheduledCount,
+      threeImageReady,
+      missingThreeImages: Math.max(0, items.length - threeImageReady),
+    },
+    safety: {
+      dryRunMode: cfg.dryRunMode,
+      livePublishEnabled: cfg.livePublishEnabled,
+      globalKillSwitchActive: ks.enabled,
+      channelKillSwitchActive: cfg.channelKillSwitch,
+    },
+  };
+}
+
+export async function batchApproveAndScheduleRoar(input: {
+  workspaceId: string;
+  contentIds?: string[];
+  startDateLocal?: string;
+  days?: number;
+  postsPerDay?: number;
+  videosPerDay?: number;
+  dryRun?: boolean;
+  actor: { id: string; email: string; role: string };
+  store?: V29DurableEnterpriseStore;
+}) {
+  const store = input.store ?? defaultV29Store;
+  const cfg = await getCustomerZeroConfig(input.workspaceId, store);
+  const ks = await getLivePublishKillSwitch(input.workspaceId, store);
+  const dryRun = input.dryRun !== false;
+
+  if (!dryRun && (ks.enabled || cfg.channelKillSwitch)) {
+    return {
+      ok: false,
+      code: "KILL_SWITCH_ACTIVE",
+      error: "Không thể áp dụng hàng loạt khi công tắc dừng khẩn cấp đang bật.",
+      dryRun,
+      affectedCount: 0,
+    };
+  }
+
+  const postsPerDay = Math.max(
+    MIN_DAILY_SLOTS_PER_CHANNEL,
+    Math.min(MAX_DAILY_SLOTS_PER_CHANNEL, Math.round(input.postsPerDay ?? cfg.postsPerDay)),
+  );
+  const videosPerDay = Math.max(
+    ROAR_MIN_VIDEOS_PER_DAY,
+    Math.min(ROAR_MAX_VIDEOS_PER_DAY, Math.round(input.videosPerDay ?? ROAR_MIN_VIDEOS_PER_DAY)),
+  );
+
+  const bucket = defaultPlatformStore.ensureWorkspace(input.workspaceId);
+  const idFilter = input.contentIds && input.contentIds.length > 0 ? new Set(input.contentIds) : null;
+  const candidates = bucket.contentItems.filter((item) =>
+    idFilter ? idFilter.has(item.id) || idFilter.has(item.contentCode) : true,
+  );
+
+  const validItems: ContentMasterItem[] = [];
+  const rejected: Array<{ contentCode: string; reason: string }> = [];
+
+  for (const item of candidates) {
+    const hasVi = Boolean(item.captionVi?.trim());
+    const hasEn = Boolean(item.captionEn?.trim());
+    if (!hasVi || !hasEn) {
+      rejected.push({ contentCode: item.contentCode, reason: "Thiếu caption song ngữ VI–EN." });
+      continue;
+    }
+    validItems.push(item);
+  }
+
+  const startDate =
+    input.startDateLocal && /^\d{4}-\d{2}-\d{2}$/.test(input.startDateLocal)
+      ? input.startDateLocal
+      : getDateKeyInTimezone(new Date().toISOString(), cfg.timezone || DEFAULT_VN_TIMEZONE);
+
+  const plan = planChannelSlots({
+    startDateLocal: startDate,
+    days: input.days ?? Math.max(1, Math.ceil(validItems.length / postsPerDay)),
+    postsPerDay,
+    timezone: cfg.timezone || DEFAULT_VN_TIMEZONE,
+    localTimes: cfg.slotTimesLocal,
+    readyItems: validItems.map((i) => ({
+      contentCode: i.contentCode,
+      format: (i.series?.toUpperCase().includes("RWM") || i.series?.toUpperCase().includes("P09")
+        ? "rwm_video"
+        : "rwa_three_image") as MediaFormatSpec,
+    })),
+    p11VideoMaxPerDay: videosPerDay,
+  });
+
+  let appliedCount = 0;
+  if (!dryRun) {
+    const nowIso = new Date().toISOString();
+    for (const slot of plan.slots) {
+      if (!slot.assignedContentCode) continue;
+      const target = validItems.find((i) => i.contentCode === slot.assignedContentCode);
+      if (!target) continue;
+      target.approvalStatus = "approved";
+      target.scheduledAt = slot.scheduledAtUtc;
+      target.publishStatus = "scheduled";
+      target.updatedAt = nowIso;
+      target.version = (target.version || 1) + 1;
+      target.versionHistory = [
+        ...(target.versionHistory ?? []),
+        {
+          version: target.version,
+          at: nowIso,
+          actor: input.actor.email,
+          note: "Batch approved & scheduled via ROAR Customer Zero Hub",
+          snapshotTitle: target.title,
+        },
+      ];
+      appliedCount += 1;
+    }
+    defaultPlatformStore.persist();
+  }
+
+  return {
+    ok: true,
+    version: CUSTOMER_ZERO_VERSION,
+    workspaceId: input.workspaceId,
+    dryRun,
+    cipVersion: cfg.cipVersion,
+    postsPerDay,
+    videosPerDay,
+    imageOrderRule: "4:5 -> 1:1 -> 1:1",
+    candidateCount: candidates.length,
+    eligibleCount: validItems.length,
+    rejectedCount: rejected.length,
+    rejected,
+    appliedCount,
+    plannedSlots: plan.slots,
+    shortageCount: plan.shortageCount,
+    emptySlotAlerts: plan.emptySlotAlerts,
+    autoPublished: false,
+  };
+}
+
 

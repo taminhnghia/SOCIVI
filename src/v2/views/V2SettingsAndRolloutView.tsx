@@ -236,7 +236,7 @@ export const V2SettingsAndRolloutView: React.FC<{ ctx: SociviV2SharedProps }> = 
                         <V2StatusText label="BILLING_DISABLED" tone="success" />
                       </td>
                       <td className="py-2.5 font-mono text-[11px] text-[var(--v2-ink-muted)]">
-                        version={sysHealth?.version || "2.12.1-rc.1"} · defaultUI=classic (/)
+                        version={sysHealth?.version || "2.13.0-rc.1"} · defaultUI=classic (/)
                       </td>
                     </tr>
                   </tbody>

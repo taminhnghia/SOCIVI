@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "lastCronExecution": "2026-12-27T09:37:30.538Z",
-  "lastSuccessfulExecution": "2026-12-27T09:37:30.538Z",
+  "lastCronExecution": "2026-12-27T12:37:00.201Z",
+  "lastSuccessfulExecution": "2026-12-27T12:37:00.201Z",
   "workspaces": {
     "default": {
       "workspaceId": "default",
@@ -10,14 +10,21 @@
       "cronEnabled": true,
       "outboundWebhookUrl": "",
       "shippingWebhookUrl": "",
-      "lastSweepAt": "2026-12-27T09:37:30.538Z",
-      "lastSuccessfulCronAt": "2026-12-27T09:37:30.538Z",
+      "lastSweepAt": "2026-12-27T12:37:00.201Z",
+      "lastSuccessfulCronAt": "2026-12-27T12:37:00.201Z",
       "totalDispatched": 0,
       "totalPublished": 0,
       "totalSimulated": 0,
       "totalRetries": 0,
       "jobs": [],
       "logs": [
+        {
+          "id": "clog-1798374660147-esny",
+          "timestamp": "12:31:00",
+          "level": "info",
+          "workspaceId": "default",
+          "message": "[DEMO · Đồng hồ 24/7 · 17:00] Kích hoạt: Đối soát công nợ sỉ 15 ngày & nhắc thu tiền VietQR."
+        },
         {
           "id": "clog-1798364070515-9yig",
           "timestamp": "09:34:30",
@@ -228,9 +235,9 @@
           "labelVi": "Đối soát công nợ sỉ 15 ngày & nhắc thu tiền VietQR",
           "labelEn": "Sweep B2B Net-15 receivables & queue VietQR reminders",
           "enabled": true,
-          "lastRunDate": "2026-12-25",
-          "lastRunAt": "2026-12-25T13:05:21.247Z",
-          "runCount": 2
+          "lastRunDate": "2026-12-27",
+          "lastRunAt": "2026-12-27T12:31:00.146Z",
+          "runCount": 3
         },
         {
           "id": "care_evergreen_2000",

@@ -15,6 +15,7 @@ import type { FetchLike } from "../integrations/social/providers";
 import { defaultV29Store, type V29DurableEnterpriseStore, type V29StoredRecord } from "../persistence/v29DurableStore";
 import { detectFileSignature } from "./mediaStorageAdapters";
 import { sha256Hex } from "./customerZeroService";
+import { decryptCredentialVersioned, encryptCredentialVersioned } from "./sociviV29EnterpriseService";
 
 export type GoogleAdapterStatus =
   | "CONNECTED"
@@ -502,25 +503,15 @@ export async function retryPendingSheetWritebacks(
     } else if (!input.accessToken) {
       outcome = { ok: false, error: "CONFIGURATION_REQUIRED: Google OAuth access token missing." };
     } else {
-      try {
-        const res = await fetchFn(
-          `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(task.sheetId)}/values/${encodeURIComponent(task.sheetRange)}:append?valueInputOption=USER_ENTERED`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${input.accessToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              values: [[task.contentCode, "PUBLISHED_VERIFIED", task.externalPostId, task.permalink, task.actualPublishedAt]],
-            }),
-            signal: AbortSignal.timeout(10_000),
-          },
-        );
-        outcome = res.ok ? { ok: true } : { ok: false, error: `Google Sheets HTTP ${res.status}` };
-      } catch (err) {
-        outcome = { ok: false, error: err instanceof Error ? err.message : "Sheet write-back network error" };
-      }
+      const up = await upsertSheetRowByContentCode({
+        sheetId: task.sheetId,
+        sheetRange: task.sheetRange,
+        contentCode: task.contentCode,
+        values: [task.contentCode, "PUBLISHED_VERIFIED", task.externalPostId, task.permalink, task.actualPublishedAt],
+        accessToken: input.accessToken,
+        fetchFn,
+      });
+      outcome = { ok: up.ok, error: up.error };
     }
 
     await store.put<SheetWritebackTask>(input.workspaceId, "syncSnapshots", {
@@ -536,3 +527,383 @@ export async function retryPendingSheetWritebacks(
 
   return { ok: true as const, attempted: pending.length, synced, failed, repostedCount: 0 };
 }
+
+// ─── MP187: Exact Row Upsert by Unique contentCode (No Duplicate Append!) ────
+function columnIndexToA1(index1Based: number): string {
+  let n = Math.max(1, index1Based);
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+export async function upsertSheetRowByContentCode(input: {
+  sheetId: string;
+  sheetRange: string;
+  contentCode: string;
+  values: Array<string | number | boolean | null>;
+  accessToken: string;
+  fetchFn?: FetchLike;
+}): Promise<{ ok: boolean; mode?: "updated" | "inserted"; rowNumber?: number; error?: string }> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const codeKey = input.contentCode.trim().toUpperCase();
+  if (!codeKey) return { ok: false, error: "contentCode is required for idempotent upsert." };
+
+  const tabName = input.sheetRange.includes("!") ? input.sheetRange.split("!")[0] : "MasterData";
+  const authHeader = {
+    Authorization: `Bearer ${input.accessToken}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    const readUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(input.sheetRange)}`;
+    const readRes = await fetchFn(readUrl, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${input.accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!readRes.ok) {
+      return { ok: false, error: `Google Sheets read HTTP ${readRes.status}` };
+    }
+    const readJson = (await readRes.json().catch(() => ({}))) as { values?: unknown[][] };
+    const rows = Array.isArray(readJson.values) ? readJson.values : [];
+
+    let matchIdx = -1;
+    for (let i = 0; i < rows.length; i += 1) {
+      const cell = String(rows[i]?.[0] ?? "").trim().toUpperCase();
+      if (cell === codeKey) {
+        matchIdx = i;
+        break;
+      }
+    }
+
+    const rowNumber = matchIdx >= 0 ? matchIdx + 1 : rows.length + 1;
+    const endCol = columnIndexToA1(Math.max(1, input.values.length));
+    const targetRange = `${tabName}!A${rowNumber}:${endCol}${rowNumber}`;
+    const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.sheetId)}/values/${encodeURIComponent(targetRange)}?valueInputOption=USER_ENTERED`;
+
+    const putRes = await fetchFn(putUrl, {
+      method: "PUT",
+      headers: authHeader,
+      body: JSON.stringify({ range: targetRange, majorDimension: "ROWS", values: [input.values] }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!putRes.ok) {
+      return { ok: false, error: `Google Sheets upsert HTTP ${putRes.status}` };
+    }
+    return {
+      ok: true,
+      mode: matchIdx >= 0 ? "updated" : "inserted",
+      rowNumber,
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Sheet upsert network error" };
+  }
+}
+
+// ─── MP187 & MP188: Durable Google OAuth State / PKCE / Nonce & Token Vault ──
+const GOOGLE_CRED_ID = "google_workspace_oauth";
+
+interface DurableGoogleOAuthSession extends V29StoredRecord {
+  provider: "google_workspace";
+  stateHash: string;
+  nonce: string;
+  codeVerifierEnvelope: string;
+  redirectUri: string;
+  scopes: string[];
+  actorEmail: string;
+  expiresAtMs: number;
+  consumedAt: string | null;
+}
+
+interface EncryptedGoogleCredential extends V29StoredRecord {
+  provider: "google_workspace";
+  accessEnvelope: string;
+  refreshEnvelope: string | null;
+  expiresAtMs: number;
+  scopes: string[];
+  connectedEmail: string | null;
+  keyId: string;
+  ephemeralKeyUsed: boolean;
+}
+
+export async function createGoogleOAuthSession(
+  input: {
+    workspaceId: string;
+    actorEmail: string;
+    redirectUri?: string;
+    ttlMs?: number;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const oauthCfg = getGoogleWorkspaceOAuthConfig(env);
+  const redirectUri = (input.redirectUri || env.GOOGLE_REDIRECT_URI || "").trim();
+  const state = crypto.randomBytes(24).toString("base64url");
+  const nonce = crypto.randomBytes(16).toString("base64url");
+  const codeVerifier = crypto.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
+  const stateHash = sha256Hex(state);
+  const expiresAtMs = Date.now() + Math.max(60_000, input.ttlMs ?? 10 * 60_000);
+  const verifierEnc = encryptCredentialVersioned(codeVerifier, env);
+  const nowIso = new Date().toISOString();
+
+  await store.put<DurableGoogleOAuthSession>(input.workspaceId, "oauthSessions", {
+    id: `goauth_${stateHash.slice(0, 24)}`,
+    workspaceId: input.workspaceId,
+    version: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    provider: "google_workspace",
+    stateHash,
+    nonce,
+    codeVerifierEnvelope: verifierEnc.envelope,
+    redirectUri,
+    scopes: [...GOOGLE_REQUIRED_SCOPES],
+    actorEmail: input.actorEmail,
+    expiresAtMs,
+    consumedAt: null,
+  });
+
+  if (!oauthCfg.configured || !redirectUri) {
+    return {
+      ok: false as const,
+      status: "CONFIGURATION_REQUIRED" as GoogleAdapterStatus,
+      missingEnvVars: oauthCfg.missingEnvVars,
+      state,
+      nonce,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      authUrl: null,
+    };
+  }
+
+  const params = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID!.trim(),
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: GOOGLE_REQUIRED_SCOPES.join(" "),
+    access_type: "offline",
+    prompt: "consent",
+    state,
+    nonce,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
+  });
+  return {
+    ok: true as const,
+    status: "CONFIGURATION_REQUIRED" as GoogleAdapterStatus,
+    state,
+    nonce,
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    authUrl: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+  };
+}
+
+export async function completeGoogleOAuthCallback(
+  input: {
+    workspaceId: string;
+    state: string;
+    code: string;
+    nonce?: string;
+    fetchFn?: FetchLike;
+    nowMs?: number;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<
+  | { ok: true; status: "CONNECTED"; expiresAt: string; hasRefreshToken: boolean; scopes: string[] }
+  | { ok: false; code: string; error: string }
+> {
+  if (!input.state || !input.code) {
+    return { ok: false, code: "MISSING_OAUTH_PARAMS", error: "state and code are required." };
+  }
+  const nowMs = input.nowMs ?? Date.now();
+  const stateHash = sha256Hex(input.state);
+  const sessionId = `goauth_${stateHash.slice(0, 24)}`;
+
+  const consumed = await store.transact<
+    | { ok: true; session: DurableGoogleOAuthSession }
+    | { ok: false; code: string; error: string }
+  >(input.workspaceId, "oauthSessions", async (tx) => {
+    const sess = await tx.get<DurableGoogleOAuthSession>(sessionId);
+    if (!sess || sess.workspaceId !== input.workspaceId || sess.stateHash !== stateHash) {
+      return { ok: false, code: "INVALID_OAUTH_STATE", error: "OAuth state not found or workspace mismatch." };
+    }
+    if (sess.consumedAt) {
+      return { ok: false, code: "OAUTH_STATE_REPLAYED", error: "OAuth state has already been consumed." };
+    }
+    if (nowMs > sess.expiresAtMs) {
+      return { ok: false, code: "OAUTH_STATE_EXPIRED", error: "OAuth state expired." };
+    }
+    if (input.nonce && input.nonce !== sess.nonce) {
+      return { ok: false, code: "INVALID_OAUTH_NONCE", error: "OAuth nonce mismatch." };
+    }
+    tx.set({ ...sess, consumedAt: new Date(nowMs).toISOString() });
+    return { ok: true, session: sess };
+  });
+
+  if (!consumed.ok) return consumed;
+
+  const clientId = (env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (env.GOOGLE_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret) {
+    return { ok: false, code: "CONFIGURATION_REQUIRED", error: "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing." };
+  }
+
+  const codeVerifier = decryptCredentialVersioned(consumed.session.codeVerifierEnvelope, env);
+  const fetchFn = input.fetchFn ?? fetch;
+  const tokenRes = await fetchFn("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code: input.code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: consumed.session.redirectUri,
+      grant_type: "authorization_code",
+      code_verifier: codeVerifier,
+    }).toString(),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!tokenRes.ok) {
+    return { ok: false, code: `GOOGLE_TOKEN_HTTP_${tokenRes.status}`, error: `Google token exchange failed (${tokenRes.status}).` };
+  }
+  const tok = (await tokenRes.json().catch(() => ({}))) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+  };
+  if (!tok.access_token) {
+    return { ok: false, code: "MISSING_ACCESS_TOKEN", error: "Google response did not include access_token." };
+  }
+
+  const accessEnc = encryptCredentialVersioned(tok.access_token, env);
+  const refreshEnc = tok.refresh_token ? encryptCredentialVersioned(tok.refresh_token, env) : null;
+  const expiresAtMs = nowMs + Math.max(60, tok.expires_in ?? 3600) * 1000;
+  const scopes = tok.scope ? tok.scope.split(/\s+/).filter(Boolean) : consumed.session.scopes;
+  const nowIso = new Date(nowMs).toISOString();
+
+  await store.put<EncryptedGoogleCredential>(input.workspaceId, "encryptedCredentials", {
+    id: GOOGLE_CRED_ID,
+    workspaceId: input.workspaceId,
+    version: 1,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    provider: "google_workspace",
+    accessEnvelope: accessEnc.envelope,
+    refreshEnvelope: refreshEnc?.envelope ?? null,
+    expiresAtMs,
+    scopes,
+    connectedEmail: consumed.session.actorEmail || null,
+    keyId: accessEnc.keyId,
+    ephemeralKeyUsed: accessEnc.ephemeralKeyUsed,
+  });
+
+  return {
+    ok: true,
+    status: "CONNECTED",
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    hasRefreshToken: Boolean(refreshEnc),
+    scopes,
+  };
+}
+
+export async function refreshGoogleWorkspaceToken(
+  input: { workspaceId: string; fetchFn?: FetchLike; nowMs?: number },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ ok: boolean; accessToken?: string; expiresAt?: string; code?: string; error?: string }> {
+  const rec = await store.get<EncryptedGoogleCredential>(input.workspaceId, "encryptedCredentials", GOOGLE_CRED_ID);
+  if (!rec || !rec.refreshEnvelope) {
+    return { ok: false, code: "NO_REFRESH_TOKEN", error: "No Google refresh token stored for this workspace." };
+  }
+  const clientId = (env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (env.GOOGLE_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret) {
+    return { ok: false, code: "CONFIGURATION_REQUIRED", error: "Google OAuth app credentials missing." };
+  }
+
+  const refreshToken = decryptCredentialVersioned(rec.refreshEnvelope, env);
+  const fetchFn = input.fetchFn ?? fetch;
+  const res = await fetchFn("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }).toString(),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) {
+    return { ok: false, code: `GOOGLE_REFRESH_HTTP_${res.status}`, error: `Token refresh failed (${res.status}).` };
+  }
+  const tok = (await res.json().catch(() => ({}))) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (!tok.access_token) {
+    return { ok: false, code: "MISSING_ACCESS_TOKEN", error: "Google refresh did not return access_token." };
+  }
+  const nowMs = input.nowMs ?? Date.now();
+  const accessEnc = encryptCredentialVersioned(tok.access_token, env);
+  const refreshEnc = tok.refresh_token ? encryptCredentialVersioned(tok.refresh_token, env).envelope : rec.refreshEnvelope;
+  const expiresAtMs = nowMs + Math.max(60, tok.expires_in ?? 3600) * 1000;
+
+  await store.put<EncryptedGoogleCredential>(input.workspaceId, "encryptedCredentials", {
+    ...rec,
+    accessEnvelope: accessEnc.envelope,
+    refreshEnvelope: refreshEnc,
+    expiresAtMs,
+    keyId: accessEnc.keyId,
+    ephemeralKeyUsed: accessEnc.ephemeralKeyUsed,
+  });
+
+  return { ok: true, accessToken: tok.access_token, expiresAt: new Date(expiresAtMs).toISOString() };
+}
+
+export async function getStoredGoogleAccessToken(
+  input: { workspaceId: string; fetchFn?: FetchLike; nowMs?: number },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string | null> {
+  const rec = await store.get<EncryptedGoogleCredential>(input.workspaceId, "encryptedCredentials", GOOGLE_CRED_ID);
+  if (!rec || !rec.accessEnvelope) return null;
+  const nowMs = input.nowMs ?? Date.now();
+  if (rec.expiresAtMs > nowMs + 60_000) {
+    try {
+      return decryptCredentialVersioned(rec.accessEnvelope, env);
+    } catch {
+      return null;
+    }
+  }
+  const refreshed = await refreshGoogleWorkspaceToken(input, store, env);
+  return refreshed.ok ? refreshed.accessToken ?? null : null;
+}
+
+export async function getGoogleOAuthConnectionStatus(
+  workspaceId: string,
+  store: V29DurableEnterpriseStore = defaultV29Store,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const cfg = getGoogleWorkspaceOAuthConfig(env);
+  const rec = await store.get<EncryptedGoogleCredential>(workspaceId, "encryptedCredentials", GOOGLE_CRED_ID);
+  const connected = Boolean(cfg.configured && rec && rec.accessEnvelope);
+  return {
+    ...cfg,
+    status: (connected ? "CONNECTED" : "CONFIGURATION_REQUIRED") as GoogleAdapterStatus,
+    connected,
+    hasRefreshToken: Boolean(rec?.refreshEnvelope),
+    expiresAt: rec?.expiresAtMs ? new Date(rec.expiresAtMs).toISOString() : null,
+    connectedEmail: rec?.connectedEmail ?? null,
+    keyId: rec?.keyId ?? null,
+    ephemeralKeyUsed: Boolean(rec?.ephemeralKeyUsed),
+  };
+}
+
