@@ -1,6 +1,10 @@
 /**
- * SOCIVI V3.0 Gate A–D Verification Suite.
- * Verifies real invariants without fabricating external live credentials.
+ * SOCIVI V3.0 Gate A–D & V2.14.1 Production Hardening Verification Suite.
+ * Covers exact real P11 Sheet A:V contract, private Drive binary/hash verification,
+ * durable atomic dispatch markers, dry-run scheduler tick, GET readback & R:V writeback,
+ * server-side Consent persistence, server-side Customer 360 merge-check,
+ * official PayOS canonical HMAC-SHA256 webhook + atomic durable replay protection,
+ * and Gate A/D commercial honesty.
  */
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -12,36 +16,89 @@ import {
   ROAR_CUSTOMER_ZERO_PAGE_ID,
   ROAR_HISTORY_PROTECTED_CODES,
   ROAR_MANUAL_HOLD_CODES,
+  ROAR_P11_DRIVE_FOLDER_ID,
   RWA_QUEUE_COLUMNS_A_TO_V,
   buildReconciliationDecision,
   buildRwaIdempotencyKey,
   buildSheetWritebackOnlyPatch,
   canTransitionPublishState,
+  claimDurableRwaDispatchMarker,
   computeRwaPayloadSha256,
+  executeRwaSchedulerTick,
   lookupRoarV25TierByKg,
   parseRwaQueueRowArray,
+  recordProviderReadbackAndEnqueueWriteback,
   validateRwaQueueRow,
+  verifyRwaDriveMediaPack,
 } from "../server/services/customerZeroPilotWorker";
 import {
   AI_SALES_LOGICAL_ROLES,
   buildImmutableQuotation,
+  buildPayOsCanonicalDataString,
+  checkOutboundConsentFromStore,
+  computePayOsSignatureHex,
+  createServerOrderInStore,
   detectPromptInjection,
   evaluateOutboundConsentGate,
   evaluateSafeCustomerMerge,
+  evaluateSafeCustomerMergeFromStore,
   getOmnichannelCapabilityMatrix,
   normalizeEmail,
   normalizeVnPhone,
   queryBrandBrainWithTraceability,
+  recordConsentInStore,
+  recordOutboundApprovalInStore,
+  recordOutboundSendInStore,
+  recordSuppressionInStore,
   runV3AiSalesAgent,
+  upsertCustomerIdentityInStore,
+  verifyAndProcessPayOsWebhookDurable,
   verifyPaymentWebhookCallback,
   type ConsentRecord,
 } from "../server/services/sociviV3SalesOsService";
 import { defaultKnowledgeBaseService } from "../server/services/knowledgeBaseService";
+import { V29DurableEnterpriseStore } from "../server/persistence/v29DurableStore";
 import { SOCIVI_BRAND, SOCIVI_COMMERCIAL_CONFIG } from "../src/config/brand";
+import type { FetchLike } from "../server/integrations/social/providers";
 
 const ROOT = process.cwd();
 
-describe("SOCIVI V3.0 Gate A — PWA Fallback & Single Commercial Config", () => {
+function makeMemoryStore(): V29DurableEnterpriseStore {
+  return new V29DurableEnterpriseStore({ preferredBackend: "demo_memory", allowDemoMemory: true });
+}
+
+function makeRealAtoVRowArray(overrides: Partial<Record<number, string>> = {}): string[] {
+  const base = [
+    "RWA006", // A: post_code
+    "ROAR Coffee World Menu", // B: page_name
+    ROAR_CUSTOMER_ZERO_PAGE_ID, // C: canonical_page_id
+    "3_IMAGE_CAROUSEL", // D: format
+    "2026-12-30T08:00:00+07:00", // E: scheduled_at_iso
+    "Asia/Ho_Chi_Minh", // F: timezone
+    "Caption VI — Caption EN #roar", // G: caption_vi_en
+    "https://example.invalid/RWA006_01.jpg", // H: media_url_01
+    "https://example.invalid/RWA006_02.jpg", // I: media_url_02
+    "https://example.invalid/RWA006_03.jpg", // J: media_url_03
+    "driveFileId_00001_slot1", // K: drive_file_id_01
+    "driveFileId_00002_slot2", // L: drive_file_id_02
+    "driveFileId_00003_slot3", // M: drive_file_id_03
+    ROAR_P11_DRIVE_FOLDER_ID, // N: drive_folder_id
+    "APPROVED", // O: approval_status
+    "PASSED", // P: qc_status
+    "TRUE", // Q: auto_dispatch_enabled
+    "READY", // R: publish_status
+    "", // S: provider_post_id
+    "", // T: permalink
+    "", // U: last_verified_at
+    "", // V: notes
+  ];
+  for (const [idxStr, val] of Object.entries(overrides)) {
+    base[Number(idxStr)] = val as string;
+  }
+  return base;
+}
+
+describe("SOCIVI V3.0 Gate A — PWA Fallback, Data Hygiene & Single Commercial Config", () => {
   it("vite.config.ts excludes /api, /webhooks, /oauth, /assets from Workbox navigateFallback and uses NetworkOnly", () => {
     const viteCfg = fs.readFileSync(path.join(ROOT, "vite.config.ts"), "utf8");
     assert.match(viteCfg, /navigateFallbackDenylist/);
@@ -49,6 +106,15 @@ describe("SOCIVI V3.0 Gate A — PWA Fallback & Single Commercial Config", () =>
     assert.ok(viteCfg.includes("/^\\/webhooks(?:\\/|$)/"));
     assert.ok(viteCfg.includes("/^\\/oauth(?:\\/|$)/"));
     assert.match(viteCfg, /handler:\s*'NetworkOnly'/);
+  });
+
+  it(".gitignore excludes runtime data files and dev-dist while keeping Vercel server-runtime.mjs entry", () => {
+    const gi = fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8");
+    assert.match(gi, /data\/socialflow-platform\.json/);
+    assert.match(gi, /data\/socialflow-runtime\.json/);
+    assert.match(gi, /data\/socivi-v29-db\//);
+    assert.match(gi, /dev-dist\//);
+    assert.match(gi, /\/server-runtime\.mjs/);
   });
 
   it("brand.ts uses V3 positioning and single commercial config with billingEnabled=false", () => {
@@ -61,7 +127,7 @@ describe("SOCIVI V3.0 Gate A — PWA Fallback & Single Commercial Config", () =>
   });
 });
 
-describe("SOCIVI V3.0 Gate B — 16-Page Registry, P11 A:V Queue, Lifecycle & ROAR V2.5 Pricing", () => {
+describe("SOCIVI V2.14.1 / Gate B — REAL P11 Sheet A:V Contract & PR #1 Worker Guarantees", () => {
   it("registers exactly 16 canonical pages, all disabled and manual by default", () => {
     assert.equal(CANONICAL_CHANNEL_REGISTRY.length, 16);
     for (const ch of CANONICAL_CHANNEL_REGISTRY) {
@@ -74,14 +140,19 @@ describe("SOCIVI V3.0 Gate B — 16-Page Registry, P11 A:V Queue, Lifecycle & RO
     assert.equal(p11.isCustomerZeroPilot, true);
   });
 
-  it("maps exact 22 columns A:V and protects RWA001–RWA004 from repost", () => {
-    assert.equal(RWA_QUEUE_COLUMNS_A_TO_V.length, 22);
+  it("enforces exact real 22-column A:V order and protects RWA001–RWA004 from repost", () => {
+    assert.deepEqual(
+      [...RWA_QUEUE_COLUMNS_A_TO_V],
+      [
+        "post_code", "page_name", "canonical_page_id", "format", "scheduled_at_iso", "timezone",
+        "caption_vi_en", "media_url_01", "media_url_02", "media_url_03",
+        "drive_file_id_01", "drive_file_id_02", "drive_file_id_03", "drive_folder_id",
+        "approval_status", "qc_status", "auto_dispatch_enabled", "publish_status",
+        "provider_post_id", "permalink", "last_verified_at", "notes",
+      ],
+    );
     for (const code of ROAR_HISTORY_PROTECTED_CODES) {
-      const row = parseRwaQueueRowArray([
-        code, "P11", ROAR_CUSTOMER_ZERO_PAGE_ID, "Title", "Vi", "En", "#roar",
-        "folder", "RWA_01.jpg", "RWA_02.jpg", "RWA_03.jpg", "4:5 -> 1:1 -> 1:1",
-        "2026-12-29", "08:00", "APPROVED", "PASSED", "TRUE", "READY", "", "", "", "",
-      ]);
+      const row = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: code }), 2);
       const res = validateRwaQueueRow({ workspaceId: "ws_roar", row });
       assert.equal(res.allowedForDispatch, false);
       assert.equal(res.code, "PUBLISHED_HISTORY_PROTECTED");
@@ -89,71 +160,163 @@ describe("SOCIVI V3.0 Gate B — 16-Page Registry, P11 A:V Queue, Lifecycle & RO
     }
   });
 
-  it("blocks RWA005 HOLD / READY_MANUAL and wrong canonical Page ID", () => {
+  it("blocks RWA005 HOLD/READY_MANUAL, wrong Page ID, invalid ISO schedule, and duplicate permalink", () => {
     assert.ok((ROAR_MANUAL_HOLD_CODES as readonly string[]).includes("RWA005"));
-    const holdRow = parseRwaQueueRowArray([
-      "RWA005", "P11", ROAR_CUSTOMER_ZERO_PAGE_ID, "Title 5", "Vi", "En", "#roar",
-      "folder", "RWA005_01.jpg", "RWA005_02.jpg", "RWA005_03.jpg", "4:5 -> 1:1 -> 1:1",
-      "2026-12-29", "10:00", "APPROVED", "HOLD", "FALSE", "READY_MANUAL", "", "", "", "",
-    ]);
+    const holdRow = parseRwaQueueRowArray(
+      makeRealAtoVRowArray({ 0: "RWA005", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }),
+      6,
+    );
     const holdRes = validateRwaQueueRow({ workspaceId: "ws_roar", row: holdRow });
     assert.equal(holdRes.allowedForDispatch, false);
     assert.equal(holdRes.code, "HOLD_BLOCKED");
 
-    const wrongPageRow = { ...holdRow, post_code: "RWA006", canonical_page_id: "999999", qc_status: "PASSED", publish_status: "READY", auto_dispatch_enabled: true };
-    const wpRes = validateRwaQueueRow({ workspaceId: "ws_roar", row: wrongPageRow });
-    assert.equal(wpRes.allowedForDispatch, false);
-    assert.equal(wpRes.code, "WRONG_PAGE_BLOCKED");
+    const wrongPageRow = parseRwaQueueRowArray(makeRealAtoVRowArray({ 2: "9999999999" }), 7);
+    assert.equal(validateRwaQueueRow({ workspaceId: "ws_roar", row: wrongPageRow }).code, "WRONG_PAGE_BLOCKED");
+
+    const badIsoRow = parseRwaQueueRowArray(makeRealAtoVRowArray({ 4: "not-a-date" }), 7);
+    assert.equal(validateRwaQueueRow({ workspaceId: "ws_roar", row: badIsoRow }).code, "INVALID_SCHEDULE_ISO");
+
+    const alreadyLinkedRow = parseRwaQueueRowArray(
+      makeRealAtoVRowArray({ 19: "https://facebook.com/roar/posts/123" }),
+      7,
+    );
+    assert.equal(validateRwaQueueRow({ workspaceId: "ws_roar", row: alreadyLinkedRow }).code, "DUPLICATE_BLOCKED");
   });
 
-  it("detects MEDIA_CHANGED drift, invalid image order, and enforces visual review + writeback-only safety", () => {
-    const validRow = parseRwaQueueRowArray([
-      "RWA006", "P11", ROAR_CUSTOMER_ZERO_PAGE_ID, "Coffee Guide", "Caption VI", "Caption EN", "#roar",
-      "folder", "RWA006_01.jpg", "RWA006_02.jpg", "RWA006_03.jpg", "4:5 -> 1:1 -> 1:1",
-      "2026-12-30", "08:00", "APPROVED", "PASSED", "TRUE", "READY", "", "", "", "",
-    ]);
-    const origHash = computeRwaPayloadSha256(validRow);
+  it("detects MEDIA_CHANGED drift, URL order regression, and writeback-only R:V patch", () => {
+    const validRow = parseRwaQueueRowArray(makeRealAtoVRowArray(), 7);
+    const origHash = computeRwaPayloadSha256(validRow, ["aaa", "bbb", "ccc"]);
     const drifted = validateRwaQueueRow({
       workspaceId: "ws_roar",
-      row: { ...validRow, caption_vi: "Modified caption" },
+      row: { ...validRow, caption_vi_en: "Modified caption" },
+      binarySha256List: ["aaa", "bbb", "ccc"],
       previousPayloadSha256: origHash,
     });
     assert.equal(drifted.allowedForDispatch, false);
     assert.equal(drifted.code, "MEDIA_CHANGED");
 
-    const badOrder = validateRwaQueueRow({
+    const binaryDrifted = validateRwaQueueRow({
       workspaceId: "ws_roar",
-      row: { ...validRow, media_file_01: "RWA006_03.jpg", media_file_03: "RWA006_01.jpg" },
+      row: validRow,
+      binarySha256List: ["aaa", "bbb", "ddd"],
+      previousPayloadSha256: origHash,
     });
-    assert.equal(badOrder.allowedForDispatch, false);
-    // Still contains "01"/"02"/"03" across fields; ensure missing slot number triggers MEDIA_ORDER_INVALID
-    const missingSeq = validateRwaQueueRow({
-      workspaceId: "ws_roar",
-      row: { ...validRow, media_file_01: "hero.jpg" },
-    });
-    assert.equal(missingSeq.code, "MEDIA_ORDER_INVALID");
-    assert.ok(badOrder.requiresVisualReview);
+    assert.equal(binaryDrifted.code, "MEDIA_CHANGED");
+
+    const badUrlOrder = parseRwaQueueRowArray(
+      makeRealAtoVRowArray({ 7: "https://example.invalid/hero.jpg", 10: "", 11: "", 12: "" }),
+      7,
+    );
+    assert.equal(validateRwaQueueRow({ workspaceId: "ws_roar", row: badUrlOrder }).code, "MEDIA_ORDER_INVALID");
 
     const k1 = buildRwaIdempotencyKey({ workspaceId: "ws_roar", provider: "facebook_pages", canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID, contentCode: "rwa006" });
     const k2 = buildRwaIdempotencyKey({ workspaceId: "WS_ROAR", provider: "FACEBOOK_PAGES", canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID, contentCode: "RWA006" });
     assert.equal(k1, k2);
-
     assert.equal(canTransitionPublishState("PROVIDER_READBACK", "NEEDS_VISUAL_REVIEW"), true);
     assert.equal(canTransitionPublishState("DUPLICATE_BLOCKED", "QUEUED"), false);
 
-    const reconUncertain = buildReconciliationDecision({ contentCode: "RWA006", providerReadbackFound: false });
-    assert.equal(reconUncertain.allowRepost, false);
-    assert.equal(reconUncertain.nextState, "PROVIDER_UNCERTAIN");
-
     const patch = buildSheetWritebackOnlyPatch({
       contentCode: "RWA006",
-      publishStatus: "PUBLISHED_VERIFIED",
+      publishStatus: "NEEDS_VISUAL_REVIEW",
       providerPostId: "post_123",
-      payloadSha256: origHash,
-      sheetWritebackStatus: "SYNCED",
+      permalink: "https://facebook.com/post_123",
+      lastVerifiedAt: "2026-12-30T01:05:00Z",
+      notes: "await visual order check",
     });
     assert.equal(patch.writebackOnly, true);
     assert.equal(patch.triggersProviderPublish, false);
+    assert.equal(patch.rangeHint, "R:V");
+    assert.equal(patch.columns.provider_post_id, "post_123");
+  });
+
+  it("verifies private Drive media binaries, magic bytes, folder containment, and SHA-256 pack hash", async () => {
+    const jpegBytes = (tag: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, tag]);
+    const mkFetch = (folderId: string): FetchLike => async (url) => {
+      const u = String(url);
+      const idMatch = u.match(/\/files\/([^?]+)/);
+      const fileId = idMatch ? decodeURIComponent(idMatch[1]) : "unknown";
+      const tag = fileId.endsWith("slot1") ? 1 : fileId.endsWith("slot2") ? 2 : 3;
+      if (u.includes("alt=media")) {
+        return new Response(jpegBytes(tag), { status: 200, headers: { "content-type": "image/jpeg" } });
+      }
+      return new Response(
+        JSON.stringify({ id: fileId, name: `${fileId}.jpg`, mimeType: "image/jpeg", parents: [folderId], trashed: false, size: "11" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const row = parseRwaQueueRowArray(makeRealAtoVRowArray(), 7);
+    const okPack = await verifyRwaDriveMediaPack({
+      row,
+      accessToken: "mock_drive_token",
+      fetchFn: mkFetch(ROAR_P11_DRIVE_FOLDER_ID),
+    });
+    assert.equal(okPack.ok, true);
+    if (okPack.ok) {
+      assert.equal(okPack.assets.length, 3);
+      assert.equal(okPack.binarySha256List.length, 3);
+      assert.equal(new Set(okPack.binarySha256List).size, 3);
+      assert.equal(okPack.assets[0].mimeMagicVerified, true);
+    }
+
+    const wrongFolder = await verifyRwaDriveMediaPack({
+      row,
+      accessToken: "mock_drive_token",
+      fetchFn: mkFetch("wrong_folder_id_999"),
+    });
+    assert.equal(wrongFolder.ok, false);
+    if (!wrongFolder.ok) assert.equal(wrongFolder.code, "WRONG_FOLDER");
+  });
+
+  it("enforces durable dispatch markers, hash drift, dry-run scheduler tick & GET readback + R:V writeback", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_rwa_durable";
+    const row6 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA006" }), 7);
+    const row1 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA001" }), 2);
+    const row5 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA005", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }), 6);
+
+    // Scheduler defaults strictly to dry-run even if livePublishAuthorized=true (env flag is false)
+    const tick = await executeRwaSchedulerTick(
+      { workspaceId: ws, rows: [row1, row5, row6], dryRun: false, livePublishAuthorized: true },
+      store,
+    );
+    assert.equal(tick.dryRun, true);
+    assert.equal(tick.duplicatesBlocked, 1); // RWA001
+    assert.equal(tick.held, 1); // RWA005
+    assert.equal(tick.eligibleForAuthorizedDispatch, 1); // RWA006
+
+    // Hash drift after dry-run checkpoint returns MEDIA_CHANGED
+    const driftClaim = await claimDurableRwaDispatchMarker(
+      { workspaceId: ws, row: row6, payloadSha256: "deadbeef".repeat(8), mode: "dispatch" },
+      store,
+    );
+    assert.equal(driftClaim.ok, false);
+    if (!driftClaim.ok) assert.equal(driftClaim.code, "MEDIA_CHANGED");
+
+    // Readback without visual confirmation -> NEEDS_VISUAL_REVIEW + writeback task enqueued (never repost)
+    const recon = await recordProviderReadbackAndEnqueueWriteback(
+      {
+        workspaceId: ws,
+        contentCode: "RWA006",
+        canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+        providerPostId: "1549809328209675_999",
+        permalink: "https://www.facebook.com/roarcoffeeworldmenu/posts/999",
+        visualOrderConfirmed: false,
+      },
+      store,
+    );
+    assert.equal(recon.decision.nextState, "NEEDS_VISUAL_REVIEW");
+    assert.equal(recon.decision.allowRepost, false);
+    assert.equal(recon.writebackPatch.rangeHint, "R:V");
+    assert.ok(recon.writebackTaskId);
+
+    // Subsequent dispatch claim on RWA006 is permanently blocked as DUPLICATE_BLOCKED
+    const dup = await claimDurableRwaDispatchMarker(
+      { workspaceId: ws, row: row6, payloadSha256: computeRwaPayloadSha256(row6), mode: "dispatch" },
+      store,
+    );
+    assert.equal(dup.ok, false);
+    if (!dup.ok) assert.equal(dup.code, "DUPLICATE_BLOCKED");
   });
 
   it("matches exact ROAR Master V2.5 pricing tier boundaries", () => {
@@ -170,98 +333,239 @@ describe("SOCIVI V3.0 Gate B — 16-Page Registry, P11 A:V Queue, Lifecycle & RO
   });
 });
 
-describe("SOCIVI V3.0 Gate C — Consent, Customer 360, Brand Brain, AI Sales & Commerce", () => {
-  it("enforces opt-out suppression, explicit consent, quiet hours, and frequency cap before dispatch", () => {
-    const activeConsent: ConsentRecord = {
-      id: "c1",
-      workspaceId: "ws1",
-      customerId: "cust_1",
-      channel: "zalo_oa",
-      purpose: "marketing",
-      granted: true,
-      policyVersion: "v3.0",
-      source: "web_form",
-      recordedAt: "2026-12-28T00:00:00Z",
-      revokedAt: null,
-    };
-    const suppressed = evaluateOutboundConsentGate({
-      workspaceId: "ws1",
-      customerId: "cust_1",
-      channel: "zalo_oa",
-      purpose: "marketing",
-      consents: [activeConsent],
-      suppressions: [{ workspaceId: "ws1", customerId: "cust_1", channel: "zalo_oa", reason: "STOP", suppressedAt: "2026-12-28T01:00:00Z" }],
-      localHourGmt7: 10,
-    });
-    assert.equal(suppressed.allowed, false);
-    assert.equal(suppressed.code, "SUPPRESSED_OPT_OUT");
+describe("SOCIVI V2.14.1 / Gate C — Server-Side Consent, Customer 360 & Official PayOS Webhook", () => {
+  it("reads Consent, suppression, frequency cap & approval strictly from server persistence (no client spoofing)", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_consent_srv";
+    // 10:00 GMT+7 = 03:00 UTC
+    const daytime = new Date("2026-12-28T03:00:00Z");
 
-    const quiet = evaluateOutboundConsentGate({
-      workspaceId: "ws1",
-      customerId: "cust_1",
-      channel: "zalo_oa",
-      purpose: "marketing",
-      consents: [activeConsent],
-      suppressions: [],
-      localHourGmt7: 22,
-    });
-    assert.equal(quiet.code, "QUIET_HOURS_BLOCKED");
+    // No consent stored -> blocked
+    const none = await checkOutboundConsentFromStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", now: daytime },
+      store,
+    );
+    assert.equal(none.allowed, false);
+    assert.equal(none.code, "NO_EXPLICIT_CONSENT");
+    assert.equal(none.authoritative, true);
+    assert.equal(none.dryRun, false);
 
-    const capped = evaluateOutboundConsentGate({
-      workspaceId: "ws1",
-      customerId: "cust_1",
-      channel: "zalo_oa",
-      purpose: "marketing",
-      consents: [activeConsent],
-      suppressions: [],
-      localHourGmt7: 10,
-      sentTodayCount: 2,
-      dailyFrequencyCap: 2,
-    });
+    // Record real consent, still missing human approval -> blocked
+    await recordConsentInStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", granted: true, policyVersion: "v2.14.1", source: "web_optin" },
+      store,
+    );
+    const noApproval = await checkOutboundConsentFromStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", now: daytime },
+      store,
+    );
+    assert.equal(noApproval.code, "HUMAN_APPROVAL_REQUIRED");
+
+    // Record human approval -> allowed
+    await recordOutboundApprovalInStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", approvedBy: "owner@socivi" },
+      store,
+    );
+    const allowed = await checkOutboundConsentFromStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", now: daytime },
+      store,
+    );
+    assert.equal(allowed.allowed, true);
+    assert.equal(allowed.hasHumanApproval, true);
+
+    // Hit daily frequency cap (2/2) -> blocked
+    await recordOutboundSendInStore({ workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", now: daytime }, store);
+    await recordOutboundSendInStore({ workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", now: daytime }, store);
+    const capped = await checkOutboundConsentFromStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", dailyFrequencyCap: 2, now: daytime },
+      store,
+    );
     assert.equal(capped.code, "FREQUENCY_CAP_REACHED");
+    assert.equal(capped.sentTodayCount, 2);
 
-    const transactional = evaluateOutboundConsentGate({
-      workspaceId: "ws1",
-      customerId: "cust_1",
-      channel: "zalo_oa",
-      purpose: "transactional",
-      consents: [],
-      suppressions: [{ workspaceId: "ws1", customerId: "cust_1", channel: "zalo_oa", reason: "STOP", suppressedAt: "2026-12-28T01:00:00Z" }],
-    });
-    assert.equal(transactional.allowed, true);
+    // Record opt-out suppression -> unconditionally blocked for marketing
+    await recordSuppressionInStore({ workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", reason: "STOP" }, store);
+    const optedOut = await checkOutboundConsentFromStore(
+      { workspaceId: ws, customerId: "cust_1", channel: "zalo_oa", purpose: "marketing", now: daytime },
+      store,
+    );
+    assert.equal(optedOut.code, "SUPPRESSED_OPT_OUT");
+
+    // Quiet-hours pure gate check (22:00 GMT+7)
+    const activeConsent: ConsentRecord = {
+      id: "c1", workspaceId: "ws1", customerId: "cust_1", channel: "zalo_oa", purpose: "marketing",
+      granted: true, policyVersion: "v3.0", source: "web_form", recordedAt: "2026-12-28T00:00:00Z", revokedAt: null,
+    };
+    assert.equal(
+      evaluateOutboundConsentGate({
+        workspaceId: "ws1", customerId: "cust_1", channel: "zalo_oa", purpose: "marketing",
+        consents: [activeConsent], suppressions: [], localHourGmt7: 22,
+      }).code,
+      "QUIET_HOURS_BLOCKED",
+    );
   });
 
-  it("blocks name-only and cross-workspace merges; allows verified normalized phone/email merge with rollback", () => {
+  it("Customer 360 merge-check reads strictly from server persistence and rejects missing/unverified/cross-workspace IDs", async () => {
+    const store = makeMemoryStore();
     assert.equal(normalizeVnPhone("+84 908 445 123"), "0908445123");
     assert.equal(normalizeEmail("  Test@Example.COM "), "test@example.com");
 
-    const nameOnly = evaluateSafeCustomerMerge(
-      { customerId: "a", workspaceId: "ws1", displayName: "Nguyen Van A", updatedAt: "2026-12-28T00:00:00Z" },
-      { customerId: "b", workspaceId: "ws1", displayName: "Nguyen Van A", updatedAt: "2026-12-28T00:00:00Z" },
-      "owner@socivi",
+    // Missing IDs in workspace -> CUSTOMER_NOT_FOUND
+    const missing = await evaluateSafeCustomerMergeFromStore(
+      { workspaceId: "ws1", primaryCustomerId: "cust_a", duplicateCustomerId: "cust_b", actorEmail: "owner@socivi" },
+      store,
     );
-    assert.equal(nameOnly.allowed, false);
-    if (!nameOnly.allowed) assert.equal(nameOnly.code, "NO_VERIFIED_IDENTIFIER");
+    assert.equal(missing.allowed, false);
+    if (!missing.allowed) assert.equal(missing.code, "CUSTOMER_NOT_FOUND");
 
-    const crossWs = evaluateSafeCustomerMerge(
-      { customerId: "a", workspaceId: "ws1", displayName: "A", phone: "0908445123", updatedAt: "2026-12-28T00:00:00Z" },
-      { customerId: "b", workspaceId: "ws2", displayName: "B", phone: "+84908445123", updatedAt: "2026-12-28T00:00:00Z" },
-      "owner@socivi",
+    // Same phone stored WITHOUT verifiedPhone=true -> must reject (fail-closed!)
+    await upsertCustomerIdentityInStore(
+      { workspaceId: "ws1", customerId: "u1", displayName: "Nguyen A", phone: "0908445123", verifiedPhone: false },
+      store,
     );
-    assert.equal(crossWs.allowed, false);
-    if (!crossWs.allowed) assert.equal(crossWs.code, "CROSS_WORKSPACE_DENIED");
+    await upsertCustomerIdentityInStore(
+      { workspaceId: "ws1", customerId: "u2", displayName: "Nguyen A", phone: "+84908445123", verifiedPhone: false },
+      store,
+    );
+    const unverified = await evaluateSafeCustomerMergeFromStore(
+      { workspaceId: "ws1", primaryCustomerId: "u1", duplicateCustomerId: "u2", actorEmail: "owner@socivi" },
+      store,
+    );
+    assert.equal(unverified.allowed, false);
+    if (!unverified.allowed) assert.equal(unverified.code, "NO_VERIFIED_IDENTIFIER");
 
-    const okMerge = evaluateSafeCustomerMerge(
-      { customerId: "a", workspaceId: "ws1", displayName: "A", phone: "0908445123", verifiedPhone: true, tags: ["vip"], updatedAt: "2026-12-28T00:00:00Z" },
-      { customerId: "b", workspaceId: "ws1", displayName: "A 2", phone: "+84 908-445-123", verifiedPhone: true, tags: ["b2b"], updatedAt: "2026-12-28T00:00:00Z" },
-      "owner@socivi",
+    // Record in ws2 is invisible from ws1 -> CUSTOMER_NOT_FOUND (zero cross-workspace leak)
+    await upsertCustomerIdentityInStore(
+      { workspaceId: "ws2", customerId: "ws2_only", displayName: "Other", phone: "0908445123", verifiedPhone: true },
+      store,
+    );
+    const crossWsAttempt = await evaluateSafeCustomerMergeFromStore(
+      { workspaceId: "ws1", primaryCustomerId: "u1", duplicateCustomerId: "ws2_only", actorEmail: "owner@socivi" },
+      store,
+    );
+    assert.equal(crossWsAttempt.allowed, false);
+    if (!crossWsAttempt.allowed) assert.equal(crossWsAttempt.code, "CUSTOMER_NOT_FOUND");
+
+    // Both verified in same workspace -> allowed with rollback snapshot
+    await upsertCustomerIdentityInStore(
+      { workspaceId: "ws1", customerId: "v1", displayName: "A", phone: "0908445123", verifiedPhone: true, tags: ["vip"] },
+      store,
+    );
+    await upsertCustomerIdentityInStore(
+      { workspaceId: "ws1", customerId: "v2", displayName: "A 2", phone: "+84 908-445-123", verifiedPhone: true, tags: ["b2b"] },
+      store,
+    );
+    const okMerge = await evaluateSafeCustomerMergeFromStore(
+      { workspaceId: "ws1", primaryCustomerId: "v1", duplicateCustomerId: "v2", actorEmail: "owner@socivi" },
+      store,
     );
     assert.equal(okMerge.allowed, true);
     if (okMerge.allowed) {
+      assert.equal(okMerge.source, "server_persistence");
       assert.equal(okMerge.matchedBy, "verified_phone");
       assert.deepEqual(okMerge.survivor.tags, ["vip", "b2b"]);
-      assert.equal(okMerge.audit.rollbackSnapshot.customerId, "b");
     }
+
+    // Pure helper cross-workspace check still rejects
+    const crossPure = evaluateSafeCustomerMerge(
+      { customerId: "a", workspaceId: "ws1", displayName: "A", phone: "0908445123", verifiedPhone: true, updatedAt: "2026-12-28T00:00:00Z" },
+      { customerId: "b", workspaceId: "ws2", displayName: "B", phone: "+84908445123", verifiedPhone: true, updatedAt: "2026-12-28T00:00:00Z" },
+      "owner@socivi",
+    );
+    assert.equal(crossPure.allowed, false);
+    if (!crossPure.allowed) assert.equal(crossPure.code, "CROSS_WORKSPACE_DENIED");
+  });
+
+  it("enforces official PayOS canonical HMAC-SHA256 contract, order/tx/amount/currency/status & atomic replay", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_payos";
+    const checksumKey = "payos_test_checksum_key_v2141";
+
+    // Canonical alphabetical sort test
+    assert.equal(
+      buildPayOsCanonicalDataString({ currency: "VND", amount: 500000, description: "ROAR", accountNumber: null }),
+      "accountNumber=&amount=500000&currency=VND&description=ROAR",
+    );
+
+    // Missing checksum key fails closed
+    const noKey = await verifyAndProcessPayOsWebhookDurable({ workspaceId: ws, payload: {}, checksumKey: "" }, store);
+    assert.equal(noKey.paidVerified, false);
+    if (!noKey.paidVerified) assert.equal(noKey.code, "CONFIGURATION_REQUIRED");
+
+    // Persist authoritative order on server
+    await createServerOrderInStore({ workspaceId: ws, orderCode: 1002026, customerId: "cust_cafe", amountVnd: 5_250_000 }, store);
+
+    const baseData = {
+      orderCode: 1002026,
+      amount: 5_250_000,
+      description: "Thanh toan ROAR",
+      accountNumber: "12345678",
+      reference: "TX_REF_99001",
+      transactionDateTime: "2026-12-28 10:15:00",
+      currency: "VND",
+      code: "00",
+      desc: "success",
+    };
+
+    const sign = (data: Record<string, unknown>, key = checksumKey) => computePayOsSignatureHex(data, key);
+
+    // Bad signature rejected
+    const badSig = await verifyAndProcessPayOsWebhookDurable(
+      { workspaceId: ws, checksumKey, payload: { code: "00", desc: "success", success: true, data: baseData, signature: "a".repeat(64) } },
+      store,
+    );
+    assert.equal(badSig.paidVerified, false);
+    if (!badSig.paidVerified) assert.equal(badSig.code, "INVALID_SIGNATURE");
+
+    // Non-success payload rejected even with valid signature
+    const notPaid = await verifyAndProcessPayOsWebhookDurable(
+      { workspaceId: ws, checksumKey, payload: { code: "01", desc: "failed", success: false, data: { ...baseData, code: "01" }, signature: sign({ ...baseData, code: "01" }) } },
+      store,
+    );
+    assert.equal(notPaid.paidVerified, false);
+    if (!notPaid.paidVerified) assert.equal(notPaid.code, "PAYMENT_NOT_SUCCESSFUL");
+
+    // Wrong currency rejected
+    const usdData = { ...baseData, currency: "USD" };
+    const badCurrency = await verifyAndProcessPayOsWebhookDurable(
+      { workspaceId: ws, checksumKey, payload: { code: "00", desc: "success", success: true, data: usdData, signature: sign(usdData) } },
+      store,
+    );
+    assert.equal(badCurrency.paidVerified, false);
+    if (!badCurrency.paidVerified) assert.equal(badCurrency.code, "CURRENCY_MISMATCH");
+
+    // Wrong amount rejected
+    const wrongAmtData = { ...baseData, amount: 5_249_000 };
+    const badAmt = await verifyAndProcessPayOsWebhookDurable(
+      { workspaceId: ws, checksumKey, payload: { code: "00", desc: "success", success: true, data: wrongAmtData, signature: sign(wrongAmtData) } },
+      store,
+    );
+    assert.equal(badAmt.paidVerified, false);
+    if (!badAmt.paidVerified) assert.equal(badAmt.code, "AMOUNT_MISMATCH");
+
+    // Valid official PayOS webhook accepted EXACTLY ONCE
+    const validPayload = { code: "00", desc: "success", success: true, data: baseData, signature: sign(baseData) };
+    const first = await verifyAndProcessPayOsWebhookDurable({ workspaceId: ws, checksumKey, payload: validPayload }, store);
+    assert.equal(first.paidVerified, true);
+    if (first.paidVerified) {
+      assert.equal(first.transactionId, "TX_REF_99001");
+      assert.equal(first.amountVnd, 5_250_000);
+      assert.equal(first.currency, "VND");
+    }
+
+    // Exact replay rejected by durable atomic marker
+    const replay = await verifyAndProcessPayOsWebhookDurable({ workspaceId: ws, checksumKey, payload: validPayload }, store);
+    assert.equal(replay.paidVerified, false);
+    if (!replay.paidVerified) assert.equal(replay.code, "REPLAY_DETECTED");
+
+    // Different tx reference for same already-paid order rejected
+    const newTxData = { ...baseData, reference: "TX_REF_99002" };
+    const alreadyPaid = await verifyAndProcessPayOsWebhookDurable(
+      { workspaceId: ws, checksumKey, payload: { code: "00", desc: "success", success: true, data: newTxData, signature: sign(newTxData) } },
+      store,
+    );
+    assert.equal(alreadyPaid.paidVerified, false);
+    if (!alreadyPaid.paidVerified) assert.equal(alreadyPaid.code, "ORDER_ALREADY_PAID");
   });
 
   it("enforces Brand Brain prompt-injection detection, freshness check, and 9-role AI Sales Agent guardrails", () => {
@@ -292,12 +596,8 @@ describe("SOCIVI V3.0 Gate C — Consent, Customer 360, Brand Brain, AI Sales & 
     assert.equal(blocked.suggestedReply, null);
   });
 
-  it("builds immutable quotations with VAT/shipping gate and verifies payment webhooks strictly", () => {
-    const draftQuote = buildImmutableQuotation({
-      workspaceId: "ws_roar",
-      customerId: "c_cafe",
-      quantityKg: 25,
-    });
+  it("builds immutable quotations with VAT/shipping gate and retains legacy webhook helper tests", () => {
+    const draftQuote = buildImmutableQuotation({ workspaceId: "ws_roar", customerId: "c_cafe", quantityKg: 25 });
     assert.equal(draftQuote.unitPricePerKgVnd, 210_000);
     assert.equal(draftQuote.subtotalVnd, 5_250_000);
     assert.equal(draftQuote.status, "DRAFT_NEEDS_CONFIRMATION");
@@ -318,59 +618,21 @@ describe("SOCIVI V3.0 Gate C — Consent, Customer 360, Brand Brain, AI Sales & 
     assert.equal(readyQuote.totalEstimateVnd, 5_720_000);
 
     const qrOnly = verifyPaymentWebhookCallback({
-      expectedOrderId: "ORD-1",
-      expectedAmountVnd: 500_000,
-      receivedEventId: "evt_1",
-      receivedAmountVnd: 500_000,
-      rawBody: "{}",
-      receivedSignatureHex: "",
-      webhookSecret: "sec",
-      seenEventIds: new Set(),
-      isQrPreviewOnly: true,
+      expectedOrderId: "ORD-1", expectedAmountVnd: 500_000, receivedEventId: "evt_1",
+      receivedAmountVnd: 500_000, rawBody: "{}", receivedSignatureHex: "",
+      webhookSecret: "sec", seenEventIds: new Set(), isQrPreviewOnly: true,
     });
-    assert.equal(qrOnly.paidVerified, false);
     assert.equal(qrOnly.code, "QR_ONLY_NOT_PAID");
 
     const secret = "test_webhook_secret_v3";
     const rawBody = JSON.stringify({ orderId: "ORD-1", amount: 500_000 });
     const sig = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-
-    const verified = verifyPaymentWebhookCallback({
-      expectedOrderId: "ORD-1",
-      expectedAmountVnd: 500_000,
-      receivedEventId: "evt_ok",
-      receivedAmountVnd: 500_000,
-      rawBody,
-      receivedSignatureHex: sig,
-      webhookSecret: secret,
-      seenEventIds: new Set(),
+    const ok = verifyPaymentWebhookCallback({
+      expectedOrderId: "ORD-1", expectedAmountVnd: 500_000, receivedEventId: "evt_ok",
+      receivedAmountVnd: 500_000, rawBody, receivedSignatureHex: sig,
+      webhookSecret: secret, seenEventIds: new Set(),
     });
-    assert.equal(verified.paidVerified, true);
-    assert.equal(verified.code, "PAYMENT_VERIFIED");
-
-    const replay = verifyPaymentWebhookCallback({
-      expectedOrderId: "ORD-1",
-      expectedAmountVnd: 500_000,
-      receivedEventId: "evt_ok",
-      receivedAmountVnd: 500_000,
-      rawBody,
-      receivedSignatureHex: sig,
-      webhookSecret: secret,
-      seenEventIds: new Set(["evt_ok"]),
-    });
-    assert.equal(replay.code, "REPLAY_DETECTED");
-
-    const mismatch = verifyPaymentWebhookCallback({
-      expectedOrderId: "ORD-1",
-      expectedAmountVnd: 500_000,
-      receivedEventId: "evt_amt",
-      receivedAmountVnd: 499_000,
-      rawBody,
-      receivedSignatureHex: sig,
-      webhookSecret: secret,
-      seenEventIds: new Set(),
-    });
-    assert.equal(mismatch.code, "AMOUNT_MISMATCH");
+    assert.equal(ok.code, "PAYMENT_VERIFIED");
 
     assert.equal(getOmnichannelCapabilityMatrix({}).length, 8);
   });

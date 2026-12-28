@@ -8,3 +8,13 @@ coverage/
 !.env.example
 
 /server-runtime.mjs
+
+# V2.14.1 Data Hygiene — prevent runtime state, audit logs, customer data & temp builds from being committed
+# NOTE: Existing files on disk are NOT deleted; synthetic fixtures live under server/fixtures/ or tests/.
+data/socialflow-platform.json
+data/socialflow-runtime.json
+data/socivi-v24-ops.json
+data/socivi-v29-db/
+dev-dist/
+# User-uploaded AI Studio prompt attachments (review before committing; see docs/DATA_HYGIENE_AND_SETUP.md)
+# public/assets/aistudio/

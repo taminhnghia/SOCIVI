@@ -182,6 +182,43 @@ interface CzRoarSummary {
   };
 }
 
+interface CzRegistryResponse {
+  ok: boolean;
+  totalPages: number;
+  customerZeroPilotPageId: string;
+  protectedPublishedCodes: string[];
+  manualHoldCodes: string[];
+  autoLivePublish: boolean;
+  channels: Array<{
+    channelKey: string;
+    canonicalPageId: string;
+    displayName: string;
+    isCustomerZeroPilot: boolean;
+  }>;
+}
+
+interface CzV3CapabilitiesResponse {
+  ok: boolean;
+  version: string;
+  payosWebhookConfigured?: boolean;
+  billingEnabled: boolean;
+  autoLivePublish: boolean;
+  channels: Array<{
+    channelId: string;
+    displayName: string;
+    publishing: string;
+    inboundInbox: string;
+    outboundFollowup: string;
+    consentTracking: string;
+  }>;
+}
+
+interface CzReadyResponse {
+  status?: string;
+  ready?: boolean;
+  checks?: Record<string, { status?: string; detail?: string }>;
+}
+
 function makeRequestNonce(): string {
   return `cz_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -206,6 +243,9 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const [googleOAuth, setGoogleOAuth] = useState<CzGoogleOAuthStatus | null>(null);
   const [mediaStatus, setMediaStatus] = useState<CzMediaAdaptersStatus | null>(null);
   const [roarSummary, setRoarSummary] = useState<CzRoarSummary | null>(null);
+  const [registry, setRegistry] = useState<CzRegistryResponse | null>(null);
+  const [v3Caps, setV3Caps] = useState<CzV3CapabilitiesResponse | null>(null);
+  const [readyProbe, setReadyProbe] = useState<CzReadyResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -243,7 +283,8 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     setLoading(true);
     try {
       const headers = authHeaders();
-      const [ovRes, plRes, mtRes, wfRes, drRes, gRes, maRes, rsRes] = await Promise.allSettled([
+      const wsId = encodeURIComponent(workspaceNamespace || "roar-coffee-pilot");
+      const [ovRes, plRes, mtRes, wfRes, drRes, gRes, maRes, rsRes, regRes, capsRes, rdyRes] = await Promise.allSettled([
         fetch("/api/socivi/customer-zero/overview", { headers }),
         fetch("/api/socivi/customer-zero/platforms", { headers }),
         fetch("/api/socivi/customer-zero/metrics", { headers }),
@@ -252,6 +293,9 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
         fetch("/api/socivi/customer-zero/google/oauth/status", { headers }),
         fetch("/api/socivi/customer-zero/media/adapters", { headers }),
         fetch("/api/socivi/customer-zero/roar/summary", { headers }),
+        fetch("/api/socivi/customer-zero/registry/channels", { headers }),
+        fetch("/api/socivi/v3/capabilities", { headers }),
+        fetch(`/api/ready?workspaceId=${wsId}`, { headers }),
       ]);
       if (ovRes.status === "fulfilled" && ovRes.value.ok) {
         const data = (await ovRes.value.json()) as CzOverview;
@@ -290,6 +334,17 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
       }
       if (rsRes.status === "fulfilled" && rsRes.value.ok) {
         setRoarSummary((await rsRes.value.json()) as CzRoarSummary);
+      }
+      if (regRes.status === "fulfilled" && regRes.value.ok) {
+        setRegistry((await regRes.value.json()) as CzRegistryResponse);
+      }
+      if (capsRes.status === "fulfilled" && capsRes.value.ok) {
+        setV3Caps((await capsRes.value.json()) as CzV3CapabilitiesResponse);
+      }
+      if (rdyRes.status === "fulfilled") {
+        // /api/ready intentionally returns 503 when checks are CONFIGURATION_REQUIRED
+        const data = (await rdyRes.value.json().catch(() => null)) as CzReadyResponse | null;
+        if (data) setReadyProbe(data);
       }
     } finally {
       setLoading(false);
@@ -827,6 +882,98 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                     <span>{lang === "vi" ? "Trùng/xuyên tenant" : "Dup/cross-tenant"}: {metrics?.duplicateOrCrossTenantIncidents ?? 0}</span>
                     <span>{lang === "vi" ? "Mẫu ghi nhận" : "Recorded events"}: {metrics?.sampleCount ?? 0}</span>
                   </div>
+                </div>
+              </div>
+
+              {/* V2.14.1 Live Readiness, 16-Page Registry & 8-Channel Capability APIs */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-semibold text-[var(--v2-ink)]">
+                      {lang === "vi" ? "Trạng thái sẵn sàng thực tế (/api/ready)" : "Live Readiness Probe (/api/ready)"}
+                    </div>
+                    <V2StatusText
+                      label={readyProbe?.ready ? "READY" : readyProbe?.status || "CONFIGURATION_REQUIRED"}
+                      tone={readyProbe?.ready ? "success" : "warning"}
+                    />
+                  </div>
+                  {readyProbe?.checks ? (
+                    <div className="divide-y v2-hairline">
+                      {Object.entries(readyProbe.checks).map(([key, chk]) => {
+                        const st = String(chk?.status || "CONFIGURATION_REQUIRED");
+                        return (
+                          <div key={key} className="flex items-center justify-between py-1 gap-2 text-[11px]">
+                            <span className="font-mono text-[var(--v2-ink-muted)]">{key}</span>
+                            <V2StatusText
+                              label={st}
+                              tone={st === "VERIFIED_LIVE" || st === "READY" ? "success" : st === "CONFIGURED" ? "accent" : "warning"}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[var(--v2-ink-subtle)]">
+                      {lang === "vi"
+                        ? "Chưa tải được dữ liệu kiểm tra sẵn sàng (cần phiên xác thực hợp lệ)."
+                        : "Readiness details unavailable (valid session required)."}
+                    </div>
+                  )}
+                  {registry && (
+                    <div className="border-t v2-hairline pt-2 space-y-1 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="text-[var(--v2-ink-muted)]">
+                          {lang === "vi" ? "Registry kênh chuẩn (tất cả tắt mặc định)" : "Canonical channel registry (all disabled)"}
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums">{registry.totalPages} Pages</span>
+                      </div>
+                      <div className="flex justify-between font-mono text-[var(--v2-ink-subtle)]">
+                        <span>P11 Pilot: {registry.customerZeroPilotPageId}</span>
+                        <span>Hold: {registry.manualHoldCodes.join(", ")}</span>
+                      </div>
+                      <div className="font-mono text-[var(--v2-ink-subtle)]">
+                        {lang === "vi" ? "Khóa lịch sử" : "Protected"}: {registry.protectedPublishedCodes.join(", ")}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-semibold text-[var(--v2-ink)]">
+                      {lang === "vi" ? "Năng lực 8 kênh V3 (từ server)" : "V3 8-Channel Capability Matrix (server)"}
+                    </div>
+                    <V2StatusText
+                      label={v3Caps?.payosWebhookConfigured ? "PAYOS: CONFIGURED" : "PAYOS: CONFIGURATION_REQUIRED"}
+                      tone={v3Caps?.payosWebhookConfigured ? "accent" : "warning"}
+                    />
+                  </div>
+                  {v3Caps?.channels ? (
+                    <div className="divide-y v2-hairline">
+                      {v3Caps.channels.map((ch) => {
+                        const bestState = [ch.publishing, ch.inboundInbox, ch.outboundFollowup].includes("VERIFIED_LIVE")
+                          ? "VERIFIED_LIVE"
+                          : [ch.publishing, ch.inboundInbox, ch.outboundFollowup].includes("CONFIGURED")
+                            ? "CONFIGURED"
+                            : "CONFIGURATION_REQUIRED";
+                        return (
+                          <div key={ch.channelId} className="flex items-center justify-between py-1 gap-2 text-[11px]">
+                            <span className="text-[var(--v2-ink)]">{ch.displayName}</span>
+                            <V2StatusText
+                              label={bestState}
+                              tone={bestState === "VERIFIED_LIVE" ? "success" : bestState === "CONFIGURED" ? "accent" : "warning"}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[var(--v2-ink-subtle)]">
+                      {lang === "vi"
+                        ? "Chưa tải được ma trận năng lực V3."
+                        : "V3 capability matrix unavailable."}
+                    </div>
+                  )}
                 </div>
               </div>
 

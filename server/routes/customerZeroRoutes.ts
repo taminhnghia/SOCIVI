@@ -90,9 +90,12 @@ import {
   ROAR_P11_MASTER_SHEET_ID,
   RWA_QUEUE_COLUMNS_A_TO_V,
   buildReconciliationDecision,
+  executeRwaSchedulerTick,
   lookupRoarV25TierByKg,
   parseRwaQueueRowArray,
+  recordProviderReadbackAndEnqueueWriteback,
   validateRwaQueueRow,
+  verifyRwaDriveMediaPack,
   type RwaQueueRow,
 } from "../services/customerZeroPilotWorker";
 
@@ -1177,6 +1180,38 @@ customerZeroRouter.get("/registry/channels", (req, res) => {
   });
 });
 
+function normalizeRwaRowInput(body: { rowArray?: unknown[]; row?: Partial<RwaQueueRow>; rowNumber?: number }): RwaQueueRow {
+  if (Array.isArray(body.rowArray)) {
+    return parseRwaQueueRowArray(body.rowArray, body.rowNumber);
+  }
+  const r = body.row ?? {};
+  return {
+    rowNumber: body.rowNumber,
+    post_code: String(r.post_code ?? "").trim().toUpperCase(),
+    page_name: String(r.page_name ?? "").trim(),
+    canonical_page_id: String(r.canonical_page_id ?? "").trim(),
+    format: String(r.format ?? "").trim(),
+    scheduled_at_iso: String(r.scheduled_at_iso ?? "").trim(),
+    timezone: String(r.timezone ?? "Asia/Ho_Chi_Minh").trim(),
+    caption_vi_en: String(r.caption_vi_en ?? "").trim(),
+    media_url_01: String(r.media_url_01 ?? "").trim(),
+    media_url_02: String(r.media_url_02 ?? "").trim(),
+    media_url_03: String(r.media_url_03 ?? "").trim(),
+    drive_file_id_01: String(r.drive_file_id_01 ?? "").trim(),
+    drive_file_id_02: String(r.drive_file_id_02 ?? "").trim(),
+    drive_file_id_03: String(r.drive_file_id_03 ?? "").trim(),
+    drive_folder_id: String(r.drive_folder_id ?? "").trim(),
+    approval_status: String(r.approval_status ?? "").trim().toUpperCase(),
+    qc_status: String(r.qc_status ?? "").trim().toUpperCase(),
+    auto_dispatch_enabled: r.auto_dispatch_enabled === true,
+    publish_status: String(r.publish_status ?? "").trim().toUpperCase(),
+    provider_post_id: String(r.provider_post_id ?? "").trim(),
+    permalink: String(r.permalink ?? "").trim(),
+    last_verified_at: String(r.last_verified_at ?? "").trim(),
+    notes: String(r.notes ?? "").trim(),
+  };
+}
+
 customerZeroRouter.post("/rwa/validate-row", async (req, res) => {
   const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
   if (!auth) return;
@@ -1187,41 +1222,17 @@ customerZeroRouter.post("/rwa/validate-row", async (req, res) => {
     expectedCanonicalPageId?: string;
     alreadyPublishedCodes?: string[];
     previousPayloadSha256?: string | null;
+    binarySha256List?: string[];
     visualOrderVerified?: boolean;
   };
-  const parsedRow: RwaQueueRow = Array.isArray(body.rowArray)
-    ? parseRwaQueueRowArray(body.rowArray, body.rowNumber)
-    : {
-        rowNumber: body.rowNumber,
-        post_code: String(body.row?.post_code ?? "").trim().toUpperCase(),
-        channel_key: String(body.row?.channel_key ?? "").trim().toUpperCase(),
-        canonical_page_id: String(body.row?.canonical_page_id ?? "").trim(),
-        content_title: String(body.row?.content_title ?? "").trim(),
-        caption_vi: String(body.row?.caption_vi ?? "").trim(),
-        caption_en: String(body.row?.caption_en ?? "").trim(),
-        hashtags: String(body.row?.hashtags ?? "").trim(),
-        media_folder_id: String(body.row?.media_folder_id ?? "").trim(),
-        media_file_01: String(body.row?.media_file_01 ?? "").trim(),
-        media_file_02: String(body.row?.media_file_02 ?? "").trim(),
-        media_file_03: String(body.row?.media_file_03 ?? "").trim(),
-        media_aspect_spec: String(body.row?.media_aspect_spec ?? "4:5 -> 1:1 -> 1:1").trim(),
-        scheduled_date_local: String(body.row?.scheduled_date_local ?? "").trim(),
-        scheduled_time_local: String(body.row?.scheduled_time_local ?? "").trim(),
-        approval_status: String(body.row?.approval_status ?? "").trim().toUpperCase(),
-        qc_status: String(body.row?.qc_status ?? "").trim().toUpperCase(),
-        auto_dispatch_enabled: body.row?.auto_dispatch_enabled === true,
-        publish_status: String(body.row?.publish_status ?? "").trim().toUpperCase(),
-        provider_post_id: String(body.row?.provider_post_id ?? "").trim(),
-        payload_sha256: String(body.row?.payload_sha256 ?? "").trim().toLowerCase(),
-        sheet_writeback_status: String(body.row?.sheet_writeback_status ?? "").trim().toUpperCase(),
-        error_notes: String(body.row?.error_notes ?? "").trim(),
-      };
+  const parsedRow = normalizeRwaRowInput(body);
   const result = validateRwaQueueRow({
     workspaceId: auth.workspaceId,
     row: parsedRow,
     expectedCanonicalPageId: body.expectedCanonicalPageId ?? ROAR_CUSTOMER_ZERO_PAGE_ID,
     alreadyPublishedCodes: new Set((body.alreadyPublishedCodes ?? []).map((c) => String(c).toUpperCase())),
     previousPayloadSha256: body.previousPayloadSha256,
+    binarySha256List: Array.isArray(body.binarySha256List) ? body.binarySha256List.map(String) : undefined,
     visualOrderVerified: body.visualOrderVerified === true,
   });
   await recordCustomerZeroAudit(auth.workspaceId, {
@@ -1232,7 +1243,7 @@ customerZeroRouter.post("/rwa/validate-row", async (req, res) => {
     outcome: result.allowedForDispatch ? "allowed" : "denied",
     correlationId: getCorrId(res),
     targetId: parsedRow.post_code || "unknown",
-    summary: `Validated RWA A:V row ${parsedRow.post_code || "MISSING"} (code=${result.code}, nextState=${result.nextState}).`,
+    summary: `Validated real P11 A:V row ${parsedRow.post_code || "MISSING"} (code=${result.code}, nextState=${result.nextState}).`,
   });
   res.json({
     ok: true,
@@ -1243,6 +1254,120 @@ customerZeroRouter.post("/rwa/validate-row", async (req, res) => {
   });
 });
 
+customerZeroRouter.post("/rwa/verify-drive-media", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  const body = (req.body ?? {}) as {
+    rowArray?: unknown[];
+    row?: Partial<RwaQueueRow>;
+    rowNumber?: number;
+  };
+  const parsedRow = normalizeRwaRowInput(body);
+  const accessToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
+  if (!accessToken) {
+    res.status(503).json({
+      ok: false,
+      code: "CONFIGURATION_REQUIRED",
+      error: "Google Workspace OAuth token is not connected for this workspace.",
+    });
+    return;
+  }
+  const verified = await verifyRwaDriveMediaPack({ row: parsedRow, accessToken });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "rwa.verify_drive_media",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: verified.ok ? "allowed" : "error",
+    correlationId: getCorrId(res),
+    targetId: parsedRow.post_code || "unknown",
+    summary: verified.ok
+      ? `Verified 3 private Drive media binaries for ${parsedRow.post_code} (packHash=${verified.packHash.slice(0, 12)}).`
+      : `Drive media verification failed for ${parsedRow.post_code}: ${verified.code}.`,
+  });
+  res.status(verified.ok ? 200 : 422).json(verified);
+});
+
+customerZeroRouter.post("/rwa/scheduler-tick", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "rwa_scheduler_tick")) return;
+  const body = (req.body ?? {}) as {
+    rows?: Array<Partial<RwaQueueRow> | unknown[]>;
+    dryRun?: boolean;
+    livePublishAuthorized?: boolean;
+  };
+  const rawRows = Array.isArray(body.rows) ? body.rows : [];
+  const parsedRows = rawRows.map((entry, idx) =>
+    Array.isArray(entry)
+      ? parseRwaQueueRowArray(entry, idx + 2)
+      : normalizeRwaRowInput({ row: entry, rowNumber: entry.rowNumber ?? idx + 2 }),
+  );
+  const driveAccessToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
+  const tick = await executeRwaSchedulerTick({
+    workspaceId: auth.workspaceId,
+    rows: parsedRows,
+    driveAccessToken,
+    // Always default to dry-run unless BOTH env var AND explicit authorization are true
+    dryRun: body.dryRun !== false,
+    livePublishAuthorized: body.livePublishAuthorized === true,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: tick.dryRun ? "rwa.scheduler_tick.dry_run" : "rwa.scheduler_tick.claim",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: "allowed",
+    correlationId: getCorrId(res),
+    summary: `RWA scheduler tick (dryRun=${tick.dryRun}, processed=${tick.processed}, held=${tick.held}, duplicatesBlocked=${tick.duplicatesBlocked}).`,
+  });
+  res.json(tick);
+});
+
+customerZeroRouter.post("/rwa/readback-record", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "rwa_readback_record")) return;
+  const body = (req.body ?? {}) as {
+    contentCode?: string;
+    canonicalPageId?: string;
+    sheetId?: string;
+    providerPostId?: string | null;
+    permalink?: string | null;
+    visualOrderConfirmed?: boolean;
+    notes?: string;
+  };
+  const contentCode = String(body.contentCode ?? "").trim().toUpperCase();
+  if (!contentCode) {
+    res.status(400).json({ ok: false, error: "contentCode is required." });
+    return;
+  }
+  const canonicalPageId = String(body.canonicalPageId ?? ROAR_CUSTOMER_ZERO_PAGE_ID).trim();
+  const accessToken = await getStoredGoogleAccessToken({ workspaceId: auth.workspaceId });
+  const result = await recordProviderReadbackAndEnqueueWriteback({
+    workspaceId: auth.workspaceId,
+    contentCode,
+    canonicalPageId,
+    sheetId: typeof body.sheetId === "string" && body.sheetId.trim() ? body.sheetId.trim() : undefined,
+    providerPostId: typeof body.providerPostId === "string" && body.providerPostId.trim() ? body.providerPostId.trim() : null,
+    permalink: typeof body.permalink === "string" ? body.permalink.trim() : null,
+    visualOrderConfirmed: body.visualOrderConfirmed === true,
+    notes: typeof body.notes === "string" ? body.notes.trim() : undefined,
+    accessToken: accessToken ?? undefined,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "rwa.readback_record",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: "allowed",
+    correlationId: getCorrId(res),
+    targetId: contentCode,
+    summary: `Recorded readback for ${contentCode} (state=${result.decision.nextState}, sheetSynced=${result.sheetUpdatedLive}, task=${result.writebackTaskId ?? "none"}).`,
+  });
+  res.json(result);
+});
+
 customerZeroRouter.post("/rwa/reconcile-check", async (req, res) => {
   const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
   if (!auth) return;
@@ -1250,12 +1375,14 @@ customerZeroRouter.post("/rwa/reconcile-check", async (req, res) => {
     contentCode?: string;
     providerReadbackFound?: boolean;
     providerPostId?: string | null;
+    permalink?: string | null;
     visualOrderConfirmed?: boolean;
   };
   const decision = buildReconciliationDecision({
     contentCode: String(body.contentCode ?? "").trim().toUpperCase() || "UNKNOWN",
     providerReadbackFound: body.providerReadbackFound === true,
     providerPostId: typeof body.providerPostId === "string" ? body.providerPostId : null,
+    permalink: typeof body.permalink === "string" ? body.permalink : null,
     visualOrderConfirmed: body.visualOrderConfirmed === true,
   });
   res.json({ ok: true, decision });
