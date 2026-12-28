@@ -46,6 +46,8 @@ export function B2BCafeProfitCalculatorView({
   const [sellingPricePerCup, setSellingPricePerCup] = useState<number>(38000);
   const [cupsPerDay, setCupsPerDay] = useState<number>(120);
   const [monthlyFixedCostVnd, setMonthlyFixedCostVnd] = useState<number>(28000000);
+  const [useRoarV25TierPricing, setUseRoarV25TierPricing] = useState<boolean>(true);
+  const [marketingConsent, setMarketingConsent] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const selectedProduct = useMemo(
@@ -59,11 +61,33 @@ export function B2BCafeProfitCalculatorView({
     const monthlyKg = monthlyGrams / 1000;
     const monthlyPacks = Math.ceil(monthlyGrams / unitGrams);
 
-    // Automatic ROAR B2B wholesale tier discount
+    // ROAR Master V2.5 reference tiers (RC-RBN-ROS18-*)
+    const roarTierPricePerKg =
+      monthlyKg >= 100
+        ? 180000
+        : monthlyKg >= 50
+          ? 195000
+          : monthlyKg >= 20
+            ? 210000
+            : monthlyKg >= 5
+              ? 225000
+              : 240000;
+    const roarTierLabel =
+      monthlyKg >= 100
+        ? "100+ kg"
+        : monthlyKg >= 50
+          ? "50–99 kg"
+          : monthlyKg >= 20
+            ? "20–49 kg"
+            : monthlyKg >= 5
+              ? "5–19 kg"
+              : "1–4 kg";
+
     const tierDiscountRate = monthlyKg >= 40 ? 0.1 : monthlyKg >= 20 ? 0.05 : 0;
     const basePackPrice = selectedProduct?.wholesalePriceVnd || 175000;
     const discountedPackPrice = Math.round(basePackPrice * (1 - tierDiscountRate));
-    const pricePerKg = Math.round((discountedPackPrice / unitGrams) * 1000);
+    const catalogPricePerKg = Math.round((discountedPackPrice / unitGrams) * 1000);
+    const pricePerKg = useRoarV25TierPricing ? roarTierPricePerKg : catalogPricePerKg;
 
     const coffeeCostPerCup = Math.round((pricePerKg / 1000) * gramsPerCup);
     const totalCogsPerCup = coffeeCostPerCup + extraCostPerCup;
@@ -75,10 +99,10 @@ export function B2BCafeProfitCalculatorView({
     const monthlyCogs = totalCogsPerCup * cupsPerDay * 30;
     const monthlyGrossProfit = monthlyRevenue - monthlyCogs;
     const monthlyNetProfit = monthlyGrossProfit - monthlyFixedCostVnd;
+    const netMarginPct =
+      monthlyRevenue > 0 ? Math.round((monthlyNetProfit / monthlyRevenue) * 100) : 0;
 
-    const retailEquivalentCost = Math.round(
-      ((selectedProduct?.retailPriceVnd || 245000) / unitGrams) * monthlyGrams,
-    );
+    const retailEquivalentCost = Math.round(240000 * monthlyKg);
     const actualWholesaleBeanCost = Math.round((pricePerKg / 1000) * monthlyGrams);
     const monthlyRoarSavings = Math.max(0, retailEquivalentCost - actualWholesaleBeanCost);
     const breakEvenCupsPerDay =
@@ -87,12 +111,14 @@ export function B2BCafeProfitCalculatorView({
     return {
       monthlyKg,
       monthlyPacks,
-      tierDiscountRate,
+      roarTierLabel,
+      tierDiscountRate: useRoarV25TierPricing ? (240000 - roarTierPricePerKg) / 240000 : tierDiscountRate,
       pricePerKg,
       coffeeCostPerCup,
       totalCogsPerCup,
       grossProfitPerCup,
       grossMarginPct,
+      netMarginPct,
       monthlyRevenue,
       monthlyGrossProfit,
       monthlyNetProfit,
@@ -101,6 +127,7 @@ export function B2BCafeProfitCalculatorView({
     };
   }, [
     selectedProduct,
+    useRoarV25TierPricing,
     gramsPerCup,
     extraCostPerCup,
     sellingPricePerCup,
@@ -393,21 +420,53 @@ export function B2BCafeProfitCalculatorView({
                   {formatVnd(metrics.monthlyRevenue)}
                 </span>
               </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-600">Biên lợi nhuận gộp / Biên ròng (ước tính)</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {metrics.grossMarginPct}% / {metrics.netMarginPct}%
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-600">Chế độ bảng giá áp dụng</span>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-blue-700">
+                  <input
+                    type="checkbox"
+                    checked={useRoarV25TierPricing}
+                    onChange={(e) => setUseRoarV25TierPricing(e.target.checked)}
+                  />
+                  <span>ROAR Master V2.5 ({metrics.roarTierLabel})</span>
+                </label>
+              </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-600">Tiết kiệm so với mua lẻ mỗi tháng</span>
+                <span className="text-slate-600">Chênh lệch so với mức lẻ 240.000đ/kg</span>
                 <span className="font-mono font-bold text-emerald-700">
                   +{formatVnd(metrics.monthlyRoarSavings)}
                 </span>
               </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 leading-relaxed">
+                Giá tham khảo Master V2.5 (RC-RBN-ROS18-*: 1kg 240k · 5–19kg 225k · 20–49kg 210k · 50–99kg 195k · 100kg+ 180k). Chưa xác nhận VAT, phí vận chuyển và tồn kho thực tế — vui lòng yêu cầu báo giá chính thức trước khi đặt hàng.
+              </div>
+              <label className="flex items-start gap-2 text-[11px] text-slate-600 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={marketingConsent}
+                  onChange={(e) => setMarketingConsent(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Tôi đồng ý để ROAR Coffee / SOCIVI liên hệ gửi báo giá mẫu thử theo thông tin tự nguyện (có thể hủy nhận tin bất kỳ lúc nào).
+                </span>
+              </label>
 
-              <div className="pt-3 flex flex-wrap gap-2">
+              <div className="pt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={!marketingConsent}
                   onClick={() => onOrderSku(selectedSku)}
-                  className="flex-1 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-amber-900 hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1.5"
+                  className="flex-1 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-amber-900 hover:bg-amber-950 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl inline-flex items-center justify-center gap-1.5"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  <span>Đặt mẫu test 500g ngay</span>
+                  <span>Yêu cầu báo giá & mẫu test</span>
                 </button>
                 <button
                   type="button"
@@ -415,7 +474,7 @@ export function B2BCafeProfitCalculatorView({
                   className="min-h-[42px] px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl inline-flex items-center justify-center gap-1.5"
                 >
                   <FileDown className="w-4 h-4" />
-                  <span>Xuất PDF chốt sỉ</span>
+                  <span>Xuất PDF tham khảo</span>
                 </button>
               </div>
             </div>

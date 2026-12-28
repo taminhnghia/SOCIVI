@@ -80,6 +80,21 @@ import {
 } from "../services/mediaStorageAdapters";
 import { rollbackV29SyncBatch, syncV29MasterDataWithRollback } from "../services/sociviV29EnterpriseService";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
+import {
+  CANONICAL_CHANNEL_REGISTRY,
+  ROAR_CUSTOMER_ZERO_PAGE_ID,
+  ROAR_HISTORY_PROTECTED_CODES,
+  ROAR_MANUAL_HOLD_CODES,
+  ROAR_MASTER_V25_PRICING_TIERS,
+  ROAR_P11_DRIVE_FOLDER_ID,
+  ROAR_P11_MASTER_SHEET_ID,
+  RWA_QUEUE_COLUMNS_A_TO_V,
+  buildReconciliationDecision,
+  lookupRoarV25TierByKg,
+  parseRwaQueueRowArray,
+  validateRwaQueueRow,
+  type RwaQueueRow,
+} from "../services/customerZeroPilotWorker";
 
 export const customerZeroRouter = express.Router();
 
@@ -1141,6 +1156,124 @@ customerZeroRouter.post("/roar/batch", async (req, res) => {
         ? 500
         : 409;
   res.status(statusCode).json(result);
+});
+
+// ─── 17. V3.0 Gate B — 16-Page Canonical Registry, P11 A:V Validator & V2.5 Tiers ───
+customerZeroRouter.get("/registry/channels", (req, res) => {
+  const ws = resolveReadWs(req, res);
+  if (!ws) return;
+  res.json({
+    ok: true,
+    workspaceId: ws,
+    autoConnectEnabled: false,
+    autoLivePublish: false,
+    totalPages: CANONICAL_CHANNEL_REGISTRY.length,
+    customerZeroPilotPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+    sheetId: ROAR_P11_MASTER_SHEET_ID,
+    driveFolderId: ROAR_P11_DRIVE_FOLDER_ID,
+    protectedPublishedCodes: ROAR_HISTORY_PROTECTED_CODES,
+    manualHoldCodes: ROAR_MANUAL_HOLD_CODES,
+    channels: CANONICAL_CHANNEL_REGISTRY,
+  });
+});
+
+customerZeroRouter.post("/rwa/validate-row", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  const body = (req.body ?? {}) as {
+    rowArray?: unknown[];
+    row?: Partial<RwaQueueRow>;
+    rowNumber?: number;
+    expectedCanonicalPageId?: string;
+    alreadyPublishedCodes?: string[];
+    previousPayloadSha256?: string | null;
+    visualOrderVerified?: boolean;
+  };
+  const parsedRow: RwaQueueRow = Array.isArray(body.rowArray)
+    ? parseRwaQueueRowArray(body.rowArray, body.rowNumber)
+    : {
+        rowNumber: body.rowNumber,
+        post_code: String(body.row?.post_code ?? "").trim().toUpperCase(),
+        channel_key: String(body.row?.channel_key ?? "").trim().toUpperCase(),
+        canonical_page_id: String(body.row?.canonical_page_id ?? "").trim(),
+        content_title: String(body.row?.content_title ?? "").trim(),
+        caption_vi: String(body.row?.caption_vi ?? "").trim(),
+        caption_en: String(body.row?.caption_en ?? "").trim(),
+        hashtags: String(body.row?.hashtags ?? "").trim(),
+        media_folder_id: String(body.row?.media_folder_id ?? "").trim(),
+        media_file_01: String(body.row?.media_file_01 ?? "").trim(),
+        media_file_02: String(body.row?.media_file_02 ?? "").trim(),
+        media_file_03: String(body.row?.media_file_03 ?? "").trim(),
+        media_aspect_spec: String(body.row?.media_aspect_spec ?? "4:5 -> 1:1 -> 1:1").trim(),
+        scheduled_date_local: String(body.row?.scheduled_date_local ?? "").trim(),
+        scheduled_time_local: String(body.row?.scheduled_time_local ?? "").trim(),
+        approval_status: String(body.row?.approval_status ?? "").trim().toUpperCase(),
+        qc_status: String(body.row?.qc_status ?? "").trim().toUpperCase(),
+        auto_dispatch_enabled: body.row?.auto_dispatch_enabled === true,
+        publish_status: String(body.row?.publish_status ?? "").trim().toUpperCase(),
+        provider_post_id: String(body.row?.provider_post_id ?? "").trim(),
+        payload_sha256: String(body.row?.payload_sha256 ?? "").trim().toLowerCase(),
+        sheet_writeback_status: String(body.row?.sheet_writeback_status ?? "").trim().toUpperCase(),
+        error_notes: String(body.row?.error_notes ?? "").trim(),
+      };
+  const result = validateRwaQueueRow({
+    workspaceId: auth.workspaceId,
+    row: parsedRow,
+    expectedCanonicalPageId: body.expectedCanonicalPageId ?? ROAR_CUSTOMER_ZERO_PAGE_ID,
+    alreadyPublishedCodes: new Set((body.alreadyPublishedCodes ?? []).map((c) => String(c).toUpperCase())),
+    previousPayloadSha256: body.previousPayloadSha256,
+    visualOrderVerified: body.visualOrderVerified === true,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "rwa.validate_row",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: result.allowedForDispatch ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    targetId: parsedRow.post_code || "unknown",
+    summary: `Validated RWA A:V row ${parsedRow.post_code || "MISSING"} (code=${result.code}, nextState=${result.nextState}).`,
+  });
+  res.json({
+    ok: true,
+    dryRunOnly: true,
+    autoLivePublish: false,
+    columnsSpec: RWA_QUEUE_COLUMNS_A_TO_V,
+    validation: result,
+  });
+});
+
+customerZeroRouter.post("/rwa/reconcile-check", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  const body = (req.body ?? {}) as {
+    contentCode?: string;
+    providerReadbackFound?: boolean;
+    providerPostId?: string | null;
+    visualOrderConfirmed?: boolean;
+  };
+  const decision = buildReconciliationDecision({
+    contentCode: String(body.contentCode ?? "").trim().toUpperCase() || "UNKNOWN",
+    providerReadbackFound: body.providerReadbackFound === true,
+    providerPostId: typeof body.providerPostId === "string" ? body.providerPostId : null,
+    visualOrderConfirmed: body.visualOrderConfirmed === true,
+  });
+  res.json({ ok: true, decision });
+});
+
+customerZeroRouter.get("/roar/pricing-tiers", (req, res) => {
+  const ws = resolveReadWs(req, res);
+  if (!ws) return;
+  const kgParam = req.query.kg !== undefined ? Number(req.query.kg) : undefined;
+  res.json({
+    ok: true,
+    workspaceId: ws,
+    skuPrefix: "RC-RBN-ROS18",
+    referenceOnly: true,
+    commercialTermsConfirmed: false,
+    tiers: ROAR_MASTER_V25_PRICING_TIERS,
+    selectedTier: kgParam !== undefined && Number.isFinite(kgParam) ? lookupRoarV25TierByKg(kgParam) : null,
+  });
 });
 
 // Keep reference used for future route diagnostics without exposing anonymous actors

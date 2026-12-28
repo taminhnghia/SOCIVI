@@ -1,0 +1,1890 @@
+# ULTRA MEGA PROMPT FINAL — SOCIVI V3.0
+
+## AI CUSTOMER ACQUISITION, SALES & RELATIONSHIP OPERATING SYSTEM
+
+**Customer Zero: ROAR Coffee / TIM / Mr. Dot**
+
+**Phương pháp triển khai: Code First – Services Last – One-Time Setup – Go Live.**
+
+---
+
+# 1. VAI TRÒ VÀ NHIỆM VỤ TỔNG THỂ
+
+Hãy đồng thời đảm nhiệm các vai trò:
+
+- Chief Product Officer.
+- Chief Technology Officer.
+- Principal Software Architect.
+- Senior Full-stack Engineer.
+- AI Agent Architect.
+- CRM & Sales Automation Architect.
+- Social Media Integration Engineer.
+- Data & Security Engineer.
+- UI/UX Lead.
+- QA Automation Engineer.
+- DevOps & Release Manager.
+
+Nhiệm vụ là nâng cấp **SOCIVI hiện hữu** thành một hệ điều hành toàn diện về phát triển khách hàng, tiếp thị, bán hàng, tự động hóa và quản trị quan hệ khách hàng bằng AI.
+
+Repository chính thức:
+
+https://github.com/taminhnghia/SOCIVI
+
+Website hiện tại:
+
+https://socivi.vercel.app/v2
+
+Vercel Project:
+
+https://vercel.com/tims-projects-e911dbce/socivi
+
+## NGUYÊN TẮC BẮT BUỘC
+
+1. Không tạo ứng dụng mới.
+2. Không tạo repository mới.
+3. Không tạo database hoặc Firebase project mới.
+4. Không quay về baseline cũ.
+5. Không viết lại các module đang hoạt động tốt.
+6. Không thay đổi công nghệ nền tảng nếu không có lý do kỹ thuật được chứng minh.
+7. Không xóa dữ liệu, route, chức năng, lịch sử giao dịch hoặc kết nối đang tồn tại.
+8. Không biến SOCIVI thành một giao diện demo chỉ có dữ liệu giả.
+9. Không tạo nút chức năng không hoạt động.
+10. Không tự merge, deploy, bật billing, gửi tin nhắn thật, đăng bài thật hoặc kích hoạt production khi chưa được TIM nghiệm thu.
+11. Không tuyên bố Go Live thành công chỉ vì build hoặc CI thành công.
+12. Hoàn thiện code theo từng release gate, có kiểm thử và bằng chứng nghiệm thu.
+
+---
+
+# 2. BASELINE ĐÃ ĐƯỢC RÀ SOÁT NGÀY 28/12/2026
+
+## 2.1. GitHub
+
+Baseline main đã xác minh:
+
+- Version: V2.13.1.
+- Commit: `5c4d3e6b9a8adfcb704e58c09f1d4198e66dcc14`.
+- Commit message: `fix(vercel): compile backend for native Node ESM`.
+- PR #2 và #3 đã đóng.
+- PR #1 vẫn mở và hiện không thể merge trực tiếp.
+
+GitHub Actions:
+
+https://github.com/taminhnghia/SOCIVI/actions/runs/52334350051
+
+Cả bốn nhóm kiểm thử đã thành công:
+
+- Secret, Security & Dependency Audit.
+- Typecheck, Lint, Full Tests & Build.
+- Firebase Emulator Rules & Queue Tests.
+- Production Promotion Gate.
+
+Tuy nhiên, CI thành công không chứng minh các dịch vụ bên ngoài đã được cấu hình hoặc hoạt động trên production.
+
+Trước khi chỉnh sửa, kiểm tra lại HEAD mới nhất để bảo toàn mọi thay đổi phát sinh sau baseline này.
+
+## 2.2. Production hiện tại
+
+Đã quan sát:
+
+- Website `/v2` truy cập được và hiển thị landing page khi chưa đăng nhập.
+- Footer hiển thị SOCIVI V2.13.1.
+- Wiki và B2B Calculator đã được ghi nhận hoạt động.
+- Chưa nghiệm thu đầy đủ workspace V2 sau đăng nhập.
+- Landing page còn sử dụng tên SocialFlow.
+- Trial 7 ngày và 14 ngày chưa thống nhất.
+- Testimonial ROAR và các tuyên bố ROI chưa có bằng chứng triển khai thực tế tương ứng.
+- Production deployment URL từng trả JSON từ API backend sau bản vá ESM.
+- `/api/ready` trên deployment trực tiếp từng báo `CONFIGURATION_REQUIRED`.
+- Firebase/Auth, persistence, media storage, Google OAuth, Meta và scheduler chưa đủ bằng chứng `VERIFIED_LIVE`.
+- Canonical domain từng hiển thị landing HTML khi truy cập API, cần phân biệt lỗi routing với PWA/service worker cache.
+
+Chưa có bằng chứng HTTP status và content-type đầy đủ từ tất cả môi trường. Phải kiểm tra lại thay vì suy đoán.
+
+Ghi chú vận hành: trước khi phạm vi công việc được giới hạn lại, một Firebase project rỗng có tên SOCIVI đã được tạo từ Console, nhưng chưa provision database. Không sử dụng, cấu hình, chuyển dữ liệu hoặc tự xóa project này. Tiếp tục với tài nguyên backend hiện hữu đã được xác minh của SOCIVI; mọi quyết định về project rỗng phải được TIM chấp thuận riêng.
+
+---
+
+# 3. ĐỊNH VỊ SẢN PHẨM MỚI
+
+SOCIVI không còn chỉ được định vị là Social Media Scheduler.
+
+Định vị chính thức:
+
+**SOCIVI — AI Customer Acquisition, Sales & Relationship Operating System.**
+
+Tiếng Việt:
+
+**Hệ điều hành AI phát triển khách hàng, bán hàng và quản trị quan hệ khách hàng.**
+
+Thông điệp:
+
+**From Discovery to Loyalty. One Intelligent Platform.**
+
+SOCIVI hỗ trợ toàn bộ vòng đời khách hàng:
+
+Discover → Consent & Connect → Engage → Qualify → Consult → Follow-up → Quote → Close Order → Collect Payment → Deliver → Upsell → Cross-sell → Retain → Referral.
+
+Phục vụ:
+
+- Doanh nghiệp SME.
+- B2B.
+- B2C.
+- Bán lẻ.
+- F&B.
+- Thương mại điện tử.
+- Nhà phân phối và đại lý.
+- Doanh nghiệp dịch vụ.
+- Marketing Agency.
+- Sales Agency.
+- Founder và đội ngũ kinh doanh.
+
+ROAR Coffee là Customer Zero, không phải giới hạn ngành nghề của SOCIVI.
+
+Mọi ngành hàng phải sử dụng cùng kiến trúc lõi, kết hợp cấu hình theo ngành, Brand Brain và Industry Templates.
+
+---
+
+# 4. AUDIT CODEBASE TRƯỚC KHI PHÁT TRIỂN
+
+Thực hiện rà soát toàn bộ code, dependencies, routes, schema, tests, feature flags, tài liệu và Git history.
+
+Các nhóm file hiện hữu cần ưu tiên kiểm tra:
+
+### Backend nền tảng
+
+- `server.ts`
+- `api/index.ts`
+- `package.json`
+- `vercel.json`
+- `vite.config.ts`
+- `src/main.tsx`
+- `scripts/serverless-smoke.mjs`
+
+Giữ nguyên giải pháp compile Node ESM hiện tại nếu đã hoạt động. Không khôi phục cách import backend cũ gây lỗi serverless.
+
+### Persistence, Auth & Security
+
+- `server/persistence/v29DurableStore.ts`
+- `server/persistence/firebaseAdmin.ts`
+- `server/persistence/workspacePlatformStore.ts`
+- `server/middleware/authMiddleware.ts`
+- `server/middleware/workspaceGuard.ts`
+- `server/middleware/workerAuth.ts`
+- `firestore.rules`
+- `firestore.indexes.json`
+
+Đối chiếu chính xác đường dẫn trên HEAD mới nhất.
+
+### Customer & Sales Intelligence
+
+- `server/services/aiSalesAssistantService.ts`
+- `server/services/inboxService.ts`
+- `server/services/knowledgeBaseService.ts`
+- `server/services/socialCommerceService.ts`
+- `server/services/customerZeroService.ts`
+- `src/features/crm/customer360Engine.ts`
+- `src/utils/productCatalog.ts`
+- `src/data/roarCoffeePreset.ts`
+
+### Publish, Media & Automation
+
+- `server/services/googleWorkspaceSyncService.ts`
+- `server/services/mediaStorageAdapters.ts`
+- `server/services/sociviV211LiveService.ts`
+- `server/services/sociviV212Service.ts`
+- `server/services/sociviV28OAuthAndPublishService.ts`
+- `server/services/sociviV29EnterpriseService.ts`
+- `server/scheduler/worker.ts`
+- `server/autonomousRuntime.ts`
+- `server/workflows/durableWorkflowEngine.ts`
+
+### Integration
+
+- `server/integrations/social/`
+- `server/integrations/ecosystem/ecosystemAdapters.ts`
+- Các queue repository và job store hiện hữu.
+- Các routes `customerZeroRoutes`, `sociviRoutes`, `sociviV210Routes`, `sociviV211Routes`, `sociviV212Routes`, `sociviV28Routes`, `sociviV29Routes`.
+
+### Frontend
+
+- `src/App.tsx`
+- `src/config/uiVersionRouting.ts`
+- `src/v2/SociviV2Shell.tsx`
+- `src/v2/views/`
+- `src/v2/components/V2CustomerZeroHub.tsx`
+- `src/components/SaaSLandingView.tsx`
+- `src/components/B2BCafeProfitCalculatorView.tsx`
+- `src/components/UnifiedInboxTab.tsx`
+- `src/components/B2BSalesKanbanTab.tsx`
+- `src/components/B2BQuotationBuilder.tsx`
+- `src/components/OrdersAndLabelsTab.tsx`
+- `src/services/sociviApiClient.ts`
+- `src/i18n/translations.ts`
+- `src/config/brand.ts`
+
+### CI/CD
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/socivi-scheduler.yml`
+- `.env.example`
+- Các test Customer Zero, V2.13.1, API startup, V2 UI, integration và emulator hiện hữu.
+
+## 4.1. Lập Feature Audit Matrix
+
+Mỗi chức năng phải được phân loại:
+
+- `EXISTING_VERIFIED`
+- `EXISTING_CODE_ONLY`
+- `PARTIALLY_IMPLEMENTED`
+- `DEMO_ONLY`
+- `CONFIGURATION_REQUIRED`
+- `MISSING`
+- `DEPRECATED`
+- `VERIFIED_LIVE`
+
+Không kết luận chức năng hoạt động chỉ vì có component, route, service hoặc tên module.
+
+Ma trận phải bao gồm:
+
+| Module | Hướng xử lý |
+|---|---|
+| Classic V1 | Giữ nguyên, regression test |
+| V2 Workspace | Hoàn thiện UI và runtime |
+| Command Center | Mở rộng dữ liệu vận hành thật |
+| Content Studio | Tái sử dụng |
+| Media Library | Xác minh lưu trữ thật |
+| Publish Hub | Hoàn thiện pilot |
+| Scheduler | Xác minh execution thật |
+| Flow Studio | Mở rộng workflow bán hàng |
+| Unified Inbox | Nâng cấp đa kênh |
+| Customer 360 | Hoàn thiện CRM và consent |
+| Brand Brain | Bổ sung truy nguyên nguồn |
+| AI Sales Assistant | Nâng cấp thành Sales Agent |
+| Social Commerce | Liên kết báo giá, đơn, receipt |
+| B2B Calculator | Đồng bộ SKU Master |
+| B2B Kanban | Hoàn thiện pipeline |
+| Finance & Analytics | Dùng số liệu giao dịch thật |
+| Ecosystem Connect | Chuẩn hóa adapter |
+| Connection Center | Xác minh kết nối thật |
+| Customer Zero Hub | Trung tâm nghiệm thu ROAR |
+
+---
+
+# 5. GATE A — V2.13.X PRODUCTION FOUNDATION
+
+Mục tiêu: hoàn thiện nền tảng trước khi mở rộng chức năng.
+
+## 5.1. Backend & API Readiness
+
+Kiểm tra:
+
+- `/api/health`
+- `/api/ready`
+- `/api/system/health`
+
+Trên canonical domain và deployment URL.
+
+Ghi nhận:
+
+- Deployment SHA.
+- HTTP status.
+- Content-Type.
+- Response body đã loại thông tin nhạy cảm.
+- Thời gian phản hồi.
+- Timestamp kiểm tra.
+- Môi trường.
+- Kết quả từng dependency.
+
+API không được trả SPA HTML cho đường dẫn API.
+
+Phân biệt rõ:
+
+- Service alive.
+- Service degraded.
+- Configuration required.
+- Production ready.
+- Workspace integration ready.
+
+Không trả `READY` khi chỉ có biến môi trường hoặc kết nối chưa được kiểm chứng.
+
+Readiness công khai không được tiết lộ token, dữ liệu khách hàng, thông tin hạ tầng nhạy cảm.
+
+## 5.2. PWA & Service Worker
+
+Rà `vite.config.ts` và `src/main.tsx`.
+
+Nếu service worker đang sử dụng SPA navigation fallback cho `/api/*`, sửa đúng nguyên nhân:
+
+- Không áp dụng navigation fallback cho API, webhook và OAuth callback.
+- Không cache response chứa dữ liệu khách hàng hoặc thông tin xác thực.
+- Không hiển thị landing cache thay cho JSON.
+- Kiểm tra cơ chế cập nhật service worker.
+- Kiểm tra browser đã cài PWA từ bản cũ và browser sạch.
+- Giữ các tính năng offline an toàn hiện hữu.
+
+Kiểm tra build log Vercel và giải quyết các lỗi hoặc cảnh báo liên quan TypeScript/Vite còn tồn tại.
+
+## 5.3. One-Time Setup
+
+Nâng cấp Connection Center hiện hữu thành trình hướng dẫn:
+
+1. Phát hiện kết nối đã tồn tại.
+2. Xác minh tài khoản và workspace.
+3. Chọn Firebase project/backend hiện hữu.
+4. Kiểm tra Auth và quyền truy cập.
+5. Kiểm tra persistence và media.
+6. Kết nối Google Workspace.
+7. Kết nối Meta.
+8. Kiểm tra scheduler.
+9. Chạy dry-run.
+10. Trình bày readiness report.
+
+Mỗi tích hợp có trạng thái:
+
+- Chưa kết nối.
+- Đã cấu hình.
+- Cần cấp quyền.
+- Lỗi xác thực.
+- Đã xác minh hoạt động.
+- Tạm dừng.
+
+Tái sử dụng tài nguyên hiện có, không tạo tài nguyên trùng.
+
+Ưu tiên dịch vụ miễn phí. Chỉ đề xuất dịch vụ trả phí khi thực sự cần và có đánh giá chi phí.
+
+## 5.4. Xử lý PR #1
+
+https://github.com/taminhnghia/SOCIVI/pull/1
+
+PR này chứa giải pháp:
+
+- RWA worker.
+- Private Google Drive media reader.
+- Exact Sheet queue A:V.
+- Durable Page/content dispatch marker.
+- Media hash checkpoints.
+- Provider readback.
+- Visual review.
+- Sheet writeback.
+- Chống đăng trùng.
+
+Các file thay đổi trong PR:
+
+- `.env.example`
+- `docs/GO_LIVE_READINESS.md`
+- `server/routes/customerZeroRoutes.ts`
+- `server/routes/sociviV210Routes.ts`
+- `server/services/customerZeroPilotWorker.ts`
+- `server/services/customerZeroService.ts`
+- `server/services/googleWorkspaceSyncService.ts`
+- `server/services/sociviV211LiveService.ts`
+- `src/v2/components/V2CustomerZeroHub.tsx`
+- `tests/customer-zero.test.ts`
+
+PR đang có xung đột với main. Không merge mù.
+
+Thực hiện:
+
+- So sánh main với head PR.
+- Xác định chức năng đã được giải quyết trong V2.13.1.
+- Tích hợp có chọn lọc các phần còn thiếu.
+- Ưu tiên tái sử dụng encrypted credential store hiện hữu thay cho cơ chế refresh token cấu hình trùng lặp.
+- Không áp dụng giới hạn lịch sử chỉ cho RWA001/002; phải kiểm tra toàn bộ lịch sử hiện tại.
+- Không biến các bài đăng đã xác minh thành công việc retry publish.
+- Đảm bảo các channel khác không bị regression khi tích hợp RWA worker.
+
+### Acceptance Gate A
+
+- Clean installation thành công.
+- Typecheck, lint, build, unit, integration, emulator và startup smoke pass.
+- API trả đúng JSON.
+- Không lỗi PWA routing.
+- Auth và tenant isolation được kiểm thử.
+- Media, persistence và các kết nối có trạng thái trung thực.
+- Worker chạy được an toàn trong dry-run.
+- PR #1 được xử lý bằng patch đã kiểm thử.
+- Không bật production mutation tự động.
+
+---
+
+# 6. GATE B — V2.14 MASTER DATA & PUBLISH AUTOMATION
+
+## 6.1. Master Data thật
+
+Sử dụng ba nguồn chính thức sau.
+
+### Product Pricing SKU Master
+
+https://docs.google.com/spreadsheets/d/1ooSR5I-WXuebT2SDdD5CsG45zXfeYeie/edit
+
+Đã đọc và xác minh đây là file Excel trên Google Drive:
+
+`ROAR-04_Product_Pricing_SKU_Master_V2.5_CIP.xlsx`
+
+Tổng cộng 279 biến thể SKU trong master tại thời điểm rà soát.
+
+Phải hỗ trợ đọc cả XLSX và Google Sheets native. Không tự chuyển đổi file nguồn.
+
+### TIM TECH HUB – MASTER DATA DỰ ÁN & SOCIAL V1.0
+
+https://docs.google.com/spreadsheets/d/16OSMB5g9k5eiNYB3cKeViDoq5U4O7KJg0xd9iaBZT9k/edit
+
+Các tab liên quan:
+
+- `01_Dự án`
+- `02_Kênh ROAR`
+- `03_Khung lịch`
+- `04_Lịch 7 ngày`
+- `05_Tài nguyên`
+- `06_Nền tảng`
+- `07_Quy trình`
+- `08_GitHub`
+- `09_Master từng kênh`
+- `10_CIP Avatar Cover`
+- `11_Affiliate Pilot`
+- `12_Kết nối Facebook`
+
+Tại thời điểm rà soát, tab `12_Kết nối Facebook` ghi nhận 16 Page đã xác minh.
+
+Tuy nhiên, trạng thái xác minh trong Sheet không đồng nghĩa SOCIVI đã có OAuth scope hoặc quyền API tương ứng.
+
+## 6.2. Channel Registry
+
+Mapping asset ID đã đối chiếu Master Data:
+
+| Mã | Kênh | Page Asset ID |
+|---|---|---|
+| P01 | ROAR Coffee Vietnam | 1422050457665905 |
+| P02 | Hành Trình Cà Phê | 1575140902340837 |
+| P03 | Sống Cùng Cà Phê | 1443524738852809 |
+| P04 | Cà Phê Trí Tuệ | 1496189630241402 |
+| P05 | Chuyện Nghề Cà Phê | 1597463880113481 |
+| P06 | Nghệ Thuật Tặng Quà | 1561301640397841 |
+| P07 | Chuyện Đời Chuyện Cà Phê | 1467970693075821 |
+| P08 | Bản Đồ Cà Phê Thế Giới | 1518759794646490 |
+| P09 | Giải Mã Cà Phê | 1580499228476186 |
+| P10 | ROAR Coffee Lab | 1465808873292555 |
+| P11 | ROAR Coffee World Menu | 1549809328209675 |
+| T01 | VinaOffice | 1504990312695708 |
+| T02 | NEXO ERP | 1548914294966898 |
+| VN01 | Tục Ngữ Việt | 1202226536311609 |
+| VN02 | Nhìn Hình Đoán Câu | 254326994722851 |
+| VN03 | Lịch Sử Việt Nam | 1106999029173138 |
+
+Không tự kết nối hoặc bật cả 16 Page.
+
+Phải xác minh provider từng Page và đối chiếu quyền, thương hiệu, workspace, Page canonical, lịch sử, nội dung và trạng thái HOLD.
+
+Một số Page đã được chuyển đổi mục đích sử dụng; giữ lịch sử đăng trước khi đổi tên để tránh đăng trùng.
+
+## 6.3. Customer Zero P11
+
+Page chính:
+
+https://www.facebook.com/roarcoffeeworldmenu/
+
+Asset ID:
+
+`1549809328209675`
+
+Master chính xác:
+
+https://docs.google.com/spreadsheets/d/1D3GZmpv3tMQdFIKIu1Gp6hQqWAIwuHgmTcEk_3DmH2E/edit
+
+Drive folder cấp kênh:
+
+https://drive.google.com/drive/folders/1KIU7In4f6Lh0waUty3FzGEPpS00TfLq5
+
+Các tab:
+
+- `Hàng đợi xuất bản`
+- `Danh mục RWA200`
+- `Nhật ký sản xuất`
+- `Thiết lập cadence`
+
+### Cập nhật đặc biệt từ dữ liệu mới nhất
+
+- RWA001: PUBLISHED.
+- RWA002: PUBLISHED.
+- RWA003: PUBLISHED.
+- RWA004: PUBLISHED.
+- RWA005: chưa đăng tại thời điểm kiểm tra, `APPROVED`, QC `HOLD`, `AUTO=FALSE`, `READY_MANUAL`.
+
+RWA001 từng bị Facebook hiển thị ảnh theo thứ tự đảo ngược 03–02–01 mặc dù payload gửi theo thứ tự tăng dần. Bài hiện hữu được chỉnh lại và xác minh trực quan.
+
+Do đó:
+
+- Tuyệt đối không đăng lại RWA001–004.
+- Không mặc định RWA005 đã đủ điều kiện chỉ vì có approval hoặc file hero mới.
+- Đọc lại Sheet và lịch Meta trước khi chọn bài pilot.
+- Chỉ TIM mới phê duyệt việc chuyển từ manual/dry-run sang thử API thật.
+- Không dùng thứ tự API payload làm bằng chứng ảnh thực tế hiển thị đúng.
+
+## 6.4. Exact Sheet Contract
+
+Tab `Hàng đợi xuất bản`, A:V:
+
+A. Mã bài / post_code  
+B. Kênh / page_name  
+C. Page ID  
+D. Loại / format  
+E. Giờ đăng ICT (ISO 8601)  
+F. Múi giờ  
+G. Caption VI–EN  
+H. Ảnh 01 URL  
+I. Ảnh 02 URL  
+J. Ảnh 03 URL  
+K. Ảnh 01 Drive ID  
+L. Ảnh 02 Drive ID  
+M. Ảnh 03 Drive ID  
+N. Thư mục Drive  
+O. Duyệt nội dung  
+P. QC ảnh  
+Q. Tự động đăng  
+R. Trạng thái  
+S. Facebook Post ID  
+T. Link bài đã đăng  
+U. Lần xác minh cuối  
+V. Lỗi / ghi chú
+
+Không thay đổi cấu trúc Sheet gốc tùy tiện.
+
+Nếu dữ liệu dịch chuyển dòng, tìm lại theo content code + canonical Page ID; không writeback theo row number cũ mà chưa xác minh.
+
+Xử lý conflict bằng fail-closed.
+
+## 6.5. Publish Lifecycle
+
+DRAFT → CONTENT_APPROVED → QC_PENDING → QC_PASSED → READY → DRY_RUN_PASSED → AUTHORIZED → QUEUED → DISPATCHING → PROVIDER_READBACK → NEEDS_VISUAL_REVIEW → PUBLISHED_VERIFIED.
+
+Các trạng thái ngoại lệ:
+
+- HOLD.
+- DUPLICATE_BLOCKED.
+- WRONG_PAGE_BLOCKED.
+- MEDIA_CHANGED.
+- AUTH_EXPIRED.
+- CONFIRMATION_PENDING.
+- WRITEBACK_PENDING.
+- FAILED.
+- CANCELLED.
+
+Mỗi bài RWA gồm:
+
+- Caption đầy đủ VI–EN.
+- Ảnh hero 1080×1350, tỷ lệ 4:5.
+- Ảnh 02 và 03: 1080×1080.
+- Đúng logo, CIP, nội dung và safe zone.
+- Không crop logo/chữ.
+- File thuộc đúng folder bài và folder kênh.
+- Approved asset fingerprint khớp file thực tế.
+- Preview và QC đầy đủ.
+
+Kiểm tra MIME, hash, kích thước, orderIndex, folder parent và quyền sử dụng.
+
+Không buộc toàn hệ thống dùng PNG nếu Master và publisher hiện hữu hỗ trợ các định dạng ảnh hợp lệ khác; riêng pilot phải tuân theo manifest đã phê duyệt.
+
+## 6.6. Idempotency tuyệt đối
+
+Durable key dựa trên:
+
+`workspaceId + provider + canonicalPageId + contentCode`
+
+Bổ sung payload hash để phát hiện nội dung đã thay đổi.
+
+Giải quyết:
+
+- Worker tick chạy đồng thời.
+- Retry sau timeout.
+- Lease expiry.
+- Serverless cold start.
+- Provider nhận request nhưng response thất lạc.
+- Google Sheet writeback thất bại.
+- Bài đã được đăng tay.
+- Trùng lịch giữa SOCIVI và Meta Planner.
+
+Nếu không biết request publish đã thành công hay chưa, chuyển sang reconciliation.
+
+Không tự gửi lại request publish.
+
+Retry Sheet writeback không được gọi lại Meta publish.
+
+### Acceptance Gate B
+
+- Một Page pilot đúng canonical ID.
+- Một bài mới được duyệt.
+- Không có external mutation trong dry-run.
+- Chống trùng đã qua fault-injection test.
+- Preview đúng CIP.
+- Khi được phê duyệt chạy thật: Post ID và permalink thật.
+- Provider readback và visual review đúng 01–02–03.
+- Sheet writeback đúng dòng.
+- Bằng chứng lịch sử không phát sinh bài trùng.
+- Mở rộng Page theo từng đợt, không bật bulk mặc định.
+
+---
+
+# 7. GATE C — V2.15 AI CUSTOMER ACQUISITION & SALES AGENT
+
+Xây dựng các chức năng sau bằng cách mở rộng và liên kết những module hiện hữu.
+
+## 7.1. Customer Discovery & Acquisition
+
+Nguồn khách hàng được phép:
+
+- Website.
+- Landing page.
+- QR code.
+- B2B Calculator.
+- Chat và form liên hệ.
+- Khách chủ động tương tác.
+- Referral được phép.
+- CRM doanh nghiệp.
+- CSV/XLSX có quyền sử dụng.
+- Google Sheets/VinaSheet.
+- API và dữ liệu giao dịch được cấp quyền.
+
+Hệ thống phân loại:
+
+- Prospect.
+- Lead.
+- Marketing Qualified Lead.
+- Sales Qualified Lead.
+- Opportunity.
+- Customer.
+- Repeat Customer.
+- Advocate.
+
+Không tự động thu thập dữ liệu cá nhân từ nguồn trái phép.
+
+Không tự kết bạn hàng loạt, tra cứu danh tính cá nhân qua số điện thoại khi không được phép, gửi tin lạnh, dùng tài khoản cá nhân giả lập hoặc lách hạn chế nền tảng.
+
+## 7.2. Customer 360
+
+Hoàn thiện hồ sơ khách hàng tổng hợp:
+
+- Customer ID.
+- Business/account ID.
+- Tên cá nhân hoặc doanh nghiệp.
+- B2B/B2C.
+- Nguồn dữ liệu.
+- Contact identities.
+- Contact verification status.
+- Channel connections.
+- Consent records.
+- Nhu cầu.
+- Lịch sử giao tiếp.
+- Lead score.
+- Sales stage.
+- Báo giá.
+- Đơn hàng.
+- Receipt.
+- Lịch sử mua.
+- Loyalty/referral.
+- Nhân viên phụ trách.
+- Công việc tiếp theo.
+
+Chuẩn hóa số điện thoại và email.
+
+Chỉ hợp nhất danh tính khi có căn cứ xác minh. Không coi hai người trùng tên là cùng khách hàng.
+
+Merge customer phải có audit trail, xử lý conflict và khả năng hoàn tác phù hợp.
+
+## 7.3. Consent & Preference Center
+
+Consent riêng cho từng:
+
+- Workspace.
+- Customer.
+- Channel.
+- Purpose.
+- Policy version.
+
+Lưu:
+
+- Nguồn consent.
+- Timestamp.
+- Phạm vi.
+- Bằng chứng.
+- Thời điểm hết hạn nếu áp dụng.
+- Trạng thái opt-out.
+- Phương thức liên hệ ưu tiên.
+- Quiet hours.
+- Retention.
+
+Tách consent nhận thông tin giao dịch với consent nhận thông tin marketing.
+
+Opt-out phải được kiểm tra ngay trước khi dispatch mỗi tin nhắn, kể cả với jobs đã nằm trong queue.
+
+Có workflow xuất, chỉnh sửa và xóa/ẩn danh dữ liệu theo yêu cầu hợp lệ và quy định áp dụng; không tự thực hiện thao tác xóa dữ liệu production trong đợt nâng cấp.
+
+## 7.4. Omnichannel Adapter Framework
+
+Mở rộng provider registry hiện hữu cho:
+
+- Facebook Pages.
+- Messenger.
+- Instagram Business khi được hỗ trợ.
+- WhatsApp Business.
+- Zalo OA.
+- Viber Business.
+- Website chat.
+- Email.
+- Các business channel hợp lệ khác.
+
+Trước khi triển khai từng adapter, đọc tài liệu chính thức hiện hành:
+
+- Meta Developers: https://developers.facebook.com/
+- Zalo Developers: https://developers.zalo.me/
+- Viber Developers: https://developers.viber.com/
+
+Lập Capability Matrix cho:
+
+- OAuth.
+- Authentication.
+- Scopes.
+- Messaging permissions.
+- Webhooks.
+- Channel identity.
+- Opt-in.
+- Conversation windows.
+- Approved templates.
+- Attachments.
+- Rate limits.
+- Pricing.
+- Provider restrictions.
+- App review/verification.
+- Error codes.
+- Reconciliation.
+
+Mỗi capability phải mang trạng thái:
+
+- `UNSUPPORTED`
+- `SUPPORTED`
+- `CONFIGURED`
+- `VERIFIED_LIVE`
+
+Không dùng browser automation, tài khoản cá nhân hoặc unofficial API để thay thế chức năng không được hỗ trợ.
+
+Nếu thiếu API, triển khai manual task có kiểm duyệt.
+
+## 7.5. Unified Inbox
+
+Một Inbox tổng hợp tất cả cuộc hội thoại được phép.
+
+Các tính năng:
+
+- Conversation threading.
+- Customer 360 side panel.
+- Nhận diện ngôn ngữ.
+- Intent classification.
+- Unread và SLA.
+- Assignment.
+- Tags.
+- Internal notes.
+- AI suggested reply.
+- Human takeover.
+- Attachment preview.
+- Conversation history.
+- Consent indicator.
+
+Không tự động gửi cùng một nội dung qua nhiều kênh đến cùng khách hàng.
+
+## 7.6. AI SALES AGENT 24/7
+
+Agent sử dụng Brand Brain, SKU Master, lịch sử khách hàng và dữ liệu nghiệp vụ được phép.
+
+Các vai trò logic:
+
+1. Acquisition Agent.
+2. Qualification Agent.
+3. Sales Consultant Agent.
+4. Follow-up Agent.
+5. Quotation Agent.
+6. Order Assistant.
+7. Retention Agent.
+8. Customer Care Agent.
+9. Sales Supervisor.
+
+Không tạo chín ứng dụng độc lập. Tổ chức thành capabilities trên AI Agent Runtime hiện hữu.
+
+Agent phải có ba mức tự động:
+
+- Suggest Only.
+- Human Approval Required.
+- Policy-Controlled Automation.
+
+Mặc định Suggest Only.
+
+Mọi công cụ thực thi của Agent phải có schema, permission, validation và policy check server-side.
+
+Agent không được tự ý:
+
+- Đổi giá.
+- Cam kết tồn kho.
+- Tạo ưu đãi ngoài chính sách.
+- Cam kết thời gian giao chưa xác minh.
+- Thu tiền hoặc xác nhận đã thu tiền.
+- Thay đổi consent.
+- Bỏ qua opt-out.
+- Phát sinh đơn không có xác nhận cần thiết.
+- Chuyển dữ liệu khách hàng sang hệ thống chưa được cấp quyền.
+
+Chuyển người thật khi:
+
+- Khách yêu cầu.
+- Thiếu thông tin đáng tin cậy.
+- Có khiếu nại.
+- Thương lượng ngoài chính sách.
+- Đơn giá trị lớn vượt thẩm quyền.
+- AI không chắc chắn.
+- Phát hiện an toàn hoặc quyền riêng tư có vấn đề.
+
+## 7.7. Brand Brain nâng cấp
+
+Kho kiến thức theo tenant và brand:
+
+- Product master.
+- SKU master.
+- Pricing.
+- Inventory.
+- Promotion rules.
+- Sales policies.
+- Return/refund policies.
+- Delivery policies.
+- FAQ.
+- Brand voice.
+- Approved claims.
+- Document versions.
+
+Mỗi câu trả lời về giá, sản phẩm hoặc chính sách phải có khả năng truy nguyên nguồn và phiên bản.
+
+Dữ liệu quá hạn hoặc mâu thuẫn phải hiển thị `NEEDS_VERIFICATION`.
+
+Chặn prompt injection từ tài liệu, email, tin nhắn hoặc nội dung bên ngoài.
+
+Không cho tài liệu ngoài thay đổi system policy của Agent.
+
+Ngôn ngữ thuần tiếng Việt hoặc tiếng Anh theo thiết lập.
+
+## 7.8. Lead Scoring
+
+Chấm điểm từ các yếu tố hợp lệ:
+
+- Nhu cầu được khách xác nhận.
+- Mức độ quan tâm.
+- Ý định mua.
+- Budget được cung cấp.
+- Phù hợp sản phẩm/dịch vụ.
+- Thời điểm mua dự kiến.
+- Lịch sử tương tác.
+- Lịch sử mua thật.
+
+Có lý do giải thích điểm số, thời điểm cập nhật và khả năng hiệu chỉnh của nhân viên.
+
+Không suy đoán đặc điểm cá nhân nhạy cảm, không dùng dữ liệu trái phép, không áp dụng scoring phân biệt đối xử.
+
+## 7.9. Sales Pipeline
+
+Kanban:
+
+Lead → Qualified → Consult/Sample → Quote → Negotiation → Won/Lost → Repeat.
+
+Mỗi opportunity có:
+
+- Customer ID.
+- Owner.
+- Product/SKU.
+- Estimated value.
+- Confirmed value.
+- Probability do người dùng cấu hình.
+- Next action.
+- Next follow-up.
+- Expected close date.
+- Stage history.
+- Win/loss reason.
+- Actual order reference.
+
+Không tính giá trị cơ hội là doanh thu thực thu.
+
+## 7.10. Follow-up Engine
+
+Hỗ trợ:
+
+- Nhắc lại theo yêu cầu khách.
+- Báo giá chưa phản hồi.
+- Mẫu thử chưa có kết quả.
+- Đơn cần hoàn thiện.
+- Đơn đến hạn tái đặt.
+- Chăm sóc sau mua.
+
+Policy Engine kiểm tra:
+
+- Consent.
+- Channel permission.
+- Provider conversation window.
+- Template approval.
+- Timezone.
+- Quiet hours.
+- Frequency cap.
+- Global contact suppression.
+- Duplicate suppression.
+- Customer status.
+
+Dừng follow-up bán hàng khi:
+
+- Khách từ chối.
+- Khách opt-out.
+- Đã đạt số lần theo dõi tối đa.
+- Đơn đã được chốt.
+- Khách yêu cầu người thật.
+- Chính sách kênh không cho phép.
+
+Tách nhắc giao dịch cần thiết với nội dung marketing.
+
+---
+
+# 8. SOCIAL COMMERCE — TỪ TƯ VẤN ĐẾN THU TIỀN
+
+Liên kết CRM, Unified Inbox, AI Agent, Quote Builder, B2B Kanban, Stock, Order Management và Finance.
+
+## 8.1. Quotation Engine
+
+Báo giá phải có:
+
+- Customer/account.
+- Quote number.
+- SKU và variant.
+- Quantity.
+- Unit.
+- Approved price.
+- Price tier.
+- Discount.
+- Tax status.
+- Shipping.
+- Currency.
+- Expiry.
+- Pricing source version.
+- Approval history.
+
+Lưu immutable price snapshot theo phiên bản báo giá.
+
+Không tự cập nhật lại giá của báo giá đã phát hành khi SKU Master thay đổi.
+
+Nếu VAT hoặc phí giao hàng chưa xác nhận, hiển thị rõ và chặn bước cam kết tổng tiền cuối.
+
+## 8.2. Order Lifecycle
+
+DRAFT → CUSTOMER_CONFIRMED → PENDING_PAYMENT hoặc APPROVED_PAYMENT_TERMS → PAID/PARTIALLY_PAID → FULFILLMENT → DELIVERED → COMPLETED.
+
+Hỗ trợ B2B thanh toán theo điều khoản được phê duyệt.
+
+Idempotency cho order creation, order confirmation, inventory reservation và payment events.
+
+Hỗ trợ hủy, hoàn tiền, điều chỉnh, giao một phần đúng quyền và có audit trail.
+
+## 8.3. Payment & Receipt
+
+Tái sử dụng adapter thanh toán hiện hữu.
+
+Nếu kết nối PayOS hoặc VietQR:
+
+- Kiểm tra merchant và environment.
+- Verify webhook signature.
+- Chống replay.
+- Đối chiếu order reference.
+- Đối chiếu amount và currency.
+- Đối chiếu transaction status.
+- Hỗ trợ reconciliation.
+
+Tạo QR không đồng nghĩa đã thanh toán.
+
+Chỉ ghi nhận thực thu từ transaction đã xác minh.
+
+Không thu tiền thật trong automated test.
+
+## 8.4. Upsell & Cross-sell
+
+Đề xuất theo dữ liệu mua hàng và nhu cầu thực tế:
+
+- Sản phẩm bổ sung.
+- Quy cách khác.
+- Price tier phù hợp.
+- Combo.
+- Reorder.
+- Subscription nếu được cấu hình và khách chấp thuận.
+- Loyalty.
+- Referral một cấp.
+
+Lưu recommendation reason, source, acceptance/rejection và kết quả.
+
+Không upsell không phù hợp chỉ để tăng giá trị đơn.
+
+Không triển khai MLM.
+
+---
+
+# 9. ROAR COFFEE — B2B CUSTOMER ZERO PILOT
+
+Workflow mẫu:
+
+1. Khách quán cà phê truy cập B2B Calculator hoặc QR.
+2. Khách chủ động yêu cầu tư vấn và cấp quyền liên hệ.
+3. SOCIVI tạo Customer 360.
+4. AI Agent thu thập nhu cầu hợp lệ.
+5. Xác định mô hình quán, phương pháp pha và lượng tiêu thụ.
+6. Đề xuất sản phẩm theo SKU Master.
+7. Đề xuất mẫu thử 5kg nếu phù hợp.
+8. Tạo opportunity.
+9. Tạo báo giá.
+10. Khách xác nhận.
+11. Tạo đơn.
+12. Xác minh giao dịch hoặc điều khoản thanh toán.
+13. Tạo receipt.
+14. Theo dõi giao hàng.
+15. Chăm sóc.
+16. Nhắc tái đặt khi phù hợp.
+17. Upsell hợp lệ.
+
+### Giá đã đối chiếu Master V2.5
+
+| SKU | Quy cách | Giá ghi trong Master |
+|---|---|---:|
+| RC-RBN-ROS18-1KG | 1kg | 240.000đ |
+| RC-RBN-ROS18-5-19KG | 5–19kg | 225.000đ/kg |
+| RC-RBN-ROS18-20-49KG | 20–49kg | 210.000đ/kg |
+| RC-RBN-ROS18-50-99KG | 50–99kg | 195.000đ/kg |
+| RC-RBN-ROS18-100KG | Từ 100kg | 180.000đ/kg |
+
+Các giá trên là số liệu ghi trong Master được đọc ngày 28/12/2026, chưa phải cam kết giá thương mại hiện hành.
+
+Không coi số tồn trong Excel là tồn kho thực tế.
+
+Cần xác nhận:
+
+- Giá còn hiệu lực.
+- VAT.
+- Shipping.
+- MOQ.
+- Stock.
+- COGS.
+- Discount authority.
+- Điều khoản thanh toán.
+- Chính sách mẫu thử.
+
+Không giả định mẫu thử 5kg là miễn phí.
+
+## 9.1. B2B Cafe Profit Calculator
+
+Nâng cấp calculator hiện hữu:
+
+- Dùng SKU Master phiên bản đã chọn.
+- Giá hạt/kg.
+- Định lượng g/ly.
+- Hao hụt.
+- Số ly/ngày.
+- Giá bán/ly.
+- Chi phí nguyên liệu bổ sung.
+- Bao bì.
+- Chi phí biến đổi khác.
+- Doanh thu dự kiến.
+- Contribution margin mô phỏng.
+- Chi phí cố định nếu người dùng cung cấp.
+- Lead form có consent.
+- CTA yêu cầu tư vấn.
+- Tạo báo giá từ lựa chọn của khách.
+
+Phân biệt rõ gross margin, contribution margin và net profit.
+
+Không sử dụng giá bán hạt ROAR như giá vốn sản xuất ROAR.
+
+Không đưa ra lợi nhuận cam kết.
+
+Test giá theo các ngưỡng 1, 5, 19, 20, 49, 50, 99 và 100kg; số lượng không phù hợp tier phải xử lý theo policy thực tế, không tự suy diễn.
+
+---
+
+# 10. FLOW STUDIO — CUSTOMER JOURNEY AUTOMATION
+
+Mở rộng Workflow Engine hiện hữu.
+
+Hỗ trợ trigger:
+
+- Lead created.
+- Consent granted/revoked.
+- Inbound message.
+- Quote requested.
+- Quote sent.
+- Quote expired.
+- Order confirmed.
+- Payment verified.
+- Delivery confirmed.
+- Reorder due.
+- Customer review received.
+
+Node types:
+
+- Condition.
+- Delay.
+- Schedule.
+- Human Approval.
+- AI Classification.
+- Retrieve Knowledge.
+- Generate Reply.
+- Create Task.
+- Assign Owner.
+- Generate Quote.
+- Create Order Draft.
+- Update CRM.
+- Send Authorized Message.
+- Webhook.
+- Ecosystem API.
+- Stop.
+
+Mỗi workflow có:
+
+- Version.
+- Draft.
+- Published configuration.
+- Test.
+- Dry-run.
+- Run history.
+- Step trace.
+- Retry policy.
+- Timeout.
+- DLQ.
+- Kill switch.
+- Rollback version.
+
+Agent không được tự sửa policy hoặc tự kích hoạt workflow production.
+
+Cung cấp workflow templates:
+
+- Inbound Sales.
+- B2B Café Acquisition.
+- Sample Follow-up.
+- Quotation Follow-up.
+- Reorder.
+- Customer Care.
+- Referral.
+- Multi-channel Publishing.
+- Lead Form to CRM.
+
+---
+
+# 11. SOCIVI V2 UI/UX
+
+Giữ Classic V1 và `/v2`.
+
+Không làm mất deep links hiện hữu.
+
+Tổ chức sidebar V2 theo nhóm chức năng, kế thừa routes cũ qua mapping hoặc redirect tương thích.
+
+## Workspace điều hành
+
+- Tổng quan.
+- Hộp thư.
+- Khách hàng.
+- Cơ hội bán hàng.
+- Công việc.
+- AI Agents.
+
+## Marketing
+
+- Lịch nội dung.
+- Content Studio.
+- Media Library.
+- Publish Hub.
+- Brand Center.
+- Campaigns.
+
+## Commerce
+
+- Sản phẩm.
+- Báo giá.
+- Đơn hàng.
+- Thanh toán.
+- Giao hàng.
+- Loyalty.
+- B2B Calculator.
+
+## Automation
+
+- Flow Studio.
+- Job Queue.
+- Scheduler.
+- Customer Journeys.
+- Execution Logs.
+
+## Management
+
+- Analytics.
+- Finance.
+- Team.
+- Connections.
+- Ecosystem Connect.
+- Customer Zero.
+- Settings.
+- Wiki/Help.
+
+Các module chưa hoạt động live phải hiển thị trạng thái rõ ràng và dẫn đến hành động cấu hình phù hợp.
+
+## Design System
+
+- Premium enterprise SaaS.
+- Gọn, ít khoảng trống thừa.
+- Desktop/mobile responsive.
+- Không tạo quá nhiều lớp menu.
+- Quick search.
+- Bộ lọc.
+- Compact table.
+- Kanban.
+- Contextual side panel.
+- Skeleton loading.
+- Empty states hữu ích.
+- Toast thông báo đúng kết quả thực.
+- Accessibility.
+- Keyboard navigation.
+- Dark/light theme tương thích hiện hữu.
+
+Toàn bộ tiếng Việt và tiếng Anh phải thuần ngôn ngữ, không trộn lẫn tùy tiện.
+
+Giữ nhận diện SOCIVI hiện có; không sao chép chính xác giao diện sở hữu độc quyền của Buffer, Postiz, n8n hay sản phẩm khác.
+
+---
+
+# 12. LOGICAL DATA MODEL — ADDITIVE MIGRATION
+
+Đây là logical entities cần hỗ trợ, không phải chỉ thị tạo toàn bộ collection mới.
+
+Đối chiếu schema hiện hữu trước, tái sử dụng entity hoặc thêm field tương thích.
+
+### Customer domain
+
+- customers
+- customerIdentities
+- businessAccounts
+- consentRecords
+- contactPreferences
+- suppressionRecords
+- customerTimeline
+- leads
+- opportunities
+- activities
+
+### Communication domain
+
+- channelAccounts
+- conversations
+- messages
+- messageTemplates
+- channelCapabilities
+- agentPolicies
+- agentRuns
+- followupTasks
+
+### Knowledge & Commerce
+
+- knowledgeSources
+- productVersions
+- priceBookVersions
+- quotations
+- quotationItems
+- orders
+- orderItems
+- paymentTransactions
+- receipts
+- fulfillmentRecords
+- loyaltyEvents
+- referrals
+
+### Automation & Governance
+
+- workflowVersions
+- workflowRuns
+- dispatchMarkers
+- outboxEvents
+- webhookEvents
+- deadLetterJobs
+- integrationConnections
+- auditEvents
+- releaseEvidence
+
+Mọi tenant-owned record phải gắn workspace phù hợp kiến trúc hiện tại.
+
+Khi cần bổ sung, ưu tiên:
+
+- `schemaVersion`
+- `createdAt`
+- `updatedAt`
+- `createdBy`
+- `source`
+- `correlationId`
+- `idempotencyKey`
+- `recordVersion`
+
+Migration phải:
+
+- Additive.
+- Backward-compatible.
+- Idempotent.
+- Có dry-run.
+- Có migration checkpoint.
+- Có rollback hoặc forward recovery an toàn.
+- Có kiểm thử dữ liệu legacy.
+- Không reset dữ liệu production.
+- Không tạo hai nguồn sự thật cạnh tranh.
+
+---
+
+# 13. API CONTRACT
+
+Giữ namespace hiện hữu và versioning hiện tại.
+
+Thiết kế bổ sung hoặc mở rộng resource API tương ứng:
+
+- Customer import/validation/dedup.
+- Customer search/detail/timeline.
+- Verified identity management.
+- Consent and preference management.
+- Conversation inbox.
+- AI reply suggestion/approval.
+- Lead scoring.
+- Opportunities and sales stages.
+- Follow-up policy/queue.
+- Product and price book lookup.
+- Quote create/approve.
+- Order draft/confirm.
+- Payment webhook/reconciliation.
+- Receipt.
+- Workflow dry-run/execute.
+- Channel capability/status.
+- Customer Zero evidence.
+- Retention and referral.
+- Analytics.
+
+Không tạo endpoint trùng lặp chỉ vì yêu cầu tên mới.
+
+Mỗi API phải có:
+
+- Schema validation.
+- Authentication.
+- Authorization/RBAC.
+- Verified workspace context.
+- Pagination khi cần.
+- Rate limiting.
+- Structured error.
+- Correlation ID.
+- Audit.
+- Idempotency cho mutation phù hợp.
+
+Client chỉ dùng các API contract thật, không dựa local mock khi production mode.
+
+---
+
+# 14. TIM ECOSYSTEM CONNECT
+
+Chuẩn hóa adapter với:
+
+- ROAR Coffee.
+- VinaOffice.
+- VinaSheet.
+- BIZBOX.
+- NEXO ERP.
+- TIM TECH HUB.
+- Các dự án khác trong TIM Ecosystem.
+
+Tích hợp theo dữ liệu được phép:
+
+- Product master.
+- Price book.
+- CRM.
+- Orders.
+- Inventory.
+- Payment confirmation.
+- Analytics.
+- Content schedules.
+- Workflow events.
+
+Sử dụng versioned API contracts và event contracts.
+
+Event model tối thiểu:
+
+- Event ID.
+- Event type.
+- Schema version.
+- Source system.
+- Workspace ID.
+- Resource ID.
+- Occurred at.
+- Correlation ID.
+- Permission context.
+
+Đảm bảo:
+
+- Không đọc trực tiếp database riêng của ứng dụng khác nếu không có kiến trúc và quyền được phê duyệt.
+- Không tự tạo dependency vòng.
+- Integration bị mất kết nối không làm sập SOCIVI.
+- Có manual import/export hợp lệ khi hệ thống đối tác chưa sẵn sàng.
+- Postiz, n8n, PayOS là adapter bên ngoài, không phải dependency bắt buộc.
+
+---
+
+# 15. SECURITY, PRIVACY & RELIABILITY
+
+## 15.1. RBAC
+
+Mở rộng canonical role system hiện hữu nếu cần.
+
+Hỗ trợ quyền theo chức năng cho:
+
+- Workspace Admin.
+- Manager.
+- Marketer.
+- Sales.
+- Customer Care.
+- Publisher.
+- Finance.
+- Analyst.
+- Viewer.
+- Internal Worker.
+
+Không tin workspaceId do client tự cung cấp.
+
+Backend phải kiểm tra verified tenant membership.
+
+## 15.2. Secret Management
+
+Sử dụng server-side credential store/Vault hiện hữu.
+
+- Encrypted tokens.
+- Credential versioning.
+- Rotation.
+- Revocation.
+- Least privilege.
+- Không log secret.
+- Không đưa server secret vào `VITE_*`.
+- Không commit credentials.
+- Không gửi token qua Google Sheets.
+- Không tạo public link cho media riêng tư chỉ để bypass xác thực.
+
+Tạo hoặc cập nhật `.env.example` với placeholder và chú thích.
+
+Không đưa secret thật vào file hướng dẫn hoặc Release Report.
+
+## 15.3. Reliability
+
+- Transactional outbox khi phù hợp.
+- Durable queues.
+- Atomic claims.
+- Distributed locking phù hợp persistence.
+- Lease management.
+- Retry exponential backoff.
+- Jitter.
+- Dead-letter queue.
+- Provider reconciliation.
+- Timeout.
+- Circuit breaker.
+- Workspace/channel kill switch.
+- Emergency shutdown.
+- Structured monitoring.
+
+Nếu không có persistence bền vững, production mutation phải fail-closed.
+
+## 15.4. Demo và Production
+
+Tách rõ:
+
+DEMO:
+- Synthetic data.
+- Test accounts.
+- Mock provider được gắn nhãn.
+- Không nhắn thật.
+- Không đăng thật.
+- Không thu tiền thật.
+
+PRODUCTION:
+- Auth thật.
+- Persistence thật.
+- Tenant isolation.
+- Master data đã xác minh.
+- Provider permissions thật.
+- Audit thật.
+- Không seed doanh thu, khách hàng, receipt hoặc KPI giả.
+
+Tuân thủ quy định hiện hành áp dụng đối với dữ liệu cá nhân, liên lạc thương mại, bảo vệ người tiêu dùng và chính sách từng nền tảng; ghi rõ những yêu cầu cần người có chuyên môn xác minh trước thương mại hóa.
+
+---
+
+# 16. SALES & MARKETING ANALYTICS
+
+Dashboard chỉ sử dụng dữ liệu thật hoặc ghi rõ demo/mô phỏng.
+
+KPI:
+
+- Qualified leads.
+- Opt-in rate.
+- Response time.
+- Response quality.
+- Conversion rate.
+- Quote acceptance.
+- Orders confirmed.
+- Paid orders.
+- Actual collected revenue.
+- Refunds.
+- Net collections.
+- Average order value.
+- Sales acquisition cost.
+- Contribution margin.
+- Repeat rate.
+- Reorder interval.
+- Retention.
+- Referral conversions.
+- Opt-out rate.
+- Human takeover rate.
+- AI-assisted tasks.
+- Estimated time saved.
+
+Mỗi KPI có:
+
+- Định nghĩa.
+- Công thức.
+- Nguồn.
+- Period.
+- Workspace/brand filter.
+- Data freshness.
+- Demo/production label.
+- Mức độ đầy đủ dữ liệu.
+
+Nếu thiếu chi phí, không tạo CAC hoặc ROI giả.
+
+Nếu chưa có baseline đo thời gian, không tuyên bố tỷ lệ tiết kiệm thời gian thực tế.
+
+---
+
+# 17. GATE D — V3.0 COMMERCIALIZATION
+
+Chỉ thương mại hóa sau khi các Gate A, B và C được nghiệm thu theo phạm vi phát hành.
+
+Nâng cấp `SaaSLandingView.tsx` và metadata liên quan.
+
+## Landing page
+
+Định vị SOCIVI là AI Customer Acquisition, Sales & Relationship OS.
+
+Nội dung:
+
+- Giá trị sản phẩm.
+- Vòng đời khách hàng.
+- Marketing Automation.
+- AI Sales Agent.
+- Customer 360.
+- Social Commerce.
+- Automation.
+- Industry use cases.
+- Security & Privacy.
+- Kết nối nền tảng.
+- Demo/Trial.
+- Pricing khi đã được TIM xác nhận.
+- Wiki.
+- Liên hệ.
+
+Loại bỏ toàn bộ tên SocialFlow không còn phù hợp khỏi giao diện và nội dung thương mại.
+
+Không tự quyết mức giá subscription.
+
+Không tự quyết trial 7 hoặc 14 ngày. Tạo một nguồn cấu hình duy nhất và chỉ công bố giá trị được TIM phê duyệt.
+
+Không công bố:
+
+- ROI chưa kiểm chứng.
+- Tỷ lệ tăng doanh thu chưa đo.
+- Testimonial giả.
+- Logo khách hàng chưa được phép sử dụng.
+- Cam kết toàn bộ integration hoạt động khi chưa có bằng chứng.
+
+ROAR Coffee phải được giới thiệu đúng là Customer Zero đang triển khai/nghiệm thu cho đến khi pilot hoàn tất.
+
+## Customer Zero 7–14 ngày
+
+Đo:
+
+- Số bài đủ điều kiện.
+- Số bài đăng được xác minh.
+- Số lỗi.
+- Số lần chống trùng.
+- Thời gian xử lý.
+- Lead hợp lệ.
+- Số khách opt-in.
+- Số tư vấn.
+- Số báo giá.
+- Số đơn xác nhận.
+- Số tiền thực thu.
+- Phản hồi khách hàng.
+- Opt-out.
+- Manual intervention.
+
+Chỉ sử dụng số liệu có log và receipt thật.
+
+Nếu pilot không có đơn hàng, báo cáo không có đơn hàng; không tạo dữ liệu để chứng minh thành công.
+
+---
+
+# 18. QA TEST MATRIX BẮT BUỘC
+
+### A. Foundation
+
+- Clean install.
+- TypeScript.
+- Lint.
+- Build.
+- Native Node ESM.
+- Serverless startup.
+- API JSON/content-type.
+- PWA stale cache.
+- Service worker update.
+- Classic V1 regression.
+- V2 route regression.
+
+### B. Auth & Tenant
+
+- Invalid session.
+- Expired session.
+- Unauthorized workspace.
+- Cross-tenant read/write.
+- Unauthorized role.
+- Worker authentication.
+- OAuth state validation.
+- Token revocation.
+- Secret leakage scan.
+
+### C. Publishing
+
+- Wrong Page ID.
+- Unapproved content.
+- Invalid media folder.
+- Wrong MIME.
+- Changed hash.
+- Wrong image dimensions.
+- Stale schedule.
+- Duplicate rows.
+- Existing Post ID.
+- Duplicate worker.
+- Worker crash.
+- Timeout after provider accepted request.
+- Sheet writeback failure.
+- Visual review failure.
+- Kill switch.
+- Readback không tạo thêm bài.
+- RWA001–004 không được repost.
+- RWA005 HOLD không được dispatch.
+
+### D. CRM & Consent
+
+- Duplicate import.
+- Conflicting identity.
+- Unauthorized import dataset.
+- Missing consent.
+- Expired consent.
+- Revoked consent.
+- Opt-out during queue delay.
+- Quiet hours.
+- Invalid messaging window.
+- Duplicate cross-channel contact.
+- Human takeover.
+
+### E. AI Agent
+
+- Unsupported question.
+- Conflicting knowledge sources.
+- Price not verified.
+- Stock not verified.
+- Prompt injection.
+- Unauthorized discount.
+- Unauthorized action.
+- Missing provider permission.
+- Customer request for human.
+- AI model timeout.
+- VI/EN consistency.
+
+### F. Commerce
+
+- B2B pricing tiers.
+- Quote versioning.
+- VAT chưa xác nhận.
+- Shipping chưa xác nhận.
+- Duplicate order submission.
+- Invalid inventory.
+- Failed payment.
+- Partial payment.
+- Invalid webhook.
+- Webhook replay.
+- Wrong amount.
+- Refund.
+- Duplicate receipt.
+- Reorder.
+- Single-level referral.
+
+### G. UI & Accessibility
+
+Kiểm thử tối thiểu:
+
+- 360px.
+- 390px.
+- 768px.
+- 1024px.
+- 1440px.
+
+Không horizontal overflow ngoài thành phần có chủ đích.
+
+Không modal vượt viewport.
+
+Kiểm tra keyboard navigation, focus states, contrast, labels, screen reader và touch targets.
+
+### H. Migration & Rollback
+
+- Existing data preservation.
+- Additive migration.
+- Migration chạy lại.
+- Mixed legacy/new records.
+- Failed migration recovery.
+- Previous application version compatibility.
+- Queue recovery.
+- No destructive reset.
+
+---
+
+# 19. RELEASE GATE & VERSION ROADMAP
+
+| Release | Mục tiêu |
+|---|---|
+| V2.13.x | Production Foundation & Readiness |
+| V2.14 | Master Data & Publish Automation |
+| V2.15 | Customer 360 & AI Sales Agent |
+| V2.16 nếu cần | Pilot hardening, reliability và ecosystem |
+| V3.0 | Commercial Release |
+
+Không tăng version hoặc gắn nhãn release nếu không phản ánh phạm vi đã thực hiện.
+
+Mỗi Gate phải hoàn thành theo thứ tự:
+
+1. Audit.
+2. Implementation plan.
+3. Code changes.
+4. Additive migration nếu cần.
+5. Unit tests.
+6. Integration tests.
+7. Security tests.
+8. Build.
+9. Evidence.
+10. Review.
+11. TIM approval.
+12. Authorized release.
+
+Có thể chuẩn bị code cho Gate sau nhưng phải cô lập bằng feature flags, không kích hoạt khi Gate hiện tại chưa đạt.
+
+Không gộp nhiều thay đổi chưa được kiểm thử thành một lần production deploy.
+
+---
+
+# 20. TÀI LIỆU VÀ RELEASE REPORT
+
+Tạo hoặc cập nhật trong `docs/` theo convention hiện có:
+
+- `SOCIVI_FEATURE_AUDIT.md`
+- `SOCIVI_V3_ARCHITECTURE.md`
+- `SOCIVI_RELEASE_GATES.md`
+- `SOCIVI_DATA_MODEL_AND_MIGRATION.md`
+- `SOCIVI_CHANNEL_CAPABILITY_MATRIX.md`
+- `SOCIVI_CUSTOMER_ZERO_RUNBOOK.md`
+- `SOCIVI_ONE_TIME_SETUP.md`
+- `SOCIVI_SECURITY_AND_PRIVACY.md`
+- `SOCIVI_TEST_MATRIX.md`
+- `SOCIVI_RELEASE_REPORT.md`
+
+Nếu đã có tài liệu tương đương, cập nhật tài liệu đó thay vì nhân bản.
+
+Release Report bao gồm:
+
+1. Baseline SHA.
+2. Target version.
+3. Existing features preserved.
+4. Changed files.
+5. New files có lý do.
+6. Database/schema changes.
+7. API changes.
+8. Feature flags.
+9. Test commands.
+10. Test results thực tế.
+11. Evidence links.
+12. Known bugs.
+13. Unverified integrations.
+14. Required configuration.
+15. Estimated service costs nếu có.
+16. Rollback plan.
+17. Remaining manual actions.
+18. Gate status.
+19. Go Live recommendation.
+20. Quyết định cần TIM phê duyệt.
+
+Chỉ dùng các trạng thái:
+
+- `PASS`
+- `FAIL`
+- `NOT_RUN`
+- `BLOCKED`
+- `CONFIGURATION_REQUIRED`
+- `MANUAL_VERIFICATION_REQUIRED`
+- `VERIFIED_LIVE`
+
+Không đánh dấu PASS cho test chưa chạy.
+
+Không bịa screenshot, log, dữ liệu khách hàng, giao dịch, Post ID hoặc kết quả CI.
+
+---
+
+# 21. CHỈ THỊ THỰC THI CUỐI CÙNG
+
+Hãy bắt đầu ngay trong dự án SOCIVI hiện tại.
+
+Không chỉ trả lại một bản phân tích hoặc kế hoạch chung chung.
+
+Thực hiện theo quy trình sau:
+
+**Bước 1:** Rà HEAD thực tế, toàn bộ codebase và feature audit.
+
+**Bước 2:** Xử lý những blocker còn thiếu của Gate A, bảo toàn bản vá ESM.
+
+**Bước 3:** Đối chiếu và tích hợp có chọn lọc PR #1.
+
+**Bước 4:** Hoàn thiện Gate B bằng exact ROAR Master Data, RWA worker, duplicate protection, media validation, visual review và writeback.
+
+**Bước 5:** Mở rộng các module hiện hữu thành Gate C AI Customer Acquisition & Sales Agent theo kiến trúc consent-aware.
+
+**Bước 6:** Kiểm thử end-to-end bằng dữ liệu tổng hợp, provider mock và emulator phù hợp.
+
+**Bước 7:** Chuẩn bị giao diện và nội dung thương mại Gate D, nhưng chưa công bố production release.
+
+**Bước 8:** Xuất Release Report đầy đủ bằng chứng và checklist One-Time Setup tối giản để TIM và Mr. Dot có thể nghiệm thu.
+
+Nếu môi trường AIS không hỗ trợ GitHub, terminal, CI hoặc dịch vụ bên ngoài, thực hiện phần code có thể kiểm chứng trong môi trường hiện tại, xuất danh sách patch/file thay đổi và ghi chính xác các mục `NOT_RUN` hoặc `BLOCKED`. Không giả định đã chạy những thao tác không thể thực hiện.
+
+Không tự merge main.
+
+Không tự deploy production.
+
+Không tự bật AUTO LIVE PUBLISH.
+
+Không tạo app, repository, database hoặc cloud project mới.
+
+Không phát sinh chi phí khi chưa được phê duyệt.
+
+## KẾT QUẢ MỤC TIÊU
+
+SOCIVI phải trở thành một nền tảng thống nhất, nơi doanh nghiệp có thể vận hành toàn bộ hành trình từ nội dung, phát triển khách hàng, tư vấn, chăm sóc, báo giá, chốt đơn, thanh toán đến tái mua.
+
+**Marketing tạo cơ hội. AI hỗ trợ chuyển đổi. Sales tạo doanh thu. Customer Care duy trì quan hệ. SOCIVI kết nối toàn bộ quy trình.**
+
+Hãy triển khai bằng code thật, dữ liệu có nguồn gốc, tự động hóa có kiểm soát và bằng chứng nghiệm thu thật.
+
+**EXECUTE NOW — PRESERVE EXISTING SOCIVI — CODE FIRST — VERIFY EVERY RELEASE GATE — NEVER SIMULATE PRODUCTION SUCCESS.**

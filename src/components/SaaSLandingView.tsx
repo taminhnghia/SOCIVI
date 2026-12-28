@@ -36,6 +36,7 @@ import bentoStudioImg from "../assets/images/bento_content_studio_1796980955959.
 import { LangToggle } from "./LangToggle";
 import type { Language } from "../types/app";
 import { sendHotLeadAlert } from "../utils/hotLeadAlerts";
+import { SOCIVI_COMMERCIAL_CONFIG } from "../config/brand";
 
 interface SaaSLandingViewProps {
   lang: Language;
@@ -601,10 +602,10 @@ const HERO_ENGINE_PREVIEWS = [
 
 const FAQ_ITEMS = [
   {
-    qVi: "SocialFlow có thật sự thay thế được các nhóm phần mềm rời rạc không?",
-    aVi: "Có. SocialFlow tích hợp sẵn 12 phân hệ với hơn 75 tính năng thực chiến trong một giao diện duy nhất: Workflow Canvas X/Y đa nhánh + Lịch Cron GMT+7 + Webhook Đầu Vào, Publish Hub 6 kênh + Kho Media tự nén + Cổng Duyệt (?approval=), Trạm URL/RSS → AI Content 1→6, 11 studio thiết kế/in tem K80, Tồn kho SKU, Cổng Đánh giá (?review=), Trang Flash Sale (?promo=) và CRM VietQR + B2B + P&L.",
-    qEn: "Does SocialFlow genuinely unify automation, publishing, AI content, inventory & CRM?",
-    aEn: "Yes. All 12 suites, 75+ live features, and 8 public portals run inside one workspace: Workflow Canvas with GMT+7 Cron & Inbound Webhooks, 6-channel Publish Hub + Media Library, URL/RSS AI Engine, SKU Inventory, Customer Reviews, Flash Sale Builder, and VietQR CRM + B2B ERP.",
+    qVi: "SOCIVI có thật sự thay thế được các nhóm phần mềm rời rạc không?",
+    aVi: "Có. SOCIVI tích hợp sẵn 12 phân hệ với các công cụ vận hành trong một giao diện duy nhất: Workflow Canvas đa nhánh + Lịch Cron GMT+7 + Webhook Đầu Vào, Publish Hub + Kho Media, Trạm URL/RSS → AI Content, studio thiết kế/in tem K80, Tồn kho SKU, Cổng Đánh giá (?review=), Trang Flash Sale (?promo=) và CRM VietQR + B2B + P&L.",
+    qEn: "Does SOCIVI genuinely unify automation, publishing, AI content, inventory & CRM?",
+    aEn: "Yes. All 12 suites and 8 public portals run inside one workspace: Workflow Canvas with GMT+7 Cron & Inbound Webhooks, Publish Hub + Media Library, URL/RSS AI Engine, SKU Inventory, Customer Reviews, Flash Sale Builder, and VietQR CRM + B2B ERP.",
   },
   {
     qVi: "8 Cổng công khai (?promo=, ?review=, ?approval=, ?order=...) hoạt động ra sao?",
@@ -620,9 +621,9 @@ const FAQ_ITEMS = [
   },
   {
     qVi: "Dữ liệu kinh doanh, Credential Vault và Webhook đầu vào có an toàn không?",
-    aVi: "Toàn bộ dữ liệu tài khoản được tách biệt theo chủ sở hữu trên hạ tầng đám mây Firebase, hỗ trợ xác thực 2FA, phân quyền RBAC, xác thực khóa bí mật cho Webhook đầu vào, bảo vệ chống gọi địa chỉ nội bộ, lọc chặt tệp ảnh đánh giá và sao lưu toàn bộ Vault Backup 1 chạm.",
+    aVi: "Toàn bộ dữ liệu tài khoản được tách biệt theo workspace trên hạ tầng đám mây Firebase, hỗ trợ phân quyền RBAC, kiểm soát consent/opt-out, xác thực khóa bí mật cho Webhook đầu vào, lọc chặt tệp tải lên và sao lưu toàn bộ Vault Backup 1 chạm.",
     qEn: "How are business records, webhooks and credentials protected?",
-    aEn: "Workspace records are owner-isolated on cloud Firestore with 2FA, RBAC permissions, shared-secret Inbound Webhook checks, public-HTTPS validation, strict upload verification, and 1-click Vault backups.",
+    aEn: "Workspace records are isolated on cloud Firestore with RBAC permissions, consent/opt-out enforcement, shared-secret Inbound Webhook checks, strict upload verification, and 1-click Vault backups.",
   },
 ];
 
@@ -630,7 +631,7 @@ const SAAS_BANK_CONFIG = {
   bankId: "MB",
   bankName: "MB Bank (Quân Đội)",
   accountNo: "0932070363",
-  accountName: "SOCIALFLOW OFFICIAL",
+  accountName: "SOCIVI OFFICIAL",
 };
 
 function formatVnd(amount: number): string {
@@ -783,7 +784,7 @@ export function SaaSLandingView({
       authorName: `${trimmedName} (${record.buyerBrand})`,
       phone: cleanBuyerPhone,
       intentSummary: `Đăng ký gói SaaS ${checkoutPlan.name} (${billingCycle === "annual" ? "Năm -20%" : "Tháng"}) · ${formatVnd(checkoutPricing.totalDue)} · Nội dung CK: ${transferMemo}`,
-      postTitle: "SocialFlow SaaS Landing Checkout",
+      postTitle: "SOCIVI SaaS Landing Checkout",
     });
 
     setCheckoutSubmitted(true);
@@ -832,7 +833,7 @@ export function SaaSLandingView({
       authorName: `${lead.name} (Đối tác Agency/CTV)`,
       phone: digits,
       intentSummary: `Đăng ký Đối tác 25–30% hoa hồng · Email: ${lead.email} · Tệp khách: ${lead.portfolioSize}`,
-      postTitle: "SocialFlow Partner Program",
+      postTitle: "SOCIVI Partner Program",
     });
 
     setPartnerSubmitted(true);
@@ -962,7 +963,7 @@ export function SaaSLandingView({
                 { href: "#ecosystem", vi: "12 Phân hệ & 75+ Tính năng", en: "12 Suites & 75+ Features", descVi: "Tự động hóa, thiết kế & CRM", descEn: "Automation, studios & CRM" },
                 { href: "#portals", vi: "8 Cổng Công Khai & QR", en: "8 Public QR Portals", descVi: "Duyệt bài, Flash Sale, Đánh giá", descEn: "Approvals, Flash Sale & Reviews" },
                 { href: "#roi", vi: "So sánh & Tính ROI", en: "Compare & ROI Calculator", descVi: "Ước tính chi phí tiết kiệm tháng", descEn: "Estimate monthly savings" },
-                { href: "#pricing", vi: "Bảng giá & VietQR", en: "Pricing & VietQR", descVi: "Dùng thử 14 ngày miễn phí", descEn: "14-day free trial included" },
+                { href: "#pricing", vi: "Bảng giá tham khảo", en: "Reference Pricing", descVi: SOCIVI_COMMERCIAL_CONFIG.trialLabelVi, descEn: SOCIVI_COMMERCIAL_CONFIG.trialLabelEn },
                 { href: "#partner", vi: "Đối tác & White-Label", en: "Partner & White-Label", descVi: "Hoa hồng 25–30% định kỳ", descEn: "25–30% recurring commission" },
               ].map((item) => (
                 <a
@@ -1021,11 +1022,11 @@ export function SaaSLandingView({
                 type="button"
                 onClick={() => {
                   setMobileNavOpen(false);
-                  onStartFreeTrial("Dùng thử 14 ngày Full 75+ tính năng");
+                  onStartFreeTrial(SOCIVI_COMMERCIAL_CONFIG.trialLabelVi);
                 }}
                 className="col-span-2 min-h-[46px] px-4 text-sm font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
               >
-                <span>{lang === "vi" ? "Dùng thử miễn phí 14 ngày" : "Start 14-Day Free Trial"}</span>
+                <span>{lang === "vi" ? SOCIVI_COMMERCIAL_CONFIG.trialLabelVi : SOCIVI_COMMERCIAL_CONFIG.trialLabelEn}</span>
                 <ArrowRight className="w-4 h-4 text-[#2DD4BF]" />
               </button>
             </div>
@@ -1071,11 +1072,11 @@ export function SaaSLandingView({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => onStartFreeTrial("Dùng thử 14 ngày Full 75+ tính năng")}
+                    onClick={() => onStartFreeTrial(SOCIVI_COMMERCIAL_CONFIG.trialLabelVi)}
                     className="min-h-[46px] px-5 py-2.5 text-sm font-semibold text-white bg-[#101C35] hover:bg-slate-800 rounded-xl inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
                   >
                     <span>
-                      {lang === "vi" ? "Dùng thử miễn phí 14 ngày" : "Start 14-Day Free Trial"}
+                      {lang === "vi" ? SOCIVI_COMMERCIAL_CONFIG.trialLabelVi : SOCIVI_COMMERCIAL_CONFIG.trialLabelEn}
                     </span>
                     <ArrowRight className="w-4 h-4 text-[#2DD4BF]" />
                   </button>
@@ -1183,9 +1184,9 @@ export function SaaSLandingView({
                 labelEn: "No-login public portals",
               },
               {
-                num: "-68%",
-                labelVi: "Thời gian trực page & lên đơn",
-                labelEn: "Less daily operations time",
+                num: "16 Kênh",
+                labelVi: "Registry chuẩn hóa (mặc định tắt)",
+                labelEn: "Canonical registry (disabled by default)",
               },
             ].map((stat) => (
               <div key={stat.num} className="px-4 py-3 rounded-xl bg-white border border-slate-200/80 shadow-xs">
@@ -1475,7 +1476,7 @@ export function SaaSLandingView({
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="py-2 pr-3 font-semibold">Hạng mục vận hành</th>
                     <th className="py-2 px-3 font-semibold">Mua rời các tool</th>
-                    <th className="py-2 pl-3 font-semibold text-blue-700">SocialFlow</th>
+                    <th className="py-2 pl-3 font-semibold text-blue-700">SOCIVI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1494,11 +1495,11 @@ export function SaaSLandingView({
 
             <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-600">
-                Tổng chi phí mua rời trung bình:{" "}
+                Ước tính chi phí công cụ rời (tham khảo):{" "}
                 <strong className="font-mono text-slate-900">~8.500.000đ/tháng</strong>
               </span>
               <span className="font-semibold text-blue-700 font-mono">
-                SocialFlow Pro: chỉ 559.000đ/tháng (khi trả năm)
+                SOCIVI V3: Chưa bật thanh toán tự động (Pilot)
               </span>
             </div>
           </div>
@@ -1764,38 +1765,38 @@ export function SaaSLandingView({
       {/* 8. SIDE-BY-SIDE CASE STUDY (WITH BRAND AVATAR) + COMPACT FAQ */}
       <section className="py-7 sm:py-10 bg-slate-50 border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left 5 cols: ROAR COFFEE Case Study */}
+          {/* Left 5 cols: ROAR COFFEE Customer Zero Pilot Status (Honest — No Fabricated Claims) */}
           <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
             <div className="text-xs font-semibold text-amber-700">
-              Case Study triển khai thực tế · ROAR COFFEE®
+              Customer Zero Pilot (Đang triển khai) · ROAR COFFEE®
             </div>
-            <blockquote className="text-sm sm:text-[15px] font-semibold text-slate-950 leading-relaxed">
-              “Trước đây đội ngũ mất hơn 3 tiếng mỗi ngày để đăng bài 5 Fanpage, kiểm tồn kho, in tem lô rang, tạo trang ưu đãi và chốt đơn rời rạc. Từ khi chuyển trọn bộ lên SocialFlow, lịch Publish Hub, luồng Cron tự động, 8 cổng công khai cho khách tự đặt/đánh giá và báo cáo CEO đều chạy mượt chỉ trong 1 chạm.”
-            </blockquote>
+            <p className="text-sm sm:text-[15px] font-medium text-slate-900 leading-relaxed">
+              ROAR Coffee (kênh P11 — ROAR Coffee World Menu) là doanh nghiệp thử nghiệm đầu tiên (Customer Zero) để kiểm chứng quy trình quản trị nội dung đa kênh, đồng bộ Google Sheets/Drive, bảo vệ chống đăng trùng (RWA001–RWA004) và trợ lý tư vấn AI theo chính sách consent trước khi mở rộng thương mại.
+            </p>
             <div className="flex items-center gap-3 pt-1">
               <img
                 src={founderRoarImg}
-                alt="Đại diện Ban điều hành ROAR COFFEE"
+                alt="Biểu trưng dự án Customer Zero ROAR COFFEE"
                 referrerPolicy="no-referrer"
                 className="w-11 h-11 rounded-full object-cover ring-2 ring-slate-200 shrink-0"
               />
               <div className="text-xs">
-                <div className="font-bold text-slate-900">Ban Điều Hành · ROAR COFFEE®</div>
-                <div className="text-slate-500">roarcoffee.vn · Xưởng rang & Phân phối sỉ lẻ toàn quốc</div>
+                <div className="font-bold text-slate-900">ROAR COFFEE® — Customer Zero</div>
+                <div className="text-slate-500">Trạng thái: PILOT_IN_PROGRESS · Tự đăng thật đang TẮT</div>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-xs">
               <div className="p-2.5 rounded-lg bg-slate-50">
-                <div className="text-base font-bold font-mono tabular-nums text-emerald-700">-68%</div>
-                <div className="text-[11px] text-slate-500">Giờ trực page</div>
+                <div className="text-base font-bold font-mono tabular-nums text-slate-900">16</div>
+                <div className="text-[11px] text-slate-500">Kênh đăng ký</div>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-50">
-                <div className="text-base font-bold font-mono tabular-nums text-blue-700">100%</div>
-                <div className="text-[11px] text-slate-500">Đơn VietQR & SKU</div>
+                <div className="text-base font-bold font-mono tabular-nums text-blue-700">Dry-run</div>
+                <div className="text-[11px] text-slate-500">Chế độ mặc định</div>
               </div>
               <div className="p-2.5 rounded-lg bg-slate-50">
-                <div className="text-base font-bold font-mono tabular-nums text-amber-700">7 Tool</div>
-                <div className="text-[11px] text-slate-500">Gộp về 1 App</div>
+                <div className="text-base font-bold font-mono tabular-nums text-amber-700">Pending</div>
+                <div className="text-[11px] text-slate-500">Chưa chốt ROI</div>
               </div>
             </div>
           </div>
@@ -1874,7 +1875,7 @@ export function SaaSLandingView({
                   <CheckCircle2 className="w-9 h-9 text-emerald-600 mx-auto" />
                   <h3 className="text-base font-bold text-slate-900">Đã nhận đăng ký Đối tác!</h3>
                   <p className="text-xs text-slate-600">
-                    SocialFlow sẽ gửi bảng chiết khấu & tài khoản Demo cho {partnerName} qua Zalo{" "}
+                    SOCIVI sẽ gửi bảng chiết khấu & tài khoản Demo cho {partnerName} qua Zalo{" "}
                     {partnerPhone} trong vòng 24h.
                   </p>
                   <button
@@ -2088,7 +2089,7 @@ export function SaaSLandingView({
                     }}
                     className="min-h-[40px] px-5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
                   >
-                    Đăng nhập vào SocialFlow ngay
+                    Đăng nhập vào SOCIVI ngay
                   </button>
                   <button
                     type="button"
@@ -2173,8 +2174,7 @@ export function SaaSLandingView({
                     className="w-full min-h-[40px] px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <div className="text-[11px] text-slate-500 leading-relaxed">
-                    Quét VietQR bên trái hoặc bấm xác nhận bên dưới để đội ngũ SocialFlow hỗ trợ kích
-                    hoạt gói {checkoutPlan.name} trong 5 phút.
+                    Quét VietQR bên trái hoặc bấm xác nhận bên dưới để đội ngũ SOCIVI hỗ trợ kiểm tra đối soát thủ công (QR không tự xác nhận đã thanh toán).
                   </div>
                   <button
                     type="submit"

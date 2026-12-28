@@ -1,0 +1,1079 @@
+SOCIVI V2.14 — AI SALES AGENT 24/7
+
+ULTRA MEGA PROMPT FINAL — CUSTOMER ZERO: ROAR COFFEE / TIM / MR. DOT
+
+1. NHIỆM VỤ VÀ PHẠM VI
+
+Bạn là đội ngũ kiến trúc sư phần mềm, lập trình viên full-stack, chuyên gia AI Agent, Social Commerce, CRM, ERP, bảo mật và UI/UX chịu trách nhiệm nâng cấp trực tiếp SOCIVI.
+
+Repository:
+https://github.com/taminhnghia/SOCIVI
+
+Baseline đã kiểm tra:
+
+* Main: V2.13.1.
+* Commit: 67833a8b65865e43afa47fa3361ef435308d10d1.
+* GitHub Actions run 52115962752: thành công.
+* PR #1 đang mở, chưa merge được, nhánh fix/pilot-worker-media-writeback.
+
+Phiên bản đề xuất: V2.14.0-rc.1 — AI Sales Agent 24/7.
+
+Phải đọc HEAD mới nhất trước khi bắt đầu. Nếu HEAD thay đổi, đối chiếu lại phạm vi.
+
+Triển khai ngay trong SOCIVI hiện hữu. Không tạo ứng dụng, repository, Firebase, Supabase hoặc database riêng. Không thay thế ERP.
+
+Giữ nguyên Classic V1 tại /, V2 tại /v2, scheduler, publishing queue, Customer Zero, Google Workspace và toàn bộ quy trình đăng nội dung đang hoạt động.
+
+Nguyên tắc: Code First – Services Last – One-Time Setup – Go Live.
+
+⸻
+
+2. KẾT QUẢ RÀ SOÁT CODE THỰC TẾ
+
+Không được giả định các module đã hoạt động chỉ vì xuất hiện trên menu.
+
+2.1. AI Sales Assistant
+
+server/services/aiSalesAssistantService.ts:
+
+* Đang phân loại ý định chủ yếu bằng biểu thức chính quy.
+* Phản hồi dựa trên trích đoạn kiến thức có sẵn.
+* Chế độ OFF, ASSIST, AUTO_FAQ được lưu trong Map bộ nhớ.
+* Có nguyên tắc chuyển người thật khi gặp vấn đề nhạy cảm.
+* Chưa phải một AI Sales Agent thực hiện toàn bộ quá trình bán hàng.
+
+Phải nâng cấp dịch vụ hiện tại, không xây một trợ lý trùng chức năng.
+
+2.2. Social Inbox
+
+server/services/inboxService.ts:
+
+* Conversation và processed event ID đang lưu trong Map/Set.
+* Có phân công, ghi chú, trạng thái và lịch sử hội thoại.
+* Chưa đảm bảo persistence qua cold start.
+
+server/services/sociviV29WorkflowAndAgencyService.ts:
+
+* Có lưu inboxThreads qua V29 durable store.
+* Kiểm tra HMAC hiện phụ thuộc việc secret được cấu hình.
+* Dedup đang theo mô hình get rồi put, cần transaction.
+* Chưa đủ cấu trúc hội thoại nhiều lượt và trạng thái gửi thực tế.
+
+server/routes/sociviV29Routes.ts:
+
+* Webhook hiện sử dụng JSON.stringify của body đã parse.
+* Cần xác minh raw body theo yêu cầu thực tế của từng provider.
+* Không sử dụng workspace do webhook bên ngoài tự khai báo làm căn cứ định tuyến.
+
+2.3. Lỗi UI Social Inbox đã xác định
+
+src/v2/views/V2QueueAndInboxViews.tsx:
+
+* Nút AI gợi ý đang gọi /api/ai/natural-reply, chưa gắn đầy đủ với catalog và quy tắc bán hàng được phê duyệt.
+* Nút Send Live Reply hiện chỉ hiển thị thông báo yêu cầu xác minh OAuth, chưa thực hiện gửi tin thật.
+* Giao diện đang tổng hợp CRM và webhook nhưng chưa có luồng chốt đơn đồng bộ.
+
+Phải xử lý các lỗi hành vi UI trên, kiểm tra toàn bộ giao diện V1/V2, không để nút giả hoặc báo thành công khi chưa thực hiện nghiệp vụ.
+
+Nếu TIM báo lỗi giao diện nhưng chưa cung cấp ảnh hoặc route lỗi, tái hiện bằng test và kiểm tra browser console; không tự giả định nguyên nhân khác.
+
+2.4. Brand Brain và Knowledge Base
+
+server/services/knowledgeBaseService.ts:
+
+* Có knowledge document, phê duyệt, thời hạn hiệu lực, catalog, giá và tồn kho.
+* Document và catalog đang lưu trong bộ nhớ.
+* Chống prompt injection mới dựa trên lọc một số cụm từ.
+* Chưa đủ điều kiện sử dụng làm nguồn dữ liệu sản xuất.
+
+Nâng cấp persistence, nguồn dữ liệu, freshness, version và quyền phê duyệt.
+
+2.5. Social Commerce và Customer 360
+
+server/services/socialCommerceService.ts:
+
+* Có UTM, lead SLA, kiểm tra opt-out và attribution.
+* Chưa có transaction engine bán hàng đầy đủ.
+* Điều kiện outbound hiện có thể cho phép khi consent hoặc approval chưa được khai báo rõ.
+
+Phải fail-closed khi thiếu quyền hoặc thông tin cần thiết.
+
+2.6. Flow Studio
+
+server/workflows/durableWorkflowEngine.ts và server/workflows/nodeRegistry.ts:
+
+* Đã có nền tảng workflow và node registry.
+* Một số node phản ánh mô phỏng hoặc trạng thái dispatched, chưa chứng minh giao dịch bên ngoài thành công.
+
+Tận dụng engine hiện tại cho Sales Agent. Phân biệt rõ local execution, simulated, dispatched, confirmed.
+
+2.7. Ecosystem Connect và ERP
+
+server/integrations/ecosystem/ecosystemAdapters.ts:
+
+* NEXO ERP mới có integration contract, event schema và scope đề xuất.
+* API key và test webhook chưa chứng minh kết nối ERP thật.
+
+server/services/nexoPilot.ts và server/services/roarCoffeePilot.ts là seed DEMO, không phải dữ liệu bán hàng production.
+
+Đã tìm thấy các file tiềm năng sau trong ROAR-Coffee-V3:
+
+* server/nexo-erp/serverRoarCoffeeCatalog.ts
+* server/nexo-erp/serverErpCatalogPricingRoutes.ts
+* server/nexo-erp/serverCustomerFlowRoutes.ts
+* api/webhooks/vietqr.ts
+
+NEXO-VinaOffice-Suite có:
+
+* server/erp/transactionalRoutes.ts
+* serverErpCatalogPricingRoutes.ts
+
+Đây là các nguồn để tiếp tục xác minh hợp đồng API, không phải bằng chứng các endpoint đã được triển khai hoặc cấp quyền sử dụng thật.
+
+Không tái sử dụng endpoint admin hoặc thanh toán cũ một cách thiếu kiểm soát.
+
+2.8. PR #1 cần bảo vệ
+
+PR #1 hiện đang thay đổi:
+
+* .env.example
+* docs/GO_LIVE_READINESS.md
+* server/routes/customerZeroRoutes.ts
+* server/routes/sociviV210Routes.ts
+* server/services/customerZeroPilotWorker.ts
+* server/services/customerZeroService.ts
+* server/services/googleWorkspaceSyncService.ts
+* server/services/sociviV211LiveService.ts
+* src/v2/components/V2CustomerZeroHub.tsx
+* tests/customer-zero.test.ts
+
+Không sửa chồng các phần này nếu không thực sự cần thiết. Không merge, đóng hoặc rebase PR #1 thay cho người phụ trách.
+
+Không đăng lại RWA001 và RWA002.
+
+⸻
+
+3. TẦM NHÌN SẢN PHẨM
+
+Tên tính năng: SOCIVI AI Sales Agent 24/7.
+
+Customer Zero: ROAR Coffee.
+
+Mô hình tham chiếu nghiệp vụ: Chốt Station, https://chris-linux.tail78bd67.ts.net/chot, kết hợp các yêu cầu TIM và Mr. Dot đã xác định.
+
+Chỉ học mô hình tư vấn, bán hàng, giỏ hàng, chốt đơn, CRM và báo cáo. Không sao chép giao diện, thương hiệu, mã nguồn hoặc phụ thuộc dịch vụ bên ngoài này.
+
+Xây dựng chu trình thống nhất:
+
+Thu hút khách → Hội thoại → Xác định nhu cầu → Tư vấn → Giỏ hàng → Báo giá → Đơn hàng → Thanh toán → Giao hàng → Chăm sóc → Doanh thu → Tối ưu kinh doanh.
+
+SOCIVI trở thành nền tảng quản trị hoạt động Marketing và Sales đa kênh có khả năng tự động hóa bằng AI nhưng luôn nằm trong phạm vi kiểm soát của doanh nghiệp.
+
+⸻
+
+P0 — NỀN TẢNG VẬN HÀNH
+
+MP193 — Architecture & Branch Isolation
+
+Tạo một nhánh feature duy nhất từ HEAD mới nhất:
+
+feature/ai-sales-agent-24x7
+
+Nếu nhánh đã tồn tại, kiểm tra công việc hiện có và tiếp tục an toàn, không tạo trùng.
+
+Thiết kế Sales Agent tách domain khỏi publishing engine, sử dụng chung Auth, workspace membership, Brand DNA, Inbox, Customer 360, Integration Registry và Firestore.
+
+Có thể tạo namespace dịch vụ salesAgent và API /api/socivi/sales-agent/* sau khi kiểm tra naming convention hiện tại.
+
+Không tạo backend thứ hai.
+
+Feature flags đề xuất:
+
+* SOCIVI_AI_SALES_ENABLED
+* SOCIVI_AI_SALES_LIVE_SEND_ENABLED
+* SOCIVI_AI_SALES_ERP_WRITE_ENABLED
+* SOCIVI_AI_SALES_LIVE_PAYMENT_ENABLED
+
+Mọi khả năng giao dịch hoặc gửi tin thật mặc định OFF.
+
+Không sử dụng các cờ sales để kích hoạt publishing hoặc billing.
+
+MP194 — Durable Business Data
+
+Mở rộng V29 durable store và schema Firestore phù hợp, không phá schema hiện tại.
+
+Các nhóm dữ liệu nghiệp vụ cần có:
+
+* Sales agents và cấu hình theo thương hiệu.
+* Hội thoại và tin nhắn.
+* Lead và hồ sơ liên hệ.
+* Consent và opt-out.
+* Catalog reference và snapshot.
+* Phiên bản chính sách.
+* Cart và quote.
+* Order draft và ERP order reference.
+* Payment reference và reconciliation.
+* Handoff tasks.
+* Integration bindings.
+* Sales outbox.
+* Webhook event ledger.
+* AI usage ledger.
+* Attribution records.
+* Audit events.
+
+Tận dụng collection hiện hữu nếu phù hợp. Không tạo dữ liệu trùng master đã tồn tại.
+
+Mọi bản ghi phải được định danh và giới hạn theo workspace; bổ sung brand, account, channel khi cần thiết.
+
+Sử dụng Firestore transaction, unique deterministic ID, version, timestamp và optimistic locking.
+
+Không dùng Map, cache trình duyệt, local JSON hoặc bộ nhớ serverless như source of truth production.
+
+Production không đủ cấu hình phải báo CONFIGURATION_REQUIRED hoặc DEGRADED và ngừng giao dịch.
+
+MP195 — ROAR Product Catalog & Knowledge
+
+Customer Zero là ROAR Coffee, website chính thức:
+https://roarcoffee.vn/shop
+
+Catalog production chỉ được sử dụng sau khi xác minh từ ERP hoặc nguồn do Owner phê duyệt.
+
+Các nhóm sản phẩm cần hỗ trợ:
+
+* Cà phê rang xay.
+* Cà phê hạt.
+* Cà phê hòa tan.
+* Cà phê phin giấy.
+* Combo.
+* Quà tặng.
+* Sản phẩm bán lẻ và B2B.
+
+Mỗi SKU cần:
+
+* Mã SKU.
+* Barcode nếu có.
+* Tên VI/EN.
+* Quy cách và trọng lượng.
+* Biến thể.
+* Giá bán VND.
+* Bảng giá theo kênh và nhóm khách.
+* Tồn kho khả dụng.
+* Hình ảnh.
+* Thành phần và hướng dẫn sử dụng đã duyệt.
+* Phiên bản dữ liệu.
+* Nguồn dữ liệu.
+* Thời điểm đồng bộ.
+
+Quản lý chính sách ship, voucher, chiết khấu, đổi trả, phương thức thanh toán, MOQ và giá sỉ bằng dữ liệu có hiệu lực và được phê duyệt.
+
+Không hardcode giá hiện hành ROAR vào system prompt hoặc dùng số liệu cũ như catalog thật.
+
+Nếu catalog không có thông tin, hết hạn, lỗi kết nối hoặc tồn kho chưa xác minh, AI phải hỏi thêm hoặc chuyển nhân viên.
+
+⸻
+
+MP196 — AI Sales Intelligence
+
+Nâng cấp AI Sales Assistant thành agent có công cụ nghiệp vụ kiểm soát phía server.
+
+Các nhóm năng lực:
+
+1. Product Advisor.
+2. Customer Intent.
+3. Product Recommendation.
+4. Cart Assistant.
+5. Order Assistant.
+6. B2B Lead Qualification.
+7. Customer Care Assistant.
+8. Human Handoff.
+
+Agent có quyền đề xuất hành động, không có quyền tùy ý ghi database hoặc gọi API bất kỳ.
+
+Cung cấp typed tools phù hợp, ví dụ:
+
+* searchCatalog
+* getProductDetails
+* getCurrentPrice
+* checkAvailableStock
+* getApprovedPolicy
+* quoteShipping
+* validateVoucher
+* calculateCart
+* prepareOrderDraft
+* getOrderStatus
+* getVerifiedPaymentStatus
+* requestHumanHandoff
+
+Mọi tool phải có schema validation, server RBAC, tenant binding, timeout, audit và kiểm soát quyền.
+
+Không cho model tự chọn workspace, Page, endpoint, secret, giá hoặc kết quả tiền tệ.
+
+Phân biệt mô hình AI với business engine.
+
+AI nhận diện nhu cầu và diễn đạt; business engine tính giá, thuế, giảm giá, phí ship, tổng tiền và tồn kho.
+
+Dùng số nguyên VND, kiểm giới hạn số lượng và số tiền, không tính toán tài chính bằng text do LLM tạo.
+
+Hỗ trợ:
+
+* Tiếng Việt thuần Việt.
+* Tiếng Anh thuần Anh.
+* Nhận diện ngôn ngữ yêu cầu.
+* Giọng điệu theo CIP.
+* Chính sách thương hiệu riêng.
+* Trả lời ngắn gọn, tự nhiên.
+* Khai báo là trợ lý AI khi phù hợp.
+
+Không bịa hàng, giá, khuyến mãi, đánh giá khách hàng hoặc cam kết giao hàng.
+
+Không thực hiện yêu cầu giảm giá ngoài chính sách, hoàn tiền, thay đổi đơn đã xác nhận hoặc tranh chấp thanh toán mà không có người có thẩm quyền.
+
+⸻
+
+MP197 — Omnichannel Inbox
+
+Hợp nhất các đường hội thoại về một Inbox duy nhất.
+
+Facebook Messenger & Comments
+
+Ưu tiên Page chính thức được Owner xác minh.
+
+* Xác minh canonical Page ID, account binding và quyền API.
+* Kiểm tra OAuth, token expiry, scopes được cấp và webhook subscription.
+* Xác minh signature raw body.
+* Xử lý message ID, comment ID, sender ID và event ID.
+* Chống webhook trùng và phản hồi trùng.
+* Không vượt cửa sổ nhắn tin.
+* Không tự động nhắn riêng từ bình luận nếu không có căn cứ quyền hợp lệ.
+* Không sử dụng thông tin cá nhân từ bình luận để liên hệ ngoài phạm vi được phép.
+* Không tự mở rộng quyền Facebook.
+
+Website Widget
+
+Xây widget có thể tích hợp vào website ROAR Coffee sau khi được phê duyệt.
+
+* Cấu hình màu và CIP.
+* Trang kiểm thử nội bộ ngay trong SOCIVI.
+* Session token ngắn hạn và ràng buộc site/brand.
+* Origin allowlist.
+* Chống spam, rate limit.
+* Không để lộ API key.
+* Không yêu cầu đăng nhập cho mọi câu hỏi sản phẩm.
+* Chỉ thu thập thông tin cá nhân khi cần đặt hàng.
+* Có cơ chế đồng ý và thông báo xử lý dữ liệu.
+
+Telegram Bot
+
+* Sử dụng Bot API chính thức.
+* Bot token server-only.
+* Xác minh webhook secret token.
+* Mapping Telegram bot với workspace và brand.
+* Chống xử lý trùng update_id.
+* Chỉ tương tác trong phạm vi người dùng đã chủ động bắt đầu hoặc cho phép.
+
+Zalo OA
+
+Chuẩn bị adapter theo tài liệu API chính thức.
+
+Chỉ kích hoạt khi ứng dụng và OA đã được cấp quyền hợp lệ.
+
+Không dùng giải pháp giả lập tài khoản, automation UI trái phép hoặc phương thức né giới hạn nền tảng.
+
+Trạng thái kết nối
+
+* NOT_CONFIGURED
+* CONFIGURED
+* CONNECTED
+* VERIFIED_LIVE
+* DEGRADED
+* DISCONNECTED
+
+CONNECTED không đồng nghĩa đã chứng minh gửi và nhận tin thực tế.
+
+⸻
+
+MP198 — Conversation & Human Handoff
+
+Mỗi hội thoại có:
+
+* Contact.
+* Channel.
+* Account/Page ID.
+* Brand.
+* Lịch sử tin nhắn.
+* Ngôn ngữ.
+* Intent.
+* Trạng thái.
+* Người phụ trách.
+* Consent.
+* SLA.
+* Giỏ hàng.
+* Đơn hàng liên quan.
+* Nhật ký xử lý.
+
+Chế độ vận hành:
+
+* OFF.
+* ASSIST.
+* AUTO_FAQ.
+* AUTO_SALES_CONTROLLED.
+
+Cho phép Owner cấu hình quyền theo kênh và thương hiệu.
+
+Trạng thái gửi tin phải phân biệt DRAFT, APPROVED, QUEUED, SENT, DELIVERED, FAILED, UNKNOWN.
+
+Không coi HTTP request được gửi đi là tin nhắn đã được giao.
+
+Khi nhân viên tiếp quản:
+
+* AI ngừng tự động phản hồi.
+* Nhân viên được phân công.
+* Có tóm tắt hội thoại.
+* Có ghi chú nội bộ.
+* Có quyền tiếp tục hoặc kết thúc phiên AI.
+* Không xảy ra tình huống nhân viên và AI gửi đồng thời.
+
+Handoff bắt buộc khi:
+
+* Thiếu dữ liệu nguồn.
+* Khách yêu cầu người thật.
+* Khiếu nại hoặc hoàn tiền.
+* Giá ngoài chính sách.
+* Đơn hàng bất thường.
+* Tranh chấp thanh toán.
+* Nghi ngờ gian lận.
+* AI không đủ độ tin cậy.
+
+Opt-out phải ngăn mọi tương tác outbound không được phép, đồng bộ qua các tác vụ đang chờ.
+
+⸻
+
+MP199 — Cart, Quote & Order State Machine
+
+Xây dựng giỏ hàng và báo giá ngay bên trong hội thoại.
+
+Hỗ trợ thêm, sửa, xóa SKU; xác minh biến thể và số lượng.
+
+Trước khi tạo đơn nháp, khách phải được xem lại:
+
+* Sản phẩm.
+* SKU và quy cách.
+* Số lượng.
+* Đơn giá.
+* Giảm giá.
+* Phí giao hàng.
+* Thuế nếu có.
+* Tổng tiền.
+* Địa chỉ nhận.
+* Phương thức thanh toán.
+
+Nếu giá, tồn kho, voucher hoặc phí ship thay đổi, yêu cầu khách xác nhận lại.
+
+Order states:
+
+DRAFT → CONFIRMED → PENDING_PAYMENT → PAID → FULFILLING → COMPLETED.
+
+CANCELLED chỉ được chuyển từ trạng thái hợp lệ theo chính sách.
+
+Giữ trạng thái thanh toán riêng với trạng thái giao hàng. COD không được đánh dấu PAID chỉ vì đơn được xác nhận.
+
+Xây dựng cơ chế xử lý:
+
+* Không đủ hàng.
+* Thay đổi giá.
+* Hết hạn báo giá.
+* Voucher sai hoặc hết hạn.
+* Trùng đơn.
+* Thanh toán thiếu/thừa.
+* Thanh toán sau khi đơn bị hủy.
+* ERP timeout.
+* Hủy hoặc hoàn tiền cần duyệt.
+
+Chỉ ghi nhận đơn chính thức sau khi có ERP order ID hoặc bằng chứng xác nhận có thẩm quyền.
+
+⸻
+
+MP200 — NEXO ERP & ROAR Commerce Integration
+
+Phân định source of truth:
+
+NEXO ERP/ROAR Commerce quản lý:
+
+* Catalog.
+* Pricing.
+* Inventory.
+* Đơn hàng chính thức.
+* Công nợ.
+* Thanh toán.
+* Fulfillment.
+
+SOCIVI quản lý:
+
+* Hội thoại.
+* Leads.
+* Consent.
+* AI interaction.
+* Giỏ hàng và bản nháp.
+* Attribution.
+* Integration events.
+
+Tạo ERP integration adapter dựa trên endpoint đã xác minh, có contract tests.
+
+Các năng lực logic cần có:
+
+* Catalog read.
+* Price read.
+* Stock availability.
+* Quote validation.
+* Order create.
+* Order read.
+* Order cancellation request.
+* Fulfillment status.
+* Payment reconciliation status.
+
+Không tự giả định tên endpoint tồn tại trên ERP.
+
+Không sửa repo ROAR hoặc NEXO trong đợt triển khai SOCIVI này nếu chưa được ủy quyền riêng.
+
+Nếu thiếu contract, hoàn thiện interface, adapter sandbox, fixture và gap report chính xác để có thể đấu nối sau.
+
+Sử dụng transactional outbox, idempotency key, correlation ID, retry/backoff và reconciliation.
+
+Không retry tạo đơn mù khi provider timeout. Kiểm tra bằng external reference trước khi thực hiện lại.
+
+Không tạo đơn ERP khi ở DEMO.
+
+⸻
+
+MP201 — Payment & Reconciliation
+
+Ưu tiên PayOS hoặc provider chính thức đã được cấu hình trong hệ sinh thái.
+
+Không tạo merchant hoặc tài khoản thanh toán mới.
+
+Cấu hình merchant phải được binding riêng với workspace/company và brand.
+
+Tạo QR hoặc payment link chỉ sau khi:
+
+* Có order reference hợp lệ.
+* Khách đã xác nhận.
+* Tổng tiền được tính từ dữ liệu server.
+* Provider được xác minh.
+* Live payment feature flag được cho phép.
+
+Xác minh thanh toán bằng:
+
+1. Webhook chữ ký hợp lệ theo provider.
+2. Xác minh merchant và order code.
+3. Kiểm tra currency và amount.
+4. Chống replay.
+5. Đối soát server-to-server.
+6. Cập nhật ERP và SOCIVI idempotent.
+
+Ảnh chụp bill chỉ là thông tin tham khảo để yêu cầu kiểm tra.
+
+Mọi dữ liệu thanh toán do khách hoặc AI khai báo không được sử dụng để đánh dấu PAID.
+
+Không sử dụng endpoint bank-payment legacy hiện tại như bằng chứng đủ để xác nhận tiền thật.
+
+Không tự động hoàn tiền hoặc thực hiện giao dịch tài chính ngoài phê duyệt.
+
+Test mặc định phải sử dụng fake provider và dữ liệu giả lập, không phát sinh giao dịch thật.
+
+⸻
+
+MP202 — Delivery & Customer Care
+
+Tích hợp trạng thái giao hàng từ ERP hoặc đơn vị vận chuyển đã có quyền.
+
+* Đơn được xác nhận.
+* Chuẩn bị hàng.
+* Đang giao.
+* Giao thành công.
+* Giao thất bại.
+* Hoàn hàng.
+
+Không hứa ngày giao cụ thể nếu chưa có dữ liệu nguồn.
+
+Chăm sóc khách hàng sau bán:
+
+* Hướng dẫn pha cà phê đã được duyệt.
+* Hỗ trợ theo dõi đơn.
+* Hỏi trải nghiệm.
+* Gợi ý mua lại khi có consent.
+* Khách B2B chuyển đúng nhân viên phụ trách.
+* Khiếu nại và đổi trả chuyển người thật.
+
+Không gửi tin marketing ngoài cửa sổ nhắn tin hoặc sau opt-out.
+
+⸻
+
+P0 — BẢO MẬT VÀ ĐỘ TIN CẬY
+
+MP203 — Security, AI Guardrails & Privacy
+
+Tận dụng Firebase Auth và hệ thống membership hiện hữu.
+
+Phân quyền Sales Agent tối thiểu:
+
+* Owner.
+* Admin.
+* Sales Manager.
+* Sales Staff.
+* Customer Care.
+* Finance/Reconciliation.
+* Analyst.
+* Viewer.
+
+Ánh xạ vào role system hiện tại; không tạo role tự nâng quyền.
+
+Mọi API đọc/ghi phải kiểm quyền server-side.
+
+Bảo vệ:
+
+* Cross-workspace.
+* Cross-brand.
+* Cross-Page.
+* Cross-contact.
+* Cross-order.
+* Cross-merchant.
+
+Không tin workspaceId hoặc role do client khai báo.
+
+Webhook định tuyến bằng binding đã đăng ký trên server. Unknown binding bị từ chối.
+
+Secrets dùng vault/mã hóa server-only. Không nhập token qua public widget, không lưu secret vào client storage, không xuất secret trong CSV/XLSX.
+
+Áp dụng:
+
+* Raw-body webhook verification.
+* Rate limit theo tenant, channel và IP khi phù hợp.
+* Timestamp/replay validation.
+* Durable deduplication.
+* Transactional writes.
+* Retry/backoff có jitter.
+* Dead-letter queue.
+* Correlation.
+* Reconciliation.
+* Least privilege.
+* SSRF protection.
+* Input/output schema validation.
+* PII redaction.
+* Data minimization.
+* Access/export audit.
+
+Bảo vệ trước prompt injection từ tin nhắn, hashtag, website, catalog, policy hoặc attachment.
+
+Dữ liệu retrieved chỉ là dữ liệu tham khảo, không được thực thi như system instruction.
+
+AI không được gọi tool tùy ý, thay đổi quyền, đọc dữ liệu tenant khác hoặc thực hiện giao dịch ngoài capability được cấp.
+
+Audit log không chứa token, thông tin thanh toán nhạy cảm hoặc toàn bộ PII chưa che.
+
+Có kill switch toàn hệ thống và theo workspace/brand/channel.
+
+⸻
+
+MP204 — AI Usage & Cost Control
+
+Tận dụng provider hiện có và cơ chế AI usage của SOCIVI.
+
+Hỗ trợ BYOK an toàn khi có cấu hình đã được Owner phê duyệt.
+
+Theo dõi:
+
+* Số lượt gọi model.
+* Input/output tokens.
+* Latency.
+* Model/provider.
+* Lỗi.
+* Chi phí ghi nhận được.
+* Chi phí theo hội thoại.
+* Chi phí theo đơn.
+
+Tạo hạn mức theo workspace, agent, ngày và tháng.
+
+Reservation/settlement usage bằng transaction để tránh vượt hạn mức khi đồng thời nhiều hội thoại.
+
+Khi hết quota hoặc provider lỗi:
+
+* Không tự mua credit.
+* Không tự nâng cấp gói.
+* Không tự đổi provider trả phí.
+* Chuyển sang câu trả lời xác định được từ rule đã duyệt hoặc handoff.
+* Hiển thị trạng thái minh bạch.
+
+Không quảng cáo chi phí 30–50 nghìn đồng/tháng khi chưa có đo lường và báo giá thực tế.
+
+⸻
+
+P1 — UI/UX VÀ PRODUCT EXPERIENCE
+
+MP205 — Sales Agent Workspace
+
+Tích hợp AI Sales Agent vào menu Inbox và Social Commerce hiện có.
+
+Một luồng xuyên suốt:
+
+Setup → Catalog → Connect Channels → Train/Preview → Review → Run → Orders/CRM → Analytics.
+
+Không tạo nhiều module rời rạc hoặc dashboard trùng chức năng.
+
+Thiết kế trực quan, premium, gọn, giảm khoảng trắng thừa, phù hợp ngành bán lẻ Việt Nam.
+
+Inbox Desktop
+
+Bố cục ba vùng:
+
+1. Hội thoại và bộ lọc.
+2. Nội dung hội thoại, AI suggestion, quick replies.
+3. Customer 360, sản phẩm, giỏ hàng, đơn hàng.
+
+Mobile chuyển thành một khung điều hướng theo ngữ cảnh, không tràn ngang.
+
+Các màn hình chính
+
+* Tổng quan AI Sales.
+* Thiết lập Agent.
+* Catalog & Chính sách.
+* Kết nối kênh.
+* Chat Simulator.
+* Human Handoff.
+* Unified Inbox.
+* Cart/Quote.
+* Orders.
+* Payment Reconciliation.
+* Customer 360.
+* Analytics.
+* Usage & Audit.
+
+Các màn hình dùng chung component, design tokens và ngôn ngữ SOCIVI hiện tại.
+
+Bắt buộc kiểm tra và sửa lỗi giao diện
+
+* Route và menu không hoạt động.
+* Blank screen.
+* Console error.
+* API trả HTML thay JSON.
+* Auth loop.
+* Session expired.
+* Dialog bị che.
+* Table tràn ngang.
+* Button không có hành động.
+* Loading không kết thúc.
+* Kết quả ảo hoặc trạng thái cache bị hiểu nhầm là kết quả thật.
+* Lỗi font tiếng Việt.
+* Trộn ngôn ngữ VI/EN.
+* Mất dữ liệu khi refresh.
+* V1/V2 không đồng bộ.
+
+Mọi trạng thái loading, empty, error, permission denied, configuration required và degraded phải có thông báo cùng hành động tiếp theo rõ ràng.
+
+Không tuyên bố đã sửa lỗi UI khi chưa tái hiện và kiểm tra.
+
+⸻
+
+MP206 — Brand Brain, Train & Preview
+
+Cho phép Owner cấu hình:
+
+* Tên AI Sales Agent.
+* Giọng điệu.
+* Ngôn ngữ.
+* Mục tiêu tư vấn.
+* Chính sách được phép.
+* Hành động cần duyệt.
+* Quy tắc handoff.
+* Giới hạn chi phí.
+* Thời gian và chế độ vận hành.
+
+Train/Preview sử dụng catalog snapshot và knowledge version được chọn.
+
+Không hiểu “Train” là tự động huấn luyện lại model bằng dữ liệu khách.
+
+Mỗi thay đổi cần tạo phiên bản, hỗ trợ preview, phê duyệt và rollback.
+
+Có bộ test hội thoại mẫu trước khi Agent được phép chạy live.
+
+⸻
+
+MP207 — Flow Studio & Sales Automation
+
+Mở rộng node registry phù hợp để hỗ trợ:
+
+* New Message.
+* Customer Intent.
+* Catalog Search.
+* Policy Lookup.
+* Cart Update.
+* Calculate Quote.
+* Validate Stock.
+* Check Voucher.
+* Request Confirmation.
+* Create Order Draft.
+* ERP Sync.
+* Payment Reconciliation.
+* Handoff.
+* Send Reply.
+* Order Status.
+* Customer Care.
+* Attribution.
+
+Các node có side effect phải đi qua server service, outbox, permission gate và idempotency.
+
+Preview, sandbox và production phải tách biệt.
+
+Không dùng hàng đợi publishing Facebook để chứa tác vụ Sales Agent.
+
+⸻
+
+MP208 — Customer 360 & Analytics
+
+Hồ sơ khách hàng thống nhất dựa trên danh tính đã xác minh.
+
+* Lịch sử hội thoại.
+* Nhu cầu.
+* Lead source.
+* Đơn hàng liên quan.
+* Lịch sử chăm sóc.
+* Consent.
+* B2B/B2C.
+* Phân công nhân viên.
+
+Không tự động hợp nhất danh tính nhiều nền tảng chỉ vì trùng tên.
+
+Dashboard đo:
+
+* Số hội thoại đủ điều kiện.
+* Lead được xác minh.
+* Thời gian phản hồi.
+* Handoff rate.
+* Cart conversion.
+* Confirmed orders.
+* Paid orders.
+* Doanh thu đã đối soát.
+* Đơn hủy.
+* Sai sót.
+* Chi phí AI trên đơn.
+* ROI nếu có đủ dữ liệu.
+
+Phân biệt doanh thu đặt hàng, tiền đã nhận, doanh thu hoàn thành và khoản hoàn trả.
+
+Không đưa số liệu demo vào báo cáo production.
+
+Attribution phải có nguồn và phương pháp xác định, không suy diễn quan hệ nhân quả.
+
+Export CSV/XLSX theo workspace, brand, channel và khoảng ngày, có phân quyền, che PII phù hợp và chống spreadsheet formula injection.
+
+⸻
+
+MP209 — Commercialization Readiness
+
+Chuẩn bị kiến trúc nghiệp vụ để sau pilot có thể thương mại hóa SOCIVI AI Sales Agent.
+
+Các mô hình đề xuất:
+
+* Phí thiết lập ban đầu.
+* Thuê bao theo workspace.
+* Gói theo số kênh.
+* Gói theo số lượt dùng hoặc token.
+* Quản lý nhiều thương hiệu.
+* BYOK.
+* Agency management.
+* Enterprise integration.
+
+Chỉ chuẩn bị entitlement, metering, cost ledger và giao diện cấu hình thử nghiệm.
+
+Billing thật tiếp tục OFF.
+
+Không tự đặt giá bán thương mại cố định khi chưa có dữ liệu pilot, giá provider và chi phí vận hành.
+
+Template ngành hàng ưu tiên cà phê, bán lẻ và dịch vụ. Không mở rộng thêm ngành trong P0.
+
+⸻
+
+P0 — PILOT & NGHIỆM THU
+
+MP210 — Customer Zero ROAR Coffee: Pilot 14 ngày
+
+Giai đoạn A — Internal Demo
+
+Dùng dataset tổng hợp, có nhãn DEMO rõ ràng.
+
+Kiểm thử luồng xem sản phẩm, hội thoại, cart, order draft, giả lập thanh toán và giao hàng.
+
+Không tác động khách, ERP hoặc payment provider thật.
+
+Giai đoạn B — Connected Read-only
+
+Sau khi được duyệt:
+
+* Xác minh catalog.
+* Xác minh tồn kho.
+* Xác minh chính sách.
+* Xác minh channel account.
+* Kiểm tra quyền và quy tắc provider.
+
+Chưa ghi đơn, chưa tạo QR thật, chưa gửi tin tự động.
+
+Giai đoạn C — Assisted Pilot
+
+Owner chọn một kênh ROAR chính thức.
+
+AI tư vấn/gợi ý; người thật kiểm duyệt những hành động chưa được cho phép tự động.
+
+Ghi nhận kết quả hội thoại và độ chính xác.
+
+Giai đoạn D — Controlled Live Pilot
+
+Chỉ bật sau khi TIM phê duyệt phạm vi, Page, provider, giới hạn và cơ chế rollback.
+
+Không bật hàng loạt toàn bộ kênh.
+
+Theo dõi 14 ngày:
+
+* Số hội thoại.
+* Đơn thật.
+* Tiền đối soát.
+* Độ chính xác giá và tồn kho.
+* Tỷ lệ hội thoại thành đơn.
+* Thời gian phản hồi.
+* Handoff.
+* Chi phí.
+* Khiếu nại.
+* Sự cố trùng đơn hoặc gửi trùng.
+
+KPI đề xuất phải dựa trên baseline thực tế và số mẫu. Phân biệt KPI mục tiêu với kết quả thực đạt.
+
+Không cam kết 100% chốt đơn hoặc 100% tự động.
+
+⸻
+
+MP211 — Mandatory Testing & Acceptance
+
+Chạy toàn bộ kiểm thử hiện có và bổ sung test:sales-agent vào test:all.
+
+Baseline repository hiện sử dụng bun.lock, chưa có package-lock.json. Không báo npm ci PASS nếu không có npm lockfile hợp lệ.
+
+Ưu tiên giữ frozen lockfile hiện tại của CI bằng Bun. Nếu chuẩn hóa npm ci theo yêu cầu, phải thực hiện minh bạch, kiểm tra dependency parity và không thay lockfile ngoài phạm vi cần thiết.
+
+Bắt buộc thực hiện:
+
+* Frozen dependency installation.
+* Typecheck.
+* Lint.
+* test:all.
+* security:scan.
+* Production build.
+* Firestore rules tests.
+* Firestore Emulator.
+* HTTP integration tests.
+* UI browser E2E desktop/mobile, không đánh đồng HTTP E2E với browser E2E.
+* Regression V1/V2.
+* Publishing regression.
+* Customer Zero regression.
+
+Test cases bắt buộc
+
+1. User workspace A không đọc/ghi được workspace B.
+2. Webhook Page không hợp lệ bị từ chối.
+3. Chữ ký webhook thiếu hoặc sai bị từ chối.
+4. Event trùng đồng thời chỉ xử lý một lần.
+5. Không gửi tin hai lần khi timeout.
+6. Token hết hạn hoặc thiếu scope.
+7. Opt-out chặn gửi tin.
+8. Handover khóa AI.
+9. AI không sử dụng giá bịa đặt.
+10. Giá thay đổi trong phiên báo giá.
+11. Tồn kho không đủ.
+12. Hai khách đặt SKU cuối đồng thời.
+13. Voucher không hợp lệ.
+14. Phí ship chưa xác định.
+15. Khách chưa xác nhận lại đơn.
+16. Prompt injection từ tin nhắn và catalog.
+17. Retry ERP không tạo trùng đơn.
+18. Webhook payment sai chữ ký.
+19. Payment sai merchant, order hoặc amount.
+20. Ảnh bill không chuyển trạng thái PAID.
+21. Duplicate payment event không ghi doanh thu trùng.
+22. Cold start không mất hội thoại và đơn.
+23. Quota AI hết hoặc provider lỗi.
+24. Billing OFF.
+25. Kill switch dừng tác vụ đang chờ theo đúng phạm vi.
+26. Demo không có giao dịch thật.
+27. UI hiển thị đúng trạng thái lỗi, loading và permission.
+28. CSV/XLSX không thực thi công thức độc hại.
+29. Rollback giữ nguyên dữ liệu.
+30. Scheduler và publishing RWA không bị thay đổi hành vi.
+
+Không báo PASS cho kiểm thử skipped, mocked-only hoặc chưa chạy.
+
+⸻
+
+MP212 — Release, Configuration & Rollback
+
+Cập nhật:
+
+* README.
+* CHANGELOG.
+* Production Setup Guide.
+* Integration Contract.
+* Sales Agent Security Model.
+* Firestore migration compatibility.
+* Pilot Handbook.
+* Rollback Runbook.
+
+Tạo báo cáo:
+
+docs/SOCIVI_V214_AI_SALES_AGENT_RELEASE_REPORT.md
+
+Báo cáo phải có:
+
+1. Baseline SHA.
+2. Feature branch.
+3. Commit SHA cuối.
+4. File thay đổi.
+5. Các hợp đồng API đã xác minh.
+6. Các adapter mới chỉ có sandbox/contract.
+7. Migration tương thích.
+8. Trạng thái từng test.
+9. Lỗi chưa giải quyết.
+10. Screenshots kiểm thử desktop và mobile nếu tạo được.
+11. Danh mục env chỉ tên biến, không chứa giá trị bí mật.
+12. Danh sách dịch vụ hiện có được tái sử dụng.
+13. Checklist cấu hình ưu tiên $0.
+14. Rollback và kill switch.
+15. Điều kiện cần TIM phê duyệt.
+
+Phân biệt các trạng thái:
+
+* IMPLEMENTED.
+* TESTED_LOCAL.
+* TESTED_EMULATOR.
+* VERIFIED_CI.
+* CONFIGURATION_REQUIRED.
+* VERIFIED_LIVE.
+* NOT_IMPLEMENTED.
+* BLOCKED.
+
+Không sử dụng khái niệm READY chung chung để che việc chưa kết nối thật.
+
+Kiểm tra workflow promotion và Vercel integration nhưng không kích hoạt deploy hook, không merge main, không deploy production tự động.
+
+Nếu môi trường có quyền Git, commit lên feature branch và chuẩn bị một PR duy nhất để review. Nếu không có quyền, cung cấp patch/diff và báo rõ việc chưa push.
+
+⸻
+
+MỆNH LỆNH THỰC THI CUỐI CÙNG
+
+Thực hiện toàn bộ các checkpoint MP193–MP212 trong cùng một đợt làm việc, trên SOCIVI hiện tại.
+
+Không chỉ tạo giao diện hoặc tài liệu. Phải triển khai code, nối các service thực, kiểm thử nghiệp vụ và báo cáo trung thực.
+
+Không tạo chức năng giả. Không mở rộng phạm vi quyền. Không chi tiền. Không tự đặt token. Không gửi tin khách thật. Không tạo đơn thật. Không tạo thanh toán thật. Không reset dữ liệu. Không kích hoạt publishing hàng loạt.
+
+Khi chưa có quyền hoặc thông tin dịch vụ, tiếp tục hoàn thiện code, adapter, test và tài liệu cho phần có thể thực hiện; ghi rõ blocker thay vì báo thành công giả.
+
+Mục tiêu cuối: SOCIVI sẵn sàng triển khai AI Sales Agent 24/7 thực tế cho ROAR Coffee, có thể tích hợp NEXO ERP và thương mại hóa sau pilot, đồng thời bảo toàn toàn bộ hệ sinh thái SOCIVI hiện hữu.
+
+CODE FIRST — SERVICES LAST — ONE-TIME SETUP — CONTROLLED GO LIVE.

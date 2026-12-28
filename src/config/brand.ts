@@ -1,19 +1,32 @@
 /**
- * SOCIVI V2.3 — Centralized Official Brand Configuration.
- * Single source of truth for identity, version, taglines, and flat color tokens.
+ * SOCIVI — Centralized Official Brand & Commercial Configuration.
+ * Single source of truth for identity, version, taglines, commercial flags, and flat color tokens.
  * Keeps legacy API paths (/api/v13, /api/platform) and DB keys backward compatible.
  */
+export const SOCIVI_COMMERCIAL_CONFIG = {
+  /** Single configurable trial period in days; null until officially approved by owner. */
+  trialDays: null as number | null,
+  trialLabelVi: "Dùng thử có điều kiện — đăng ký xét duyệt pilot",
+  trialLabelEn: "Pilot access — request onboarding approval",
+  pricingPublished: false,
+  billingEnabled: false,
+  autoLivePublish: false,
+  customerZeroStatus: "PILOT_IN_PROGRESS" as const,
+} as const;
+
 export const SOCIVI_BRAND = {
   name: "SOCIVI",
-  productName: "SOCIVI Unified Social & Content OS",
+  productName: "SOCIVI — AI Customer Acquisition, Sales & Relationship OS",
   shortName: "SOCIVI",
   version: "2.13.1",
-  releaseLabel: "V2.12 Internal Production Ready",
-  taglineEn: "Create. Automate. Publish. Convert.",
-  taglineVi: "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi.",
-  statement: "One Platform. Infinite Possibilities.",
+  targetVersion: "3.0.0",
+  releaseLabel: "V3.0 Foundation (Pre-Release · Gate A–C Code Ready)",
+  taglineEn: "From Discovery to Loyalty. One Intelligent Platform.",
+  taglineVi: "Từ khám phá đến khách hàng trung thành. Một nền tảng thông minh.",
+  statement: "AI Customer Acquisition, Sales & Relationship OS",
   legacyProductName: "SocialFlow",
   defaultTimezone: "Asia/Ho_Chi_Minh",
+  commercial: SOCIVI_COMMERCIAL_CONFIG,
   colors: {
     primary: "#101C35",
     accent: "#2DD4BF",
@@ -26,9 +39,9 @@ export const SOCIVI_BRAND = {
   repository: "https://github.com/taminhnghia/SOCIVI.git",
   currentDeployment: "https://socivi.vercel.app/",
   meta: {
-    titleVi: "SOCIVI — Unified Social & Content OS",
+    titleVi: "SOCIVI — AI Customer Acquisition, Sales & Relationship OS",
     descriptionVi:
-      "Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi. Nền tảng hợp nhất quản trị nội dung đa kênh, Magic Upload 4.0, OnePost 4.0, Creative Studio, Automation và Social CRM.",
+      "Từ khám phá đến khách hàng trung thành. Một nền tảng thông minh hợp nhất thu hút khách hàng, nội dung đa kênh, AI Sales Assistant, CRM Customer 360 và quản trị quan hệ khách hàng.",
   },
   apiAliases: {
     socivi: "/api/socivi",
@@ -42,6 +55,7 @@ export const SOCIVI_BRAND = {
     sociviV210: "/api/socivi/v210",
     sociviV211: "/api/socivi/v211",
     sociviV212: "/api/socivi/v212",
+    sociviV3: "/api/socivi/v3",
     platformLegacy: "/api/platform",
     v13Legacy: "/api/v13",
   },

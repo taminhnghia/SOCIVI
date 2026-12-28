@@ -21,10 +21,10 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg', 'favicon-32x32.png', 'favicon.ico', 'og-image.png'],
         manifest: {
           id: '/',
-          name: 'SOCIVI — AI Social Automation OS',
+          name: 'SOCIVI — AI Customer Acquisition, Sales & Relationship OS',
           short_name: 'SOCIVI',
           description:
-            'Sáng tạo. Tự động hóa. Lan tỏa. Chuyển đổi. One Platform. Infinite Possibilities.',
+            'From Discovery to Loyalty. One Intelligent Platform. Thu hút khách hàng, bán hàng và chăm sóc quan hệ bền vững trên một nền tảng duy nhất.',
           theme_color: '#101C35',
           background_color: '#F8FAFC',
           display: 'standalone',
@@ -54,7 +54,25 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [
+            /^\/api(?:\/|$)/,
+            /^\/webhooks(?:\/|$)/,
+            /^\/oauth(?:\/|$)/,
+            /^\/assets(?:\/|$)/,
+            /^\/health(?:\/|$)/,
+            /^\/ready(?:\/|$)/,
+          ],
+          cleanupOutdatedCaches: true,
           runtimeCaching: [
+            {
+              urlPattern: ({url}) =>
+                url.pathname.startsWith('/api/') ||
+                url.pathname === '/api' ||
+                url.pathname.startsWith('/webhooks/') ||
+                url.pathname.startsWith('/oauth/'),
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

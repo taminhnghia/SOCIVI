@@ -91,6 +91,7 @@ import { sociviV210Router } from "./sociviV210Routes";
 import { sociviV211Router } from "./sociviV211Routes";
 import { sociviV212Router } from "./sociviV212Routes";
 import { customerZeroRouter } from "./customerZeroRoutes";
+import { sociviV3Router } from "./sociviV3Routes";
 import { createRateLimiter } from "../middleware/workspaceGuard";
 
 export const sociviRouter = express.Router();
@@ -119,6 +120,8 @@ sociviRouter.use("/v211", sociviV211Router);
 sociviRouter.use("/v212", sociviV212Router);
 // Mount V2.12 Customer Zero (MP171–MP185) routes under /api/socivi/customer-zero
 sociviRouter.use("/customer-zero", customerZeroRouter);
+// Mount V3.0 Gate C (Consent, Customer 360, Brand Brain, AI Sales, Quotations) under /api/socivi/v3
+sociviRouter.use("/v3", sociviV3Router);
 
 function resolveWs(req: express.Request, res: express.Response): string | null {
   return resolveVerifiedWorkspace(req, res);
