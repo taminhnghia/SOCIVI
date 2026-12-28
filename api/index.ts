@@ -41,4 +41,4 @@ export function createApiHandler(loadApp: LoadApp) {
   };
 }
 
-export default createApiHandler(async () => (await import("../server")).default);
+export default createApiHandler(async () => (await import("../server-runtime.mjs")).default);
