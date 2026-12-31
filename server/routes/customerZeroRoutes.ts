@@ -81,7 +81,11 @@ import {
 import { rollbackV29SyncBatch, syncV29MasterDataWithRollback } from "../services/sociviV29EnterpriseService";
 import { defaultPlatformStore } from "../persistence/workspacePlatformStore";
 import {
+  ALL_PROTECTED_PUBLISHED_CODES,
   CANONICAL_CHANNEL_REGISTRY,
+  CHANNEL_OPERATIONS_REGISTRY,
+  KNOWN_PUBLISHED_HISTORY_RECEIPTS,
+  PLATFORM_PRIORITY_MATRIX,
   ROAR_CUSTOMER_ZERO_PAGE_ID,
   ROAR_HISTORY_PROTECTED_CODES,
   ROAR_MANUAL_HOLD_CODES,
@@ -89,10 +93,16 @@ import {
   ROAR_P11_DRIVE_FOLDER_ID,
   ROAR_P11_MASTER_SHEET_ID,
   RWA_QUEUE_COLUMNS_A_TO_V,
+  VN02_HISTORY_PROTECTED_CODES,
   buildReconciliationDecision,
+  computeOperationsDigest,
+  confirmVisualReviewByAuthenticatedReviewer,
+  createPrivateAnswerCommentJob,
+  executeAnswerCommentJob,
   executeRwaSchedulerTick,
   lookupRoarV25TierByKg,
   parseRwaQueueRowArray,
+  reconcileManualPublishedHistory,
   recordProviderReadbackAndEnqueueWriteback,
   validateRwaQueueRow,
   verifyRwaDriveMediaPack,
@@ -112,6 +122,16 @@ export const OWNER_ADMIN_MANAGER_ROLES: readonly CanonicalRole[] = [
   ...OWNER_ADMIN_ROLES,
   "manager",
   "brand_manager",
+];
+
+export const REVIEWER_ROLES: readonly CanonicalRole[] = [
+  ...OWNER_ADMIN_MANAGER_ROLES,
+  "reviewer",
+];
+
+export const PUBLISHER_ROLES: readonly CanonicalRole[] = [
+  ...OWNER_ADMIN_MANAGER_ROLES,
+  "publisher",
 ];
 
 const VALID_METRIC_EVENTS = new Set([
@@ -1165,18 +1185,32 @@ customerZeroRouter.post("/roar/batch", async (req, res) => {
 customerZeroRouter.get("/registry/channels", (req, res) => {
   const ws = resolveReadWs(req, res);
   if (!ws) return;
+  const verifiedDestinations = CHANNEL_OPERATIONS_REGISTRY.filter(
+    (c) => c.masterDestinationStatus === "VERIFIED_IN_MASTER",
+  ).length;
+  const missingDestinations = CHANNEL_OPERATIONS_REGISTRY.filter(
+    (c) => c.masterDestinationStatus === "HOLD_MISSING_DESTINATION",
+  ).length;
   res.json({
     ok: true,
     workspaceId: ws,
     autoConnectEnabled: false,
     autoLivePublish: false,
     totalPages: CANONICAL_CHANNEL_REGISTRY.length,
+    totalChannels: CHANNEL_OPERATIONS_REGISTRY.length,
+    verifiedDestinations,
+    missingDestinations,
     customerZeroPilotPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
     sheetId: ROAR_P11_MASTER_SHEET_ID,
     driveFolderId: ROAR_P11_DRIVE_FOLDER_ID,
-    protectedPublishedCodes: ROAR_HISTORY_PROTECTED_CODES,
+    protectedPublishedCodes: ALL_PROTECTED_PUBLISHED_CODES,
+    roarProtectedPublishedCodes: ROAR_HISTORY_PROTECTED_CODES,
+    vn02ProtectedPublishedCodes: VN02_HISTORY_PROTECTED_CODES,
     manualHoldCodes: ROAR_MANUAL_HOLD_CODES,
+    knownReceipts: KNOWN_PUBLISHED_HISTORY_RECEIPTS,
+    platformPriorityMatrix: PLATFORM_PRIORITY_MATRIX,
     channels: CANONICAL_CHANNEL_REGISTRY,
+    operationsRegistry: CHANNEL_OPERATIONS_REGISTRY,
   });
 });
 
@@ -1351,7 +1385,9 @@ customerZeroRouter.post("/rwa/readback-record", async (req, res) => {
     sheetId: typeof body.sheetId === "string" && body.sheetId.trim() ? body.sheetId.trim() : undefined,
     providerPostId: typeof body.providerPostId === "string" && body.providerPostId.trim() ? body.providerPostId.trim() : null,
     permalink: typeof body.permalink === "string" ? body.permalink.trim() : null,
-    visualOrderConfirmed: body.visualOrderConfirmed === true,
+    // V2.14.2: Never mark PUBLISHED_VERIFIED from client-supplied visualOrderConfirmed flag.
+    // Must stay NEEDS_VISUAL_REVIEW until an authenticated reviewer calls POST /rwa/visual-review.
+    visualOrderConfirmed: false,
     notes: typeof body.notes === "string" ? body.notes.trim() : undefined,
     accessToken: accessToken ?? undefined,
   });
@@ -1383,9 +1419,190 @@ customerZeroRouter.post("/rwa/reconcile-check", async (req, res) => {
     providerReadbackFound: body.providerReadbackFound === true,
     providerPostId: typeof body.providerPostId === "string" ? body.providerPostId : null,
     permalink: typeof body.permalink === "string" ? body.permalink : null,
-    visualOrderConfirmed: body.visualOrderConfirmed === true,
+    // Advisory check only — never promotes to PUBLISHED_VERIFIED via client flag
+    visualOrderConfirmed: false,
   });
-  res.json({ ok: true, decision });
+  res.json({ ok: true, advisoryOnly: true, decision });
+});
+
+// ─── 18. V2.14.2 — Reconcile History, Visual Review, Private Answer Comments & Digest ─
+customerZeroRouter.post("/rwa/reconcile-history", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "rwa_reconcile_history")) return;
+  const body = (req.body ?? {}) as {
+    receipts?: ReadonlyArray<{
+      channelKey?: string;
+      canonicalPageId?: string;
+      contentCode?: string;
+      providerPostId?: string;
+      permalink?: string | null;
+      answerCommentId?: string | null;
+      publishedAtIso?: string;
+    }>;
+  };
+  const receipts = Array.isArray(body.receipts) && body.receipts.length > 0
+    ? body.receipts.map((r) => ({
+        channelKey: String(r.channelKey ?? "").trim(),
+        canonicalPageId: String(r.canonicalPageId ?? "").trim(),
+        contentCode: String(r.contentCode ?? "").trim().toUpperCase(),
+        providerPostId: String(r.providerPostId ?? "").trim(),
+        permalink: typeof r.permalink === "string" ? r.permalink.trim() : null,
+        answerCommentId: typeof r.answerCommentId === "string" ? r.answerCommentId.trim() : null,
+        publishedAtIso: typeof r.publishedAtIso === "string" ? r.publishedAtIso.trim() : undefined,
+      }))
+    : KNOWN_PUBLISHED_HISTORY_RECEIPTS.map((r) => ({
+        channelKey: r.channelKey,
+        canonicalPageId: r.canonicalPageId,
+        contentCode: r.contentCode,
+        providerPostId: r.providerPostId,
+        permalink: r.permalink,
+        answerCommentId: r.answerCommentId,
+        publishedAtIso: r.publishedAtIso,
+      }));
+  const result = await reconcileManualPublishedHistory({
+    workspaceId: auth.workspaceId,
+    receipts,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "rwa.reconcile_history",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: "allowed",
+    correlationId: getCorrId(res),
+    summary: `Reconciled ${result.reconciledCount} manual-published history receipt(s) into durable protection store.`,
+  });
+  res.json(result);
+});
+
+customerZeroRouter.post("/rwa/visual-review", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, REVIEWER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "rwa_visual_review")) return;
+  const body = (req.body ?? {}) as {
+    canonicalPageId?: string;
+    contentCode?: string;
+    providerPostId?: string;
+    visualPassed?: boolean;
+    evidenceRef?: string;
+  };
+  const contentCode = String(body.contentCode ?? "").trim().toUpperCase();
+  const providerPostId = String(body.providerPostId ?? "").trim();
+  const evidenceRef = String(body.evidenceRef ?? "").trim();
+  if (!contentCode || !providerPostId || !evidenceRef) {
+    res.status(400).json({
+      ok: false,
+      code: "MISSING_REVIEW_FIELDS",
+      error: "contentCode, providerPostId, and evidenceRef are required.",
+    });
+    return;
+  }
+  const outcome = await confirmVisualReviewByAuthenticatedReviewer({
+    workspaceId: auth.workspaceId,
+    canonicalPageId: String(body.canonicalPageId ?? ROAR_CUSTOMER_ZERO_PAGE_ID).trim(),
+    contentCode,
+    providerPostId,
+    reviewerEmail: auth.actor.email,
+    reviewerRole: auth.actor.role,
+    visualPassed: body.visualPassed === true,
+    evidenceRef,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "rwa.visual_review",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: outcome.ok ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    targetId: contentCode,
+    summary: outcome.ok
+      ? `Authenticated visual review for ${contentCode} -> ${outcome.state}.`
+      : `Rejected visual review for ${contentCode}: ${outcome.code}.`,
+  });
+  res.status(outcome.ok ? 200 : 409).json(outcome);
+});
+
+customerZeroRouter.post("/answer-comments", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, OWNER_ADMIN_MANAGER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, "answer_comment_create")) return;
+  const body = (req.body ?? {}) as {
+    questionContentCode?: string;
+    canonicalPageId?: string;
+    parentPostId?: string;
+    answerText?: string;
+    answerVersion?: string;
+    answerApproved?: boolean;
+    scheduledAtIso?: string;
+  };
+  const questionContentCode = String(body.questionContentCode ?? "").trim().toUpperCase();
+  const canonicalPageId = String(body.canonicalPageId ?? "").trim();
+  const parentPostId = String(body.parentPostId ?? "").trim();
+  const answerText = String(body.answerText ?? "").trim();
+  const scheduledAtIso = String(body.scheduledAtIso ?? "").trim();
+  if (!questionContentCode || !canonicalPageId || !parentPostId || !answerText || !scheduledAtIso) {
+    res.status(400).json({
+      ok: false,
+      code: "MISSING_FIELDS",
+      error: "questionContentCode, canonicalPageId, parentPostId, answerText, and scheduledAtIso are required.",
+    });
+    return;
+  }
+  const job = await createPrivateAnswerCommentJob({
+    workspaceId: auth.workspaceId,
+    questionContentCode,
+    canonicalPageId,
+    parentPostId,
+    answerText,
+    answerVersion: typeof body.answerVersion === "string" ? body.answerVersion.trim() : undefined,
+    answerApproved: body.answerApproved === true,
+    answerApprovedBy: body.answerApproved === true ? auth.actor.email : null,
+    scheduledAtIso,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "answer_comment.create",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: "allowed",
+    correlationId: getCorrId(res),
+    targetId: job.id,
+    summary: `Created private answer comment job for ${job.questionContentCode} (status=${job.status}, answerRedacted=true).`,
+  });
+  // Never expose answerTextPrivate in API responses
+  const { answerTextPrivate: _redacted, ...safeJob } = job;
+  res.status(201).json({ ok: true, answerHiddenFromPublicView: true, job: safeJob });
+});
+
+customerZeroRouter.post("/answer-comments/:jobId/execute", async (req, res) => {
+  const auth = resolveAuthorizedWs(req, res, PUBLISHER_ROLES);
+  if (!auth) return;
+  if (!enforceReplayNonce(req, res, auth.workspaceId, `answer_comment_exec_${req.params.jobId}`)) return;
+  // Fail-closed until official Meta comment permission is verified live for the target Page
+  const outcome = await executeAnswerCommentJob({
+    workspaceId: auth.workspaceId,
+    jobId: req.params.jobId,
+    hasOfficialCommentPermission: false,
+  });
+  await recordCustomerZeroAudit(auth.workspaceId, {
+    action: "answer_comment.execute",
+    actorId: auth.actor.id,
+    actorEmail: auth.actor.email,
+    actorRole: auth.actor.role,
+    outcome: outcome.ok ? "allowed" : "denied",
+    correlationId: getCorrId(res),
+    targetId: req.params.jobId,
+    summary: `Executed answer comment job ${req.params.jobId} -> ${outcome.status}.`,
+  });
+  res.status(outcome.ok ? 200 : 202).json(outcome);
+});
+
+customerZeroRouter.get("/operations/digest", async (req, res) => {
+  const ws = resolveReadWs(req, res);
+  if (!ws) return;
+  const digest = await computeOperationsDigest(ws);
+  res.json(digest);
 });
 
 customerZeroRouter.get("/roar/pricing-tiers", (req, res) => {

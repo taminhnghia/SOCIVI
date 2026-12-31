@@ -185,16 +185,47 @@ interface CzRoarSummary {
 interface CzRegistryResponse {
   ok: boolean;
   totalPages: number;
+  totalChannels?: number;
+  verifiedDestinations?: number;
+  missingDestinations?: number;
   customerZeroPilotPageId: string;
   protectedPublishedCodes: string[];
   manualHoldCodes: string[];
   autoLivePublish: boolean;
+  platformPriorityMatrix?: Array<{
+    phase: 1 | 2 | 3 | 4;
+    platformId: string;
+    displayName: string;
+    supportedFormats: string[];
+    status: string;
+  }>;
   channels: Array<{
     channelKey: string;
     canonicalPageId: string;
     displayName: string;
     isCustomerZeroPilot: boolean;
   }>;
+}
+
+interface CzOperationsDigest {
+  ok: boolean;
+  timezone: string;
+  scheduleSlotsIct: string[];
+  autoSent: boolean;
+  channels: {
+    total: number;
+    verifiedDestinations: number;
+    missingDestinations: number;
+  };
+  counts: {
+    publishedVerified: number;
+    needsVisualReview: number;
+    providerUncertain: number;
+    hold: number;
+    mediaChanged: number;
+    writebackPending: number;
+    answerCommentsPending: number;
+  };
 }
 
 interface CzV3CapabilitiesResponse {
@@ -244,6 +275,7 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
   const [mediaStatus, setMediaStatus] = useState<CzMediaAdaptersStatus | null>(null);
   const [roarSummary, setRoarSummary] = useState<CzRoarSummary | null>(null);
   const [registry, setRegistry] = useState<CzRegistryResponse | null>(null);
+  const [digest, setDigest] = useState<CzOperationsDigest | null>(null);
   const [v3Caps, setV3Caps] = useState<CzV3CapabilitiesResponse | null>(null);
   const [readyProbe, setReadyProbe] = useState<CzReadyResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -284,7 +316,7 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
     try {
       const headers = authHeaders();
       const wsId = encodeURIComponent(workspaceNamespace || "roar-coffee-pilot");
-      const [ovRes, plRes, mtRes, wfRes, drRes, gRes, maRes, rsRes, regRes, capsRes, rdyRes] = await Promise.allSettled([
+      const [ovRes, plRes, mtRes, wfRes, drRes, gRes, maRes, rsRes, regRes, digRes, capsRes, rdyRes] = await Promise.allSettled([
         fetch("/api/socivi/customer-zero/overview", { headers }),
         fetch("/api/socivi/customer-zero/platforms", { headers }),
         fetch("/api/socivi/customer-zero/metrics", { headers }),
@@ -294,6 +326,7 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
         fetch("/api/socivi/customer-zero/media/adapters", { headers }),
         fetch("/api/socivi/customer-zero/roar/summary", { headers }),
         fetch("/api/socivi/customer-zero/registry/channels", { headers }),
+        fetch("/api/socivi/customer-zero/operations/digest", { headers }),
         fetch("/api/socivi/v3/capabilities", { headers }),
         fetch(`/api/ready?workspaceId=${wsId}`, { headers }),
       ]);
@@ -337,6 +370,9 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
       }
       if (regRes.status === "fulfilled" && regRes.value.ok) {
         setRegistry((await regRes.value.json()) as CzRegistryResponse);
+      }
+      if (digRes.status === "fulfilled" && digRes.value.ok) {
+        setDigest((await digRes.value.json()) as CzOperationsDigest);
       }
       if (capsRes.status === "fulfilled" && capsRes.value.ok) {
         setV3Caps((await capsRes.value.json()) as CzV3CapabilitiesResponse);
@@ -923,17 +959,26 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                     <div className="border-t v2-hairline pt-2 space-y-1 text-[11px]">
                       <div className="flex justify-between">
                         <span className="text-[var(--v2-ink-muted)]">
-                          {lang === "vi" ? "Registry kênh chuẩn (tất cả tắt mặc định)" : "Canonical channel registry (all disabled)"}
+                          {lang === "vi" ? "Registry kênh (tất cả tắt mặc định)" : "Channel registry (all disabled)"}
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">{registry.totalPages} Pages</span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          {registry.verifiedDestinations ?? registry.totalPages}/{registry.totalChannels ?? 35}
+                        </span>
                       </div>
                       <div className="flex justify-between font-mono text-[var(--v2-ink-subtle)]">
                         <span>P11 Pilot: {registry.customerZeroPilotPageId}</span>
-                        <span>Hold: {registry.manualHoldCodes.join(", ")}</span>
+                        <span>
+                          {lang === "vi" ? "Thiếu đích" : "Missing"}: {registry.missingDestinations ?? 19}
+                        </span>
                       </div>
                       <div className="font-mono text-[var(--v2-ink-subtle)]">
                         {lang === "vi" ? "Khóa lịch sử" : "Protected"}: {registry.protectedPublishedCodes.join(", ")}
                       </div>
+                      {registry.manualHoldCodes.length > 0 && (
+                        <div className="font-mono text-[var(--v2-ink-subtle)]">
+                          Hold: {registry.manualHoldCodes.join(", ")}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -976,6 +1021,76 @@ export const V2CustomerZeroHub: React.FC<{ ctx: SociviV2SharedProps }> = ({ ctx 
                   )}
                 </div>
               </div>
+
+              {/* V2.14.2 Multi-Channel Operations Digest & Phase 1-4 Priority Matrix */}
+              {(digest || registry?.platformPriorityMatrix) && (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {digest && (
+                    <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-semibold text-[var(--v2-ink)]">
+                          {lang === "vi" ? "Tổng quan vận hành đa kênh (35 slot)" : "Multi-Channel Operations Digest (35 slots)"}
+                        </div>
+                        <V2StatusText
+                          label={digest.autoSent ? "AUTO_SEND" : "MANUAL_SNAPSHOT"}
+                          tone="accent"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Master xác minh" : "Master verified"}</span>
+                          <span className="font-semibold text-[var(--v2-ink)]">{digest.channels.verifiedDestinations}/{digest.channels.total}</span>
+                        </div>
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">HOLD_MISSING</span>
+                          <span className="font-semibold text-[var(--v2-warning)]">{digest.channels.missingDestinations}</span>
+                        </div>
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Chờ ghi Sheet" : "Writeback pending"}</span>
+                          <span>{digest.counts.writebackPending}</span>
+                        </div>
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Chờ bình luận ĐA" : "Answer pending"}</span>
+                          <span>{digest.counts.answerCommentsPending}</span>
+                        </div>
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Chờ duyệt ảnh" : "Visual review"}</span>
+                          <span>{digest.counts.needsVisualReview}</span>
+                        </div>
+                        <div className="rounded border v2-hairline px-2 py-1.5 flex justify-between">
+                          <span className="text-[var(--v2-ink-muted)]">{lang === "vi" ? "Chưa rõ kết quả" : "Uncertain"}</span>
+                          <span>{digest.counts.providerUncertain}</span>
+                        </div>
+                      </div>
+                      <div className="text-[11px] font-mono text-[var(--v2-ink-subtle)]">
+                        {lang === "vi" ? "Khung báo cáo ICT" : "ICT digest schedule"}: {digest.scheduleSlotsIct.join(" · ")} ({digest.timezone}) · autoSent=false
+                      </div>
+                    </div>
+                  )}
+
+                  {registry?.platformPriorityMatrix && (
+                    <div className="rounded-lg border v2-hairline p-4 space-y-2">
+                      <div className="font-semibold text-[var(--v2-ink)]">
+                        {lang === "vi" ? "Ưu tiên nền tảng Phase 1–4" : "Platform Priority Matrix (Phase 1–4)"}
+                      </div>
+                      <div className="divide-y v2-hairline">
+                        {registry.platformPriorityMatrix.map((entry) => (
+                          <div key={entry.platformId} className="flex items-center justify-between py-1.5 gap-2 text-[11px]">
+                            <span className="text-[var(--v2-ink)] truncate">
+                              <span className="font-mono text-[var(--v2-ink-subtle)] mr-1.5">P{entry.phase}</span>
+                              {entry.displayName}
+                            </span>
+                            <V2StatusText
+                              label={entry.status}
+                              tone={entry.status === "VERIFIED_LIVE" ? "success" : entry.status === "SUPPORTED" ? "accent" : "warning"}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {workflow && (
                 <div className="rounded-lg border v2-hairline p-4 space-y-2">

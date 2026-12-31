@@ -372,10 +372,18 @@ app.get("/api/ready", async (req, res) => {
       ? "CONFIGURED"
       : "CONFIGURATION_REQUIRED";
 
+  const memoryFallbackActive = defaultV29Store.isProductionMemoryFallback();
+  const firebaseEnvAligned = {
+    adminEnabled: process.env.FIREBASE_ADMIN_ENABLED === "true",
+    projectIdSet: Boolean((process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT || "").trim()),
+    databaseIdSet: Boolean((process.env.FIREBASE_DATABASE_ID || "").trim()),
+    adcOrCredentialsEnvSet: Boolean((process.env.GOOGLE_APPLICATION_CREDENTIALS || "").trim()),
+  };
   const anyConfigMissing =
     !persistenceConfigured || !mediaConfigured || !googleConfigured || !metaConfigured || !schedulerConfigured;
   const allReady =
     authReady &&
+    !memoryFallbackActive &&
     persistenceVerifiedLive &&
     mediaVerifiedLive &&
     googleVerifiedLive &&
@@ -386,9 +394,12 @@ app.get("/api/ready", async (req, res) => {
     ok: allReady,
     status: allReady ? "READY" : anyConfigMissing ? "CONFIGURATION_REQUIRED" : "NOT_READY",
     version: "2.13.1",
+    releaseTrack: "2.14.2-hardening",
     workspaceId: wsParam,
     billingEnabled: false,
     autoLivePublish: process.env.SOCIVI_AUTO_LIVE_PUBLISH === "true",
+    livePaymentsEnabled: false,
+    memoryFallbackActive,
     checks: {
       backendAuth: {
         enforced: authReady,
@@ -398,8 +409,11 @@ app.get("/api/ready", async (req, res) => {
       persistence: {
         configured: persistenceConfigured,
         verifiedLive: persistenceVerifiedLive,
-        ready: persistenceVerifiedLive,
+        ready: persistenceVerifiedLive && !memoryFallbackActive,
         backend: schedulerHealth.queueStorage.backend,
+        v29Backend: defaultV29Store.backend,
+        memoryFallbackBlocked: memoryFallbackActive,
+        firebaseContract: firebaseEnvAligned,
         status: persistenceStatus,
       },
       mediaStorage: {
@@ -427,6 +441,7 @@ app.get("/api/ready", async (req, res) => {
         verifiedLive: schedulerVerifiedLive,
         ready: schedulerVerifiedLive,
         lastExecutionAt: heartbeat?.lastExecutionAt ?? schedulerHealth.lastSuccessfulExecution ?? null,
+        evidenceSource: schedulerVerifiedLive ? "runtime_execution_heartbeat" : "none_verified",
         status: schedulerStatus,
       },
     },

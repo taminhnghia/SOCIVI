@@ -20,17 +20,18 @@
 
 ## 2. Checklist One-Time Setup Production (Mục 10)
 
-### 2.1 Firebase & Firestore (Dùng dự án hiện hữu)
+### 2.1 Firebase & Firestore (Dùng dự án hiện hữu — đúng hợp đồng `firebaseAdmin.ts`)
 - **Project ID**: `ai-studio-applet-webapp-d1040` (KHÔNG tạo project mới)
 - **Database ID**: `ai-studio-71000a06-0271-4576-b40e-285fb49b3f03` (KHÔNG tạo database mới)
-- **Biến môi trường server-side (Vercel)**:
+- **Biến môi trường server-side** (khớp chính xác `server/persistence/firebaseAdmin.ts`):
+  - `FIREBASE_ADMIN_ENABLED=true`
   - `FIREBASE_PROJECT_ID=ai-studio-applet-webapp-d1040`
-  - `FIRESTORE_DATABASE_ID=ai-studio-71000a06-0271-4576-b40e-285fb49b3f03`
-  - `FIREBASE_CLIENT_EMAIL` và `FIREBASE_PRIVATE_KEY` (hoặc service account JSON qua env server-side)
+  - `FIREBASE_DATABASE_ID=ai-studio-71000a06-0271-4576-b40e-285fb49b3f03`
+  - `GOOGLE_APPLICATION_CREDENTIALS=` (dùng ADC / Workload Identity Federation — **KHÔNG** tạo hoặc commit file service account private key JSON)
   - `REQUIRE_BACKEND_AUTH=true`
   - `SOCIVI_STRICT_PROD_PERSISTENCE=true`
   - `SOCIVI_TOKEN_ENCRYPTION_KEY` (tối thiểu 32 ký tự ngẫu nhiên)
-- **Kiểm tra**: `GET /api/ready?workspaceId=<workspace>` chỉ trả `READY` khi persistence, auth, storage, OAuth và scheduler có bằng chứng thực tế.
+- **Kiểm tra**: `GET /api/ready?workspaceId=<workspace>` chỉ trả `READY` khi auth bắt buộc, không chạy `memoryFallbackActive`, và persistence, cloud storage, OAuth, scheduler đều có bằng chứng thực tế.
 
 ### 2.2 Google Workspace OAuth (Sheets & Drive Private Media)
 - **Owner email**: `taminhnghia.vn@gmail.com`
@@ -45,11 +46,13 @@
   - Kết nối OAuth trong app, gọi `POST /api/socivi/customer-zero/google/test-access` kiểm tra đọc Sheet + Drive.
   - Gọi `POST /api/socivi/customer-zero/rwa/verify-drive-media` kiểm tra đọc binary thật, magic bytes và SHA-256 của 3 ảnh (K:M) thuộc đúng folder `N`.
 
-### 2.3 Meta Page `P11` (ROAR Customer Zero)
-- **Canonical Page ID**: `1549809328209675` (`ROAR Coffee World Menu`)
+### 2.3 Meta Page `P11` (ROAR Customer Zero) & `VN02`
+- **Canonical Page ID (`P11`)**: `1549809328209675` (`ROAR Coffee World Menu`)
+- **Canonical Page ID (`VN02`)**: `254326994722851` (`Nhìn Hình Đoán Câu`)
 - **Trạng thái bài viết được bảo vệ cứng**:
-  - `RWA001`, `RWA002`, `RWA003`, `RWA004`: ĐÃ ĐĂNG — bị khóa cứng (`PUBLISHED_HISTORY_PROTECTED`), tuyệt đối không đăng lại.
-  - `RWA005`: Giữ nguyên `HOLD` (`QC=HOLD`, `AUTO=FALSE`, `READY_MANUAL`) cho đến khi Owner duyệt trực quan và cập nhật.
+  - `P11`: **`RWA001`, `RWA002`, `RWA003`, `RWA004`, `RWA005`**: ĐÃ ĐĂNG — bị khóa cứng (`PUBLISHED_HISTORY_PROTECTED`), tuyệt đối không đăng lại. Riêng `RWA005` đã đăng live lúc `2026-12-29T14:01:00+07:00` (Post ID `122108269179590929`). Không dùng `RWA005` làm bài pilot.
+  - `VN02`: **`C208`**: ĐÃ ĐĂNG lúc `2026-12-29T13:49:00+07:00` (Post ID `1804978471627741`, Answer Comment ID `2193393741259666`). Tuyệt đối không đăng lại hoặc bình luận đáp án lần nữa.
+- **Kênh Master**: 35 slot tổng cộng — **16 kênh đã xác minh trong Master** (`sociviOAuthVerified: false` cho đến khi xác minh OAuth thật) và **19 slot `HOLD_MISSING_DESTINATION`** (không tự suy diễn Page ID/URL).
 - **Biến môi trường server-side**:
   - `META_APP_ID` / `META_APP_SECRET`
   - `META_REDIRECT_URI`

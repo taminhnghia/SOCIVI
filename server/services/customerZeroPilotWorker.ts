@@ -47,8 +47,46 @@ export const ROAR_P11_DRIVE_FOLDER_ID = "1KIU7In4f6Lh0waUty3FzGEPpS00TfLq5" as c
 export const ROAR_SKU_MASTER_FILE_ID = "1ooSR5I-WXuebT2SDdD5CsG45zXfeYeie" as const;
 export const TIM_MASTER_DATA_SHEET_ID = "16OSMB5g9k5eiNYB3cKeViDoq5U4O7KJg0xd9iaBZT9k" as const;
 
-export const ROAR_HISTORY_PROTECTED_CODES = ["RWA001", "RWA002", "RWA003", "RWA004"] as const;
-export const ROAR_MANUAL_HOLD_CODES = ["RWA005"] as const;
+export const ROAR_HISTORY_PROTECTED_CODES = ["RWA001", "RWA002", "RWA003", "RWA004", "RWA005"] as const;
+export const ROAR_MANUAL_HOLD_CODES: readonly string[] = [] as const;
+export const VN02_HISTORY_PROTECTED_CODES = ["C208"] as const;
+export const ALL_PROTECTED_PUBLISHED_CODES = [
+  ...ROAR_HISTORY_PROTECTED_CODES,
+  ...VN02_HISTORY_PROTECTED_CODES,
+] as const;
+
+export interface VerifiedHistoricalReceipt {
+  channelKey: string;
+  canonicalPageId: string;
+  contentCode: string;
+  providerPostId: string;
+  permalink: string | null;
+  answerCommentId?: string | null;
+  publishedAtIso: string;
+  source: "manual_reconciled";
+}
+
+export const KNOWN_PUBLISHED_HISTORY_RECEIPTS: readonly VerifiedHistoricalReceipt[] = [
+  {
+    channelKey: "P11",
+    canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+    contentCode: "RWA005",
+    providerPostId: "122108269179590929",
+    permalink: "https://www.facebook.com/roarcoffeeworldmenu/posts/pfbid0qjAM1RXmnz2LFdGuMoWMw1wJHnDHnSWfvPzjPgYFyDAtJDdW4xRMVch5Py332iFgl",
+    publishedAtIso: "2026-12-29T14:01:00+07:00",
+    source: "manual_reconciled",
+  },
+  {
+    channelKey: "VN02",
+    canonicalPageId: "254326994722851",
+    contentCode: "C208",
+    providerPostId: "1804978471627741",
+    permalink: null,
+    answerCommentId: "2193393741259666",
+    publishedAtIso: "2026-12-29T13:49:00+07:00",
+    source: "manual_reconciled",
+  },
+] as const;
 
 export interface CanonicalPageRegistryEntry {
   channelKey: string;
@@ -80,7 +118,7 @@ export const CANONICAL_CHANNEL_REGISTRY: readonly CanonicalPageRegistryEntry[] =
     enabledByDefault: false,
     autoLivePublish: false,
     isCustomerZeroPilot: true,
-    notes: "Customer Zero pilot page (https://www.facebook.com/roarcoffeeworldmenu/). RWA001–RWA004 PUBLISHED; RWA005 HOLD/READY_MANUAL.",
+    notes: "Customer Zero pilot page (https://www.facebook.com/roarcoffeeworldmenu/). RWA001–RWA005 PUBLISHED; do NOT use RWA005 as pilot.",
   },
   { channelKey: "T01", canonicalPageId: "1504990312695708", group: "tim_tech", displayName: "VinaOffice", enabledByDefault: false, autoLivePublish: false, isCustomerZeroPilot: false },
   { channelKey: "T02", canonicalPageId: "1548914294966898", group: "tim_tech", displayName: "NEXO ERP", enabledByDefault: false, autoLivePublish: false, isCustomerZeroPilot: false },
@@ -172,6 +210,41 @@ export type PublishLifecycleState =
   | "SHEET_WRITEBACK_PENDING"
   | "FAILED_RETRYABLE"
   | "FAILED_PERMANENT";
+
+export type ContentPackageFormat = "SINGLE_IMAGE" | "THREE_IMAGE_CAROUSEL";
+
+export type NormalizedQcStatus = "QC_PASSED" | "HOLD" | "FAILED" | "NEEDS_REVIEW" | "PENDING";
+
+/**
+ * Normalizes Sheet QC aliases (`PASS`, `PASSED`, `QC_PASSED`) without altering
+ * the meaning of `HOLD`, `FAILED`, or `NEEDS_REVIEW`.
+ */
+export function normalizeQcStatus(raw: string | null | undefined): NormalizedQcStatus {
+  const s = String(raw ?? "").trim().toUpperCase();
+  if (s === "PASS" || s === "PASSED" || s === "QC_PASSED") return "QC_PASSED";
+  if (s === "HOLD") return "HOLD";
+  if (s === "FAIL" || s === "FAILED") return "FAILED";
+  if (s === "NEEDS_REVIEW" || s === "REVIEW") return "NEEDS_REVIEW";
+  return "PENDING";
+}
+
+export function detectContentPackageFormat(
+  row: Pick<
+    RwaQueueRow,
+    "format" | "media_url_01" | "media_url_02" | "media_url_03" | "drive_file_id_01" | "drive_file_id_02" | "drive_file_id_03"
+  >,
+): ContentPackageFormat {
+  const fmt = String(row.format || "").trim().toUpperCase();
+  if (/SINGLE|1_IMAGE|ONE_IMAGE|PHOTO_SINGLE|SERIES_B|SERIES_C/.test(fmt)) {
+    return "SINGLE_IMAGE";
+  }
+  if (/3_IMAGE|THREE_IMAGE|CAROUSEL|MULTI/.test(fmt)) {
+    return "THREE_IMAGE_CAROUSEL";
+  }
+  const hasSlot2 = Boolean(row.drive_file_id_02 || row.media_url_02);
+  const hasSlot3 = Boolean(row.drive_file_id_03 || row.media_url_03);
+  return hasSlot2 || hasSlot3 ? "THREE_IMAGE_CAROUSEL" : "SINGLE_IMAGE";
+}
 
 export const VALID_PUBLISH_TRANSITIONS: Readonly<Record<PublishLifecycleState, readonly PublishLifecycleState[]>> = {
   DRAFT: ["CONTENT_APPROVED", "HOLD", "BLOCKED"],
@@ -313,6 +386,8 @@ export function validateRwaQueueRow(input: {
   const { row, workspaceId } = input;
   const expectedPageId = (input.expectedCanonicalPageId || ROAR_CUSTOMER_ZERO_PAGE_ID).trim();
   const codeUpper = row.post_code.trim().toUpperCase();
+  const contentFormat = detectContentPackageFormat(row);
+  const normalizedQc = normalizeQcStatus(row.qc_status);
   const computedPayloadSha256 = computeRwaPayloadSha256(row, input.binarySha256List);
   const idempotencyKey = buildRwaIdempotencyKey({
     workspaceId,
@@ -336,10 +411,10 @@ export function validateRwaQueueRow(input: {
     reasons,
   });
 
-  // 1. Protect historical published posts (RWA001–RWA004 + any dynamic published set)
-  if ((ROAR_HISTORY_PROTECTED_CODES as readonly string[]).includes(codeUpper)) {
+  // 1. Protect historical published posts (RWA001–RWA005, C208 + dynamic reconciled published set)
+  if ((ALL_PROTECTED_PUBLISHED_CODES as readonly string[]).includes(codeUpper)) {
     return base("PUBLISHED_HISTORY_PROTECTED", "DUPLICATE_BLOCKED", [
-      `${codeUpper} belongs to verified historical published posts (RWA001–RWA004) and must NEVER be reposted.`,
+      `${codeUpper} belongs to verified historical published posts (RWA001–RWA005 / C208) and must NEVER be reposted.`,
     ]);
   }
   if (
@@ -350,7 +425,7 @@ export function validateRwaQueueRow(input: {
     input.alreadyPublishedCodes?.has(codeUpper)
   ) {
     return base("DUPLICATE_BLOCKED", "DUPLICATE_BLOCKED", [
-      `${codeUpper} already has a published status, Post ID, or permalink.`,
+      `${codeUpper} already has a published status, Post ID, permalink, or reconciled receipt.`,
     ]);
   }
 
@@ -361,24 +436,35 @@ export function validateRwaQueueRow(input: {
     ]);
   }
 
-  // 3. Explicit RWA005 / HOLD / READY_MANUAL guard
+  // 3. Explicit HOLD / READY_MANUAL / FAILED / NEEDS_REVIEW guard
   if (
-    (ROAR_MANUAL_HOLD_CODES as readonly string[]).includes(codeUpper) ||
-    row.qc_status === "HOLD" ||
+    ROAR_MANUAL_HOLD_CODES.includes(codeUpper) ||
+    normalizedQc === "HOLD" ||
+    normalizedQc === "FAILED" ||
+    normalizedQc === "NEEDS_REVIEW" ||
     row.publish_status === "READY_MANUAL" ||
     row.publish_status === "HOLD"
   ) {
     return base("HOLD_BLOCKED", "HOLD", [
-      `${codeUpper} is held for manual review (QC=${row.qc_status || "HOLD"}, status=${row.publish_status || "HOLD"}).`,
+      `${codeUpper} is held for manual review (QC=${normalizedQc}, status=${row.publish_status || "HOLD"}).`,
     ]);
   }
 
-  // 4. Required fields from real A:V schema
-  const hasAllDriveIds = Boolean(row.drive_file_id_01 && row.drive_file_id_02 && row.drive_file_id_03);
-  const hasAllUrls = Boolean(row.media_url_01 && row.media_url_02 && row.media_url_03);
+  // 4. Required fields by Content Package format (SINGLE_IMAGE requires only slot 01; THREE_IMAGE_CAROUSEL requires 3 unique slots)
+  const isSingle = contentFormat === "SINGLE_IMAGE";
+  const hasSlot1Drive = Boolean(row.drive_file_id_01);
+  const hasSlot1Url = Boolean(row.media_url_01);
+  const hasAllDriveIds = isSingle
+    ? hasSlot1Drive
+    : Boolean(row.drive_file_id_01 && row.drive_file_id_02 && row.drive_file_id_03);
+  const hasAllUrls = isSingle
+    ? hasSlot1Url
+    : Boolean(row.media_url_01 && row.media_url_02 && row.media_url_03);
   if (!codeUpper || !row.caption_vi_en || !row.drive_folder_id || (!hasAllDriveIds && !hasAllUrls)) {
     return base("MISSING_REQUIRED_FIELDS", "HOLD", [
-      "Missing post_code (A), caption_vi_en (G), drive_folder_id (N), or 3 media URLs (H:J) / Drive IDs (K:M).",
+      isSingle
+        ? "SINGLE_IMAGE requires post_code (A), caption_vi_en (G), drive_folder_id (N), and slot 01 media URL (H) or Drive ID (K)."
+        : "THREE_IMAGE_CAROUSEL requires post_code (A), caption_vi_en (G), drive_folder_id (N), and 3 media URLs (H:J) or Drive IDs (K:M).",
     ]);
   }
 
@@ -389,21 +475,22 @@ export function validateRwaQueueRow(input: {
     ]);
   }
 
-  // 6. Enforce unique media references preserving 01 -> 02 -> 03 slot order
-  const refs = hasAllDriveIds
-    ? [row.drive_file_id_01, row.drive_file_id_02, row.drive_file_id_03]
-    : [row.media_url_01, row.media_url_02, row.media_url_03];
-  if (new Set(refs).size !== 3) {
-    return base("MEDIA_ORDER_INVALID", "HOLD", [
-      "Three media slots (01, 02, 03) must reference 3 distinct assets in exact order.",
-    ]);
-  }
-  if (!hasAllDriveIds) {
-    // URL fallback: enforce explicit 01/02/03 sequence markers to prevent RWA001 reversed-image regression
-    if (!/01/.test(row.media_url_01) || !/02/.test(row.media_url_02) || !/03/.test(row.media_url_03)) {
+  // 6. Enforce unique media references preserving slot order for THREE_IMAGE_CAROUSEL
+  if (!isSingle) {
+    const refs = hasAllDriveIds
+      ? [row.drive_file_id_01, row.drive_file_id_02, row.drive_file_id_03]
+      : [row.media_url_01, row.media_url_02, row.media_url_03];
+    if (new Set(refs).size !== 3) {
       return base("MEDIA_ORDER_INVALID", "HOLD", [
-        "Media URLs must preserve explicit 01 -> 02 -> 03 sequence when Drive IDs are absent.",
+        "Three media slots (01, 02, 03) must reference 3 distinct assets in exact order.",
       ]);
+    }
+    if (!hasAllDriveIds) {
+      if (!/01/.test(row.media_url_01) || !/02/.test(row.media_url_02) || !/03/.test(row.media_url_03)) {
+        return base("MEDIA_ORDER_INVALID", "HOLD", [
+          "Media URLs must preserve explicit 01 -> 02 -> 03 sequence when Drive IDs are absent.",
+        ]);
+      }
     }
   }
 
@@ -415,12 +502,12 @@ export function validateRwaQueueRow(input: {
     ]);
   }
 
-  // 8. Approval (O), QC (P), and Auto-dispatch (Q) flags
+  // 8. Approval (O), normalized QC (P), and Auto-dispatch (Q) flags
   if (row.approval_status !== "APPROVED") {
     return base("APPROVAL_REQUIRED", "DRAFT", [`approval_status (col O) must be APPROVED (got ${row.approval_status || "empty"}).`]);
   }
-  if (row.qc_status !== "PASSED" && row.qc_status !== "QC_PASSED") {
-    return base("QC_REQUIRED", "QC_PENDING", [`qc_status (col P) must be PASSED/QC_PASSED (got ${row.qc_status || "empty"}).`]);
+  if (normalizedQc !== "QC_PASSED") {
+    return base("QC_REQUIRED", "QC_PENDING", [`qc_status (col P) must normalize to QC_PASSED (PASS/PASSED/QC_PASSED; got ${row.qc_status || "empty"}).`]);
   }
   if (!row.auto_dispatch_enabled) {
     return base("AUTO_DISPATCH_DISABLED", "HOLD", ["auto_dispatch_enabled (col Q) is FALSE — automated dispatch blocked."]);
@@ -430,8 +517,8 @@ export function validateRwaQueueRow(input: {
     "OK",
     input.visualOrderVerified ? "DRY_RUN_PASSED" : "NEEDS_VISUAL_REVIEW",
     input.visualOrderVerified
-      ? ["Row passed all Gate B/V2.14.1 dry-run checks (live dispatch still requires explicit runtime authorization)."]
-      : ["Row passed technical checks; visual review of 01 -> 02 -> 03 order is still required before marking PUBLISHED_VERIFIED."],
+      ? [`${contentFormat} passed all V2.14.2 dry-run checks (live dispatch still requires explicit runtime authorization).`]
+      : [`${contentFormat} passed technical checks; visual review is required before marking PUBLISHED_VERIFIED.`],
     true,
   );
 }
@@ -455,16 +542,23 @@ export async function verifyRwaDriveMediaPack(input: {
   | { ok: true; assets: VerifiedDriveMediaAsset[]; binarySha256List: string[]; packHash: string }
   | { ok: false; code: string; failedSlot?: 1 | 2 | 3; error: string }
 > {
-  const driveIds: Array<{ slot: 1 | 2 | 3; fileId: string }> = [
-    { slot: 1, fileId: input.row.drive_file_id_01 },
-    { slot: 2, fileId: input.row.drive_file_id_02 },
-    { slot: 3, fileId: input.row.drive_file_id_03 },
-  ];
+  const format = detectContentPackageFormat(input.row);
+  const driveIds: Array<{ slot: 1 | 2 | 3; fileId: string }> =
+    format === "SINGLE_IMAGE"
+      ? [{ slot: 1, fileId: input.row.drive_file_id_01 }]
+      : [
+          { slot: 1, fileId: input.row.drive_file_id_01 },
+          { slot: 2, fileId: input.row.drive_file_id_02 },
+          { slot: 3, fileId: input.row.drive_file_id_03 },
+        ];
   if (!input.row.drive_folder_id || driveIds.some((d) => !d.fileId)) {
     return {
       ok: false,
       code: "MISSING_DRIVE_IDS",
-      error: "drive_folder_id (N) and all 3 Drive IDs (K:M) are required for private Drive binary verification.",
+      error:
+        format === "SINGLE_IMAGE"
+          ? "drive_folder_id (N) and Drive ID slot 01 (K) are required for SINGLE_IMAGE verification."
+          : "drive_folder_id (N) and all 3 Drive IDs (K:M) are required for THREE_IMAGE_CAROUSEL verification.",
     };
   }
   const assets: VerifiedDriveMediaAsset[] = [];
@@ -501,10 +595,18 @@ export interface RwaDispatchMarker extends V29StoredRecord {
   rowNumber: number | null;
   state: PublishLifecycleState;
   payloadSha256: string;
+  approvedPayloadSha256?: string | null;
+  dryRunPassedAt?: string | null;
+  liveDispatchClaimedAt?: string | null;
+  leaseOwner?: string | null;
+  leaseExpiresAt?: string | null;
+  attemptCount?: number;
   providerPostId: string | null;
   permalink: string | null;
   lastVerifiedAt: string | null;
   visualOrderVerified: boolean;
+  visualReviewedBy?: string | null;
+  visualReviewedAt?: string | null;
   sheetWritebackStatus: "PENDING" | "SYNCED" | "FAILED";
   notes: string;
 }
@@ -515,14 +617,27 @@ export async function claimDurableRwaDispatchMarker(
     row: RwaQueueRow;
     payloadSha256: string;
     mode: "dry_run" | "dispatch";
+    leaseOwner?: string;
+    leaseDurationMs?: number;
+    nowMs?: number;
   },
   store: V29DurableEnterpriseStore = defaultV29Store,
 ): Promise<
   | { ok: true; marker: RwaDispatchMarker; reusedDryRun: boolean }
-  | { ok: false; code: "DUPLICATE_BLOCKED" | "MEDIA_CHANGED" | "IN_FLIGHT_LOCKED" | "PUBLISHED_HISTORY_PROTECTED"; marker?: RwaDispatchMarker; error: string }
+  | {
+      ok: false;
+      code:
+        | "DUPLICATE_BLOCKED"
+        | "MEDIA_CHANGED"
+        | "IN_FLIGHT_LOCKED"
+        | "STALE_LEASE_RECONCILE_REQUIRED"
+        | "PUBLISHED_HISTORY_PROTECTED";
+      marker?: RwaDispatchMarker;
+      error: string;
+    }
 > {
   const codeUpper = input.row.post_code.trim().toUpperCase();
-  if ((ROAR_HISTORY_PROTECTED_CODES as readonly string[]).includes(codeUpper)) {
+  if ((ALL_PROTECTED_PUBLISHED_CODES as readonly string[]).includes(codeUpper)) {
     return {
       ok: false,
       code: "PUBLISHED_HISTORY_PROTECTED",
@@ -536,25 +651,34 @@ export async function claimDurableRwaDispatchMarker(
     contentCode: codeUpper,
   });
   const docId = `rwa_mk_${idempotencyKey.slice(0, 24)}`;
+  const nowMs = input.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const leaseMs = Math.max(5_000, input.leaseDurationMs ?? 60_000);
+  const leaseOwner = input.leaseOwner || `worker_${process.pid}`;
 
   return store.transact<
     | { ok: true; marker: RwaDispatchMarker; reusedDryRun: boolean }
-    | { ok: false; code: "DUPLICATE_BLOCKED" | "MEDIA_CHANGED" | "IN_FLIGHT_LOCKED"; marker?: RwaDispatchMarker; error: string }
+    | {
+        ok: false;
+        code: "DUPLICATE_BLOCKED" | "MEDIA_CHANGED" | "IN_FLIGHT_LOCKED" | "STALE_LEASE_RECONCILE_REQUIRED";
+        marker?: RwaDispatchMarker;
+        error: string;
+      }
   >(input.workspaceId, "idempotencyRecords", async (tx) => {
     const existing = await tx.get<RwaDispatchMarker>(docId);
-    const nowIso = new Date().toISOString();
 
     if (existing) {
       if (
         existing.state === "PUBLISHED_VERIFIED" ||
         existing.state === "NEEDS_VISUAL_REVIEW" ||
+        existing.state === "DUPLICATE_BLOCKED" ||
         Boolean(existing.providerPostId)
       ) {
         return {
           ok: false,
           code: "DUPLICATE_BLOCKED",
           marker: existing,
-          error: `${codeUpper} already has a published/readback marker (postId=${existing.providerPostId ?? "pending"}).`,
+          error: `${codeUpper} already has a published/readback marker (postId=${existing.providerPostId ?? "reconciled"}).`,
         };
       }
       if (existing.payloadSha256 && existing.payloadSha256 !== input.payloadSha256) {
@@ -572,21 +696,67 @@ export async function claimDurableRwaDispatchMarker(
           error: `${codeUpper} payload hash drifted from durable checkpoint.`,
         };
       }
-      if (input.mode === "dispatch" && (existing.state === "DISPATCHING" || existing.state === "PROVIDER_UNCERTAIN")) {
-        return {
-          ok: false,
-          code: "IN_FLIGHT_LOCKED",
-          marker: existing,
-          error: `${codeUpper} is already ${existing.state} — reconcile via GET readback instead of reposting.`,
-        };
+      if (input.mode === "dispatch") {
+        if (existing.state === "PROVIDER_UNCERTAIN") {
+          return {
+            ok: false,
+            code: "IN_FLIGHT_LOCKED",
+            marker: existing,
+            error: `${codeUpper} is PROVIDER_UNCERTAIN — reconcile via GET readback instead of reposting.`,
+          };
+        }
+        if (existing.state === "DISPATCHING") {
+          const leaseExpMs = existing.leaseExpiresAt ? Date.parse(existing.leaseExpiresAt) : 0;
+          if (leaseExpMs && nowMs > leaseExpMs) {
+            // Stale lease MUST enter PROVIDER_UNCERTAIN — NEVER blindly repost!
+            const uncertain: RwaDispatchMarker = {
+              ...existing,
+              state: "PROVIDER_UNCERTAIN",
+              leaseOwner: null,
+              leaseExpiresAt: null,
+              notes: "Lease expired during DISPATCHING — moved to PROVIDER_UNCERTAIN for GET reconciliation.",
+              updatedAt: nowIso,
+            };
+            tx.set(uncertain);
+            return {
+              ok: false,
+              code: "STALE_LEASE_RECONCILE_REQUIRED",
+              marker: uncertain,
+              error: `${codeUpper} lease expired while DISPATCHING — reconcile via GET readback before any retry.`,
+            };
+          }
+          return {
+            ok: false,
+            code: "IN_FLIGHT_LOCKED",
+            marker: existing,
+            error: `${codeUpper} is actively leased by ${existing.leaseOwner ?? "another worker"}.`,
+          };
+        }
       }
-      const updated: RwaDispatchMarker = {
+
+      // Dry-run checkpoint NEVER consumes live dispatch authorization or sets DISPATCHING/PUBLISHED
+      if (input.mode === "dry_run") {
+        const updatedDry: RwaDispatchMarker = {
+          ...existing,
+          dryRunPassedAt: nowIso,
+          updatedAt: nowIso,
+        };
+        tx.set(updatedDry);
+        return { ok: true, marker: updatedDry, reusedDryRun: true };
+      }
+
+      const claimed: RwaDispatchMarker = {
         ...existing,
-        state: input.mode === "dispatch" ? "DISPATCHING" : existing.state,
+        state: "DISPATCHING",
+        liveDispatchClaimedAt: nowIso,
+        leaseOwner,
+        leaseExpiresAt: new Date(nowMs + leaseMs).toISOString(),
+        attemptCount: (existing.attemptCount ?? 0) + 1,
+        approvedPayloadSha256: existing.approvedPayloadSha256 ?? existing.payloadSha256,
         updatedAt: nowIso,
       };
-      tx.set(updated);
-      return { ok: true, marker: updated, reusedDryRun: input.mode === "dry_run" };
+      tx.set(claimed);
+      return { ok: true, marker: claimed, reusedDryRun: false };
     }
 
     const created: RwaDispatchMarker = {
@@ -601,12 +771,18 @@ export async function claimDurableRwaDispatchMarker(
       rowNumber: input.row.rowNumber ?? null,
       state: input.mode === "dispatch" ? "DISPATCHING" : "DRY_RUN_PASSED",
       payloadSha256: input.payloadSha256,
+      approvedPayloadSha256: input.payloadSha256,
+      dryRunPassedAt: input.mode === "dry_run" ? nowIso : null,
+      liveDispatchClaimedAt: input.mode === "dispatch" ? nowIso : null,
+      leaseOwner: input.mode === "dispatch" ? leaseOwner : null,
+      leaseExpiresAt: input.mode === "dispatch" ? new Date(nowMs + leaseMs).toISOString() : null,
+      attemptCount: input.mode === "dispatch" ? 1 : 0,
       providerPostId: null,
       permalink: null,
       lastVerifiedAt: null,
       visualOrderVerified: false,
       sheetWritebackStatus: "PENDING",
-      notes: input.mode === "dispatch" ? "Durable dispatch lock acquired." : "Dry-run checkpoint recorded.",
+      notes: input.mode === "dispatch" ? "Durable dispatch lock & lease acquired." : "Dry-run checkpoint recorded (does not consume live authorization).",
     };
     tx.set(created);
     return { ok: true, marker: created, reusedDryRun: false };
@@ -1058,3 +1234,864 @@ export function lookupRoarV25TierByKg(monthlyKg: number): RoarPricingTier {
   if (safeKg >= 5) return ROAR_MASTER_V25_PRICING_TIERS[1];
   return ROAR_MASTER_V25_PRICING_TIERS[0];
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SOCIVI V2.14.2 — CUSTOMER ZERO MULTI-CHANNEL PUBLISHING EXTENSIONS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── A. Reconciled History Protection (Never rely on constants alone) ────────
+export async function reconcileManualPublishedHistory(
+  input: {
+    workspaceId: string;
+    receipts: ReadonlyArray<{
+      channelKey: string;
+      canonicalPageId: string;
+      contentCode: string;
+      providerPostId: string;
+      permalink?: string | null;
+      answerCommentId?: string | null;
+      publishedAtIso?: string;
+    }>;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<{ ok: true; reconciledCount: number; docIds: string[] }> {
+  const docIds: string[] = [];
+  const nowIso = new Date().toISOString();
+  for (const r of input.receipts) {
+    const codeUpper = r.contentCode.trim().toUpperCase();
+    if (!codeUpper || !r.canonicalPageId || !r.providerPostId) continue;
+    const idempotencyKey = buildRwaIdempotencyKey({
+      workspaceId: input.workspaceId,
+      provider: "facebook_pages",
+      canonicalPageId: r.canonicalPageId,
+      contentCode: codeUpper,
+    });
+    const docId = `rwa_mk_${idempotencyKey.slice(0, 24)}`;
+    const prev = await store.get<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", docId);
+    await store.put<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", {
+      id: docId,
+      workspaceId: input.workspaceId,
+      version: (prev?.version ?? 0) + 1,
+      createdAt: prev?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+      idempotencyKey,
+      contentCode: codeUpper,
+      canonicalPageId: r.canonicalPageId,
+      rowNumber: prev?.rowNumber ?? null,
+      state: "PUBLISHED_VERIFIED",
+      payloadSha256: prev?.payloadSha256 ?? "",
+      providerPostId: r.providerPostId,
+      permalink: r.permalink ?? prev?.permalink ?? null,
+      lastVerifiedAt: r.publishedAtIso ?? nowIso,
+      visualOrderVerified: true,
+      sheetWritebackStatus: "SYNCED",
+      notes: `Reconciled manual-published history (${r.channelKey}, postId=${r.providerPostId}${r.answerCommentId ? `, commentId=${r.answerCommentId}` : ""}).`,
+    });
+    docIds.push(docId);
+  }
+  return { ok: true, reconciledCount: docIds.length, docIds };
+}
+
+export function evaluateMixPlan9To1(input: {
+  items: ReadonlyArray<{ contentCode: string; contentFormat: ContentPackageFormat; isLegacyPreExisting?: boolean }>;
+  targetSingleCountPerBatch?: number;
+  batchSize?: number;
+}): {
+  newItemsCount: number;
+  singleCount: number;
+  threeImageCount: number;
+  legacyPreservedCount: number;
+  expectedSingleRatio: number;
+  actualSingleRatio: number;
+  aligned: boolean;
+} {
+  const batchSize = Math.max(1, input.batchSize ?? 10);
+  const targetSingle = Math.max(0, Math.min(batchSize, input.targetSingleCountPerBatch ?? 9));
+  const newItems = input.items.filter((i) => !i.isLegacyPreExisting);
+  const legacyPreservedCount = input.items.length - newItems.length;
+  const singleCount = newItems.filter((i) => i.contentFormat === "SINGLE_IMAGE").length;
+  const threeImageCount = newItems.filter((i) => i.contentFormat === "THREE_IMAGE_CAROUSEL").length;
+  const expectedSingleRatio = targetSingle / batchSize;
+  const actualSingleRatio = newItems.length > 0 ? singleCount / newItems.length : 1;
+  return {
+    newItemsCount: newItems.length,
+    singleCount,
+    threeImageCount,
+    legacyPreservedCount,
+    expectedSingleRatio,
+    actualSingleRatio,
+    aligned: newItems.length < batchSize ? true : Math.abs(actualSingleRatio - expectedSingleRatio) <= 0.1,
+  };
+}
+
+// ─── B. Content Package Contract & Public Safe View (Zero Answer Leak) ───────
+export interface ContentPackageSlot {
+  orderIndex: 1 | 2 | 3;
+  fileRef: string;
+  driveFileId: string | null;
+  dimensions: string;
+  aspectSpec: "4:5" | "1:1";
+  mimeType: string | null;
+  binarySha256: string | null;
+  qcStatus: NormalizedQcStatus;
+}
+
+export interface ContentPackageContract {
+  workspaceId: string;
+  brandId: string;
+  channelId: string;
+  contentCode: string;
+  contentFormat: ContentPackageFormat;
+  caption: string;
+  mediaSlots: ContentPackageSlot[];
+  mediaVersion: number;
+  payloadChecksum: string;
+  approvalStatus: string;
+  qcStatus: NormalizedQcStatus;
+  scheduledAt: string;
+  timezone: string;
+  providerReceipts: Array<{ providerPostId: string; permalink: string | null; verifiedAt: string }>;
+  answerCommentPolicy: "NONE" | "PRIVATE_AFTER_PUBLISH" | "MANUAL_ONLY";
+}
+
+export function toPublicContentPackageView<
+  T extends ContentPackageContract & { privateAnswerText?: string; answerText?: string; altText?: string },
+>(pkg: T): Omit<T, "privateAnswerText" | "answerText"> {
+  const { privateAnswerText: _p, answerText: _a, ...safe } = pkg;
+  return safe;
+}
+
+// ─── C. 35-Channel Operations Registry (16 Verified + 19 HOLD_MISSING_DESTINATION) ─
+export interface ChannelOperationsEntry {
+  channelKey: string;
+  canonicalPageId: string | null;
+  canonicalUrl: string | null;
+  group: "roar_world" | "tim_tech" | "vietnam_media" | "pending_destination";
+  brandName: string;
+  platform: "facebook_pages" | "instagram_business" | "tiktok" | "youtube" | "linkedin" | "zalo_oa";
+  masterSheetId: string | null;
+  driveFolderId: string | null;
+  supportedFormats: ContentPackageFormat[];
+  cadencePerDay: string;
+  timezone: string;
+  masterDestinationStatus: "VERIFIED_IN_MASTER" | "HOLD_MISSING_DESTINATION";
+  sociviOAuthVerified: false;
+  capabilityStatus: "UNSUPPORTED" | "SUPPORTED" | "CONFIGURATION_REQUIRED" | "CONFIGURED" | "VERIFIED_LIVE";
+  enabledByDefault: false;
+  autoLivePublish: false;
+  isCustomerZeroPilot: boolean;
+  holdReason: string | null;
+}
+
+export const UNMAPPED_CHANNEL_PLACEHOLDERS: readonly ChannelOperationsEntry[] = Array.from({ length: 19 }, (_, i) => {
+  const num = String(i + 1).padStart(2, "0");
+  return {
+    channelKey: `PENDING_${num}`,
+    canonicalPageId: null,
+    canonicalUrl: null,
+    group: "pending_destination" as const,
+    brandName: "Unmapped Master Slot",
+    platform: "facebook_pages" as const,
+    masterSheetId: null,
+    driveFolderId: null,
+    supportedFormats: ["SINGLE_IMAGE"] as ContentPackageFormat[],
+    cadencePerDay: "0",
+    timezone: "Asia/Ho_Chi_Minh",
+    masterDestinationStatus: "HOLD_MISSING_DESTINATION" as const,
+    sociviOAuthVerified: false as const,
+    capabilityStatus: "CONFIGURATION_REQUIRED" as const,
+    enabledByDefault: false as const,
+    autoLivePublish: false as const,
+    isCustomerZeroPilot: false,
+    holdReason: "HOLD_MISSING_DESTINATION — awaiting canonical Page URL/ID in Master sheet.",
+  };
+});
+
+export const CHANNEL_OPERATIONS_REGISTRY: readonly ChannelOperationsEntry[] = [
+  ...CANONICAL_CHANNEL_REGISTRY.map((c): ChannelOperationsEntry => ({
+    channelKey: c.channelKey,
+    canonicalPageId: c.canonicalPageId,
+    canonicalUrl: c.channelKey === "P11" ? "https://www.facebook.com/roarcoffeeworldmenu/" : null,
+    group: c.group,
+    brandName: c.displayName,
+    platform: "facebook_pages",
+    masterSheetId: c.channelKey === "P11" ? ROAR_P11_MASTER_SHEET_ID : null,
+    driveFolderId: c.channelKey === "P11" ? ROAR_P11_DRIVE_FOLDER_ID : null,
+    supportedFormats: ["SINGLE_IMAGE", "THREE_IMAGE_CAROUSEL"],
+    cadencePerDay: c.channelKey === "VN01" || c.channelKey === "VN02" ? "4-5" : "2-3",
+    timezone: "Asia/Ho_Chi_Minh",
+    masterDestinationStatus: "VERIFIED_IN_MASTER",
+    // Master verification does NOT prove SOCIVI OAuth publishing permissions!
+    sociviOAuthVerified: false,
+    capabilityStatus: "CONFIGURATION_REQUIRED",
+    enabledByDefault: false,
+    autoLivePublish: false,
+    isCustomerZeroPilot: c.isCustomerZeroPilot,
+    holdReason: "SOCIVI Meta OAuth publishing permission not yet verified live.",
+  })),
+  ...UNMAPPED_CHANNEL_PLACEHOLDERS,
+];
+
+export interface PlatformPriorityEntry {
+  phase: 1 | 2 | 3 | 4;
+  platformId: string;
+  displayName: string;
+  supportedFormats: string[];
+  status: "UNSUPPORTED" | "SUPPORTED" | "CONFIGURATION_REQUIRED" | "CONFIGURED" | "VERIFIED_LIVE";
+  notes: string;
+}
+
+export const PLATFORM_PRIORITY_MATRIX: readonly PlatformPriorityEntry[] = [
+  {
+    phase: 1,
+    platformId: "facebook_pages",
+    displayName: "Facebook Pages (Official Graph API)",
+    supportedFormats: ["SINGLE_IMAGE", "THREE_IMAGE_CAROUSEL"],
+    status: "CONFIGURATION_REQUIRED",
+    notes: "Primary Customer Zero target. Requires live Meta OAuth & per-Page permission verification.",
+  },
+  {
+    phase: 2,
+    platformId: "instagram_business",
+    displayName: "Instagram Business (Official API)",
+    supportedFormats: ["SINGLE_IMAGE", "THREE_IMAGE_CAROUSEL"],
+    status: "CONFIGURATION_REQUIRED",
+    notes: "Requires Professional account linked to verified Facebook Page and App Review.",
+  },
+  {
+    phase: 3,
+    platformId: "tiktok",
+    displayName: "TikTok (Content Posting API)",
+    supportedFormats: ["VIDEO"],
+    status: "SUPPORTED",
+    notes: "Distinguish video vs photo capabilities; official API review pending.",
+  },
+  {
+    phase: 3,
+    platformId: "youtube",
+    displayName: "YouTube (Data API v3)",
+    supportedFormats: ["VIDEO", "SHORTS"],
+    status: "SUPPORTED",
+    notes: "Separate Shorts vs standard video capability; Google OAuth scope pending.",
+  },
+  {
+    phase: 4,
+    platformId: "linkedin",
+    displayName: "LinkedIn (Official Share API)",
+    supportedFormats: ["SINGLE_IMAGE"],
+    status: "CONFIGURATION_REQUIRED",
+    notes: "Pending LinkedIn developer app credentials.",
+  },
+  {
+    phase: 4,
+    platformId: "zalo_oa",
+    displayName: "Zalo OA (Official API)",
+    supportedFormats: ["SINGLE_IMAGE"],
+    status: "CONFIGURATION_REQUIRED",
+    notes: "Pending Zalo OA webhook and access token verification.",
+  },
+] as const;
+
+// ─── D. Header-Validated Sheet Schema Adapter ────────────────────────────────
+export interface SheetHeaderMappingResult {
+  ok: boolean;
+  missingHeaders: string[];
+  columnIndexByField: Record<string, number>;
+}
+
+export function validateAndMapSheetHeaders(
+  headerRow: ReadonlyArray<unknown>,
+  requiredFieldAliases: Record<string, readonly string[]>,
+): SheetHeaderMappingResult {
+  const norm = (v: unknown) =>
+    String(v ?? "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+
+  const normalizedHeaders = headerRow.map(norm);
+  const columnIndexByField: Record<string, number> = {};
+  const missingHeaders: string[] = [];
+
+  for (const [field, aliases] of Object.entries(requiredFieldAliases)) {
+    const aliasSet = new Set(aliases.map(norm));
+    const idx = normalizedHeaders.findIndex((h) => aliasSet.has(h));
+    if (idx === -1) missingHeaders.push(field);
+    else columnIndexByField[field] = idx;
+  }
+
+  return { ok: missingHeaders.length === 0, missingHeaders, columnIndexByField };
+}
+
+export const P11_REQUIRED_SHEET_HEADER_ALIASES: Record<string, readonly string[]> = {
+  post_code: ["post_code", "ma_bai", "content_code"],
+  canonical_page_id: ["canonical_page_id", "page_id"],
+  format: ["format", "dinh_dang"],
+  scheduled_at_iso: ["scheduled_at_iso", "gio_iso", "scheduled_at"],
+  caption_vi_en: ["caption_vi_en", "caption"],
+  approval_status: ["approval_status", "duyet", "approval"],
+  qc_status: ["qc_status", "qc"],
+  publish_status: ["publish_status", "trang_thai", "status"],
+};
+
+// ─── E. Integrated Publishing Pipeline Step (Mockable Provider Adapter) ─────
+export interface PublishingProviderAdapter {
+  uploadMedia(input: { fileId: string; slot: 1 | 2 | 3; sha256: string }): Promise<{ mediaId: string }>;
+  publishPost(input: {
+    canonicalPageId: string;
+    caption: string;
+    mediaIds: string[];
+    contentFormat: ContentPackageFormat;
+  }): Promise<{ providerPostId: string }>;
+  readbackPost(input: { providerPostId: string }): Promise<{
+    found: boolean;
+    providerPostId?: string;
+    canonicalPageId?: string;
+    caption?: string;
+    attachmentCount?: number;
+    permalink?: string | null;
+    visualOrderProvable?: boolean;
+  }>;
+}
+
+export async function executePublishingPipelineStep(
+  input: {
+    workspaceId: string;
+    row: RwaQueueRow;
+    expectedCanonicalPageId: string;
+    providerAdapter?: PublishingProviderAdapter;
+    driveAccessToken?: string | null;
+    fetchFn?: FetchLike;
+    dryRun?: boolean;
+    livePublishAuthorized?: boolean;
+    leaseOwner?: string;
+    alreadyPublishedCodes?: ReadonlySet<string>;
+    sheetWritebackFn?: (patch: ReturnType<typeof buildSheetWritebackOnlyPatch>) => Promise<{ ok: boolean; error?: string }>;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<{
+  ok: boolean;
+  state: PublishLifecycleState;
+  code: string;
+  providerPostId: string | null;
+  permalink: string | null;
+  writebackStatus: "NOT_APPLICABLE" | "SYNCED" | "WRITEBACK_PENDING";
+  reason: string;
+}> {
+  const autoLiveEnv = process.env.SOCIVI_AUTO_LIVE_PUBLISH === "true";
+  const effectiveDryRun = input.dryRun !== false || !autoLiveEnv || input.livePublishAuthorized !== true;
+
+  if (!effectiveDryRun) {
+    store.assertDurableForLive(`publish:${input.row.post_code}`);
+  }
+
+  let binarySha256List: string[] | undefined;
+  if (input.driveAccessToken && input.row.drive_folder_id && input.row.drive_file_id_01) {
+    const pack = await verifyRwaDriveMediaPack({
+      row: input.row,
+      accessToken: input.driveAccessToken,
+      fetchFn: input.fetchFn,
+    });
+    if (!pack.ok) {
+      return {
+        ok: false,
+        state: "HOLD",
+        code: pack.code,
+        providerPostId: null,
+        permalink: null,
+        writebackStatus: "NOT_APPLICABLE",
+        reason: pack.error,
+      };
+    }
+    binarySha256List = pack.binarySha256List;
+  }
+
+  const validation = validateRwaQueueRow({
+    workspaceId: input.workspaceId,
+    row: input.row,
+    expectedCanonicalPageId: input.expectedCanonicalPageId,
+    alreadyPublishedCodes: input.alreadyPublishedCodes,
+    binarySha256List,
+  });
+  if (!validation.allowedForDispatch) {
+    return {
+      ok: false,
+      state: validation.nextState,
+      code: validation.code,
+      providerPostId: null,
+      permalink: null,
+      writebackStatus: "NOT_APPLICABLE",
+      reason: validation.reasons[0] || "Blocked by validation.",
+    };
+  }
+
+  const claim = await claimDurableRwaDispatchMarker(
+    {
+      workspaceId: input.workspaceId,
+      row: input.row,
+      payloadSha256: validation.computedPayloadSha256,
+      mode: effectiveDryRun ? "dry_run" : "dispatch",
+      leaseOwner: input.leaseOwner,
+    },
+    store,
+  );
+  if (!claim.ok) {
+    return {
+      ok: false,
+      state: claim.marker?.state ?? "DUPLICATE_BLOCKED",
+      code: claim.code,
+      providerPostId: claim.marker?.providerPostId ?? null,
+      permalink: claim.marker?.permalink ?? null,
+      writebackStatus: "NOT_APPLICABLE",
+      reason: claim.error,
+    };
+  }
+
+  if (effectiveDryRun || !input.providerAdapter) {
+    return {
+      ok: true,
+      state: "DRY_RUN_PASSED",
+      code: "DRY_RUN_PASSED",
+      providerPostId: null,
+      permalink: null,
+      writebackStatus: "NOT_APPLICABLE",
+      reason: "Dry-run checkpoint saved without consuming live dispatch authorization or calling provider POST.",
+    };
+  }
+
+  const format = detectContentPackageFormat(input.row);
+  const slots: Array<{ slot: 1 | 2 | 3; fileId: string }> =
+    format === "SINGLE_IMAGE"
+      ? [{ slot: 1, fileId: input.row.drive_file_id_01 || input.row.media_url_01 }]
+      : [
+          { slot: 1, fileId: input.row.drive_file_id_01 || input.row.media_url_01 },
+          { slot: 2, fileId: input.row.drive_file_id_02 || input.row.media_url_02 },
+          { slot: 3, fileId: input.row.drive_file_id_03 || input.row.media_url_03 },
+        ];
+
+  const uploadedMediaIds: string[] = [];
+  for (let i = 0; i < slots.length; i += 1) {
+    const up = await input.providerAdapter.uploadMedia({
+      fileId: slots[i].fileId,
+      slot: slots[i].slot,
+      sha256: binarySha256List?.[i] || validation.computedPayloadSha256,
+    });
+    uploadedMediaIds.push(up.mediaId);
+  }
+
+  // Provider POST: any timeout/network error MUST transition to PROVIDER_UNCERTAIN (never blind repost!)
+  let providerPostId: string;
+  try {
+    const postRes = await input.providerAdapter.publishPost({
+      canonicalPageId: input.row.canonical_page_id,
+      caption: input.row.caption_vi_en,
+      mediaIds: uploadedMediaIds,
+      contentFormat: format,
+    });
+    providerPostId = String(postRes.providerPostId || "").trim();
+    if (!providerPostId) throw new Error("Provider returned empty post ID.");
+  } catch (err) {
+    await store.put<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", {
+      ...claim.marker,
+      state: "PROVIDER_UNCERTAIN",
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      notes: `Post outcome uncertain (${err instanceof Error ? err.message : "network error"}) — reconcile via GET readback; NEVER repost blindly.`,
+      updatedAt: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      state: "PROVIDER_UNCERTAIN",
+      code: "TIMEOUT_AFTER_POST",
+      providerPostId: null,
+      permalink: null,
+      writebackStatus: "NOT_APPLICABLE",
+      reason: "Timeout or error during provider POST; moved to PROVIDER_UNCERTAIN.",
+    };
+  }
+
+  // Mandatory GET readback verification
+  const rb = await input.providerAdapter.readbackPost({ providerPostId }).catch(() => ({
+    found: false as const,
+    providerPostId: undefined,
+    canonicalPageId: undefined,
+    attachmentCount: undefined,
+    permalink: null,
+    visualOrderProvable: false,
+  }));
+  const rbPageMatches = !rb.canonicalPageId || rb.canonicalPageId === input.expectedCanonicalPageId;
+  const rbCountMatches = rb.attachmentCount === undefined || rb.attachmentCount === uploadedMediaIds.length;
+  if (!rb.found || !rbPageMatches || !rbCountMatches) {
+    await store.put<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", {
+      ...claim.marker,
+      state: "PROVIDER_UNCERTAIN",
+      providerPostId,
+      permalink: rb.permalink ?? null,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      notes: "Mandatory GET readback failed or mismatched canonical Page/media count — manual check required.",
+      updatedAt: new Date().toISOString(),
+    });
+    return {
+      ok: false,
+      state: "PROVIDER_UNCERTAIN",
+      code: "READBACK_VERIFICATION_FAILED",
+      providerPostId,
+      permalink: rb.permalink ?? null,
+      writebackStatus: "NOT_APPLICABLE",
+      reason: "Provider GET readback failed or mismatched expected Page/media count.",
+    };
+  }
+
+  // Payload order is NOT proof of visual display order — default to NEEDS_VISUAL_REVIEW
+  const finalState: PublishLifecycleState = "NEEDS_VISUAL_REVIEW";
+  const nowIso = new Date().toISOString();
+  const patch = buildSheetWritebackOnlyPatch({
+    contentCode: input.row.post_code,
+    publishStatus: finalState,
+    providerPostId,
+    permalink: rb.permalink ?? null,
+    lastVerifiedAt: nowIso,
+    notes: "Provider GET readback verified; awaiting authenticated visual review.",
+  });
+
+  let writebackStatus: "SYNCED" | "WRITEBACK_PENDING" = "WRITEBACK_PENDING";
+  if (input.sheetWritebackFn) {
+    const wb = await input.sheetWritebackFn(patch).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : "writeback error" }));
+    if (wb.ok) writebackStatus = "SYNCED";
+  }
+  if (writebackStatus === "WRITEBACK_PENDING") {
+    await enqueueSheetWritebackOnly(
+      {
+        workspaceId: input.workspaceId,
+        jobId: claim.marker.id,
+        contentCode: input.row.post_code,
+        sheetId: ROAR_P11_MASTER_SHEET_ID,
+        sheetRange: "Hàng đợi xuất bản!A:V",
+        externalPostId: providerPostId,
+        permalink: rb.permalink ?? "",
+        actualPublishedAt: nowIso,
+        lastError: "Sheet writeback pending independent retry (never reposts).",
+      },
+      store,
+    );
+  }
+
+  await store.put<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", {
+    ...claim.marker,
+    state: finalState,
+    providerPostId,
+    permalink: rb.permalink ?? null,
+    lastVerifiedAt: nowIso,
+    leaseOwner: null,
+    leaseExpiresAt: null,
+    visualOrderVerified: false,
+    sheetWritebackStatus: writebackStatus === "SYNCED" ? "SYNCED" : "PENDING",
+    notes: patch.columns.notes,
+    updatedAt: nowIso,
+  });
+
+  return {
+    ok: true,
+    state: finalState,
+    code: "AWAITING_VISUAL_REVIEW",
+    providerPostId,
+    permalink: rb.permalink ?? null,
+    writebackStatus,
+    reason: "Provider POST + GET readback verified; awaiting authenticated visual review before PUBLISHED_VERIFIED.",
+  };
+}
+
+/**
+ * Server-authoritative visual review confirmation.
+ * Rejects forged client-supplied post IDs — only transitions an EXISTING provider-verified receipt.
+ */
+export async function confirmVisualReviewByAuthenticatedReviewer(
+  input: {
+    workspaceId: string;
+    canonicalPageId: string;
+    contentCode: string;
+    providerPostId: string;
+    reviewerEmail: string;
+    reviewerRole: string;
+    visualPassed: boolean;
+    evidenceRef: string;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<
+  | { ok: true; state: PublishLifecycleState; marker: RwaDispatchMarker }
+  | { ok: false; code: "RECEIPT_NOT_FOUND" | "PROVIDER_POST_ID_MISMATCH" | "MISSING_EVIDENCE"; error: string }
+> {
+  const codeUpper = input.contentCode.trim().toUpperCase();
+  if (!input.evidenceRef.trim()) {
+    return { ok: false, code: "MISSING_EVIDENCE", error: "Visual review requires a screenshot/evidence reference." };
+  }
+  const idempotencyKey = buildRwaIdempotencyKey({
+    workspaceId: input.workspaceId,
+    provider: "facebook_pages",
+    canonicalPageId: input.canonicalPageId,
+    contentCode: codeUpper,
+  });
+  const docId = `rwa_mk_${idempotencyKey.slice(0, 24)}`;
+  const existing = await store.get<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", docId);
+  if (!existing || !existing.providerPostId) {
+    return {
+      ok: false,
+      code: "RECEIPT_NOT_FOUND",
+      error: "No provider-verified receipt found for this content code. Client-supplied post IDs cannot create verified receipts.",
+    };
+  }
+  if (existing.providerPostId !== input.providerPostId.trim()) {
+    return {
+      ok: false,
+      code: "PROVIDER_POST_ID_MISMATCH",
+      error: `Expected verified providerPostId ${existing.providerPostId}, got ${input.providerPostId}.`,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextState: PublishLifecycleState = input.visualPassed ? "PUBLISHED_VERIFIED" : "HOLD";
+  const updated = await store.put<RwaDispatchMarker>(input.workspaceId, "idempotencyRecords", {
+    ...existing,
+    state: nextState,
+    visualOrderVerified: input.visualPassed,
+    visualReviewedBy: input.reviewerEmail,
+    visualReviewedAt: nowIso,
+    notes: `Visual review ${input.visualPassed ? "PASSED" : "FAILED"} by ${input.reviewerEmail} (${input.reviewerRole}), evidence=${input.evidenceRef.trim()}.`,
+    updatedAt: nowIso,
+  });
+  return { ok: true, state: nextState, marker: updated };
+}
+
+// ─── F. VN01/VN02 Interactive Content & Private Answer Comment Job ───────────
+export interface AnswerCommentJobRecord extends V29StoredRecord {
+  recordKind: "v2142_answer_comment_job";
+  questionContentCode: string;
+  canonicalPageId: string;
+  parentPostId: string;
+  answerTextPrivate: string;
+  answerVersion: string;
+  answerApproved: boolean;
+  answerApprovedBy: string | null;
+  scheduledAtIso: string;
+  idempotencyKey: string;
+  status: "PENDING" | "COMMENTED_VERIFIED" | "MANUAL_COMMENT_TASK" | "DUPLICATE_BLOCKED" | "HELD_UNAPPROVED";
+  providerCommentId: string | null;
+  commentPermalink: string | null;
+  notes: string;
+}
+
+export function buildAnswerCommentIdempotencyKey(input: {
+  workspaceId: string;
+  platform: string;
+  canonicalPageId: string;
+  parentPostId: string;
+  answerVersion: string;
+}): string {
+  return crypto
+    .createHash("sha256")
+    .update(
+      [
+        input.workspaceId.trim().toLowerCase(),
+        input.platform.trim().toLowerCase(),
+        input.canonicalPageId.trim(),
+        input.parentPostId.trim(),
+        input.answerVersion.trim().toLowerCase(),
+      ].join("::"),
+    )
+    .digest("hex");
+}
+
+export async function createPrivateAnswerCommentJob(
+  input: {
+    workspaceId: string;
+    questionContentCode: string;
+    canonicalPageId: string;
+    parentPostId: string;
+    answerText: string;
+    answerVersion?: string;
+    answerApproved?: boolean;
+    answerApprovedBy?: string | null;
+    scheduledAtIso: string;
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<AnswerCommentJobRecord> {
+  const answerVersion = input.answerVersion || "v1";
+  const idempotencyKey = buildAnswerCommentIdempotencyKey({
+    workspaceId: input.workspaceId,
+    platform: "facebook_pages",
+    canonicalPageId: input.canonicalPageId,
+    parentPostId: input.parentPostId,
+    answerVersion,
+  });
+  const docId = `ans_${idempotencyKey.slice(0, 20)}`;
+  return store.put<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", {
+    id: docId,
+    workspaceId: input.workspaceId,
+    recordKind: "v2142_answer_comment_job",
+    questionContentCode: input.questionContentCode.trim().toUpperCase(),
+    canonicalPageId: input.canonicalPageId.trim(),
+    parentPostId: input.parentPostId.trim(),
+    answerTextPrivate: input.answerText.trim(),
+    answerVersion,
+    answerApproved: input.answerApproved === true,
+    answerApprovedBy: input.answerApprovedBy ?? null,
+    scheduledAtIso: input.scheduledAtIso,
+    idempotencyKey,
+    status: input.answerApproved ? "PENDING" : "HELD_UNAPPROVED",
+    providerCommentId: null,
+    commentPermalink: null,
+    notes: "Answer stored privately on server — never exposed in captions, images, alt text, or public previews.",
+  });
+}
+
+export async function executeAnswerCommentJob(
+  input: {
+    workspaceId: string;
+    jobId: string;
+    hasOfficialCommentPermission: boolean;
+    commentAdapter?: {
+      listComments(parentPostId: string): Promise<Array<{ id: string; message: string }>>;
+      postComment(parentPostId: string, message: string): Promise<{ commentId: string; permalink?: string | null }>;
+    };
+  },
+  store: V29DurableEnterpriseStore = defaultV29Store,
+): Promise<{
+  ok: boolean;
+  status: AnswerCommentJobRecord["status"];
+  providerCommentId: string | null;
+  reason: string;
+}> {
+  const job = await store.get<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", input.jobId);
+  if (!job || job.recordKind !== "v2142_answer_comment_job") {
+    return { ok: false, status: "HELD_UNAPPROVED", providerCommentId: null, reason: "Answer comment job not found." };
+  }
+
+  // Hard protection for C208 existing answer comment
+  if (job.questionContentCode === "C208" || job.parentPostId === "1804978471627741") {
+    await store.put<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", {
+      ...job,
+      status: "DUPLICATE_BLOCKED",
+      providerCommentId: "2193393741259666",
+      notes: "C208 already has published answer comment 2193393741259666 — blocked permanently.",
+    });
+    return {
+      ok: false,
+      status: "DUPLICATE_BLOCKED",
+      providerCommentId: "2193393741259666",
+      reason: "C208 already has published answer comment 2193393741259666 — never comment again.",
+    };
+  }
+  if (job.status === "COMMENTED_VERIFIED" || job.providerCommentId) {
+    return {
+      ok: false,
+      status: "DUPLICATE_BLOCKED",
+      providerCommentId: job.providerCommentId,
+      reason: "Answer comment already verified for this parent post & answerVersion.",
+    };
+  }
+  if (!job.answerApproved) {
+    return {
+      ok: false,
+      status: "HELD_UNAPPROVED",
+      providerCommentId: null,
+      reason: "Answer text must be explicitly approved before commenting.",
+    };
+  }
+  if (!input.hasOfficialCommentPermission || !input.commentAdapter) {
+    await store.put<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", {
+      ...job,
+      status: "MANUAL_COMMENT_TASK",
+      notes: "Official comment API/permission unavailable — created explicit manual comment task.",
+    });
+    return {
+      ok: false,
+      status: "MANUAL_COMMENT_TASK",
+      providerCommentId: null,
+      reason: "Official comment API/permission unavailable — manual task created instead of bypassing platform rules.",
+    };
+  }
+
+  const existing = await input.commentAdapter.listComments(job.parentPostId);
+  const alreadyCommented = existing.some((c) => c.message.trim() === job.answerTextPrivate.trim());
+  if (alreadyCommented) {
+    await store.put<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", {
+      ...job,
+      status: "DUPLICATE_BLOCKED",
+      notes: "Matching answer comment already exists on provider post.",
+    });
+    return {
+      ok: false,
+      status: "DUPLICATE_BLOCKED",
+      providerCommentId: existing[0]?.id ?? null,
+      reason: "Matching answer comment already exists on provider post.",
+    };
+  }
+
+  const posted = await input.commentAdapter.postComment(job.parentPostId, job.answerTextPrivate);
+  await store.put<AnswerCommentJobRecord>(input.workspaceId, "syncSnapshots", {
+    ...job,
+    status: "COMMENTED_VERIFIED",
+    providerCommentId: posted.commentId,
+    commentPermalink: posted.permalink ?? null,
+    notes: "Official answer comment posted & verified.",
+  });
+  return {
+    ok: true,
+    status: "COMMENTED_VERIFIED",
+    providerCommentId: posted.commentId,
+    reason: "Answer comment posted and receipt persisted.",
+  };
+}
+
+// ─── G. Operations Digest (ICT 08:30 / 13:30 / 21:00 — Real Counts Only) ────
+export const OPERATIONS_DIGEST_TIMES_ICT = ["08:30", "13:30", "21:00"] as const;
+
+export async function computeOperationsDigest(
+  workspaceId: string,
+  store: V29DurableEnterpriseStore = defaultV29Store,
+) {
+  const markers = await store.list<RwaDispatchMarker>(workspaceId, "idempotencyRecords", {
+    limit: 1000,
+    filter: (d) => String(d.id).startsWith("rwa_mk_"),
+  });
+  const writebacks = await store.list<V29StoredRecord & { status?: string }>(workspaceId, "syncSnapshots", {
+    limit: 1000,
+    filter: (d) => String(d.id).startsWith("wb_") && d.status === "pending",
+  });
+  const answerJobs = await store.list<AnswerCommentJobRecord>(workspaceId, "syncSnapshots", {
+    limit: 1000,
+    filter: (d) => d.recordKind === "v2142_answer_comment_job",
+  });
+
+  const verifiedDestinations = CHANNEL_OPERATIONS_REGISTRY.filter((c) => c.masterDestinationStatus === "VERIFIED_IN_MASTER").length;
+  const missingDestinations = CHANNEL_OPERATIONS_REGISTRY.filter((c) => c.masterDestinationStatus === "HOLD_MISSING_DESTINATION").length;
+
+  return {
+    ok: true as const,
+    workspaceId,
+    timezone: "Asia/Ho_Chi_Minh" as const,
+    scheduleSlotsIct: OPERATIONS_DIGEST_TIMES_ICT,
+    autoSent: false as const,
+    generatedAt: new Date().toISOString(),
+    channels: {
+      total: CHANNEL_OPERATIONS_REGISTRY.length,
+      verifiedDestinations,
+      missingDestinations,
+    },
+    counts: {
+      publishedVerified: markers.filter((m) => m.state === "PUBLISHED_VERIFIED").length,
+      needsVisualReview: markers.filter((m) => m.state === "NEEDS_VISUAL_REVIEW").length,
+      providerUncertain: markers.filter((m) => m.state === "PROVIDER_UNCERTAIN").length,
+      hold: markers.filter((m) => m.state === "HOLD").length,
+      mediaChanged: markers.filter((m) => m.state === "MEDIA_CHANGED").length,
+      writebackPending: writebacks.length,
+      answerCommentsPending: answerJobs.filter((j) => j.status === "PENDING" || j.status === "MANUAL_COMMENT_TASK" || j.status === "HELD_UNAPPROVED").length,
+    },
+  };
+}
+

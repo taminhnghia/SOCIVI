@@ -552,6 +552,26 @@ export class V29DurableEnterpriseStore {
       migratedJobs,
     };
   }
+
+  /**
+   * Returns true when running in production/serverless on a non-durable memory fallback.
+   */
+  isProductionMemoryFallback(env: NodeJS.ProcessEnv = process.env): boolean {
+    const isProdOrServerless =
+      env.NODE_ENV === "production" || Boolean(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME);
+    return isProdOrServerless && (this.backend === "demo_memory" || !this.durable);
+  }
+
+  /**
+   * Fail-closed guard for live publishing, durable receipts, and authoritative mutations in production.
+   */
+  assertDurableForLive(operation: string, env: NodeJS.ProcessEnv = process.env): void {
+    if (this.isProductionMemoryFallback(env)) {
+      throw new Error(
+        `DURABLE_PERSISTENCE_REQUIRED: Cannot execute live operation '${operation}' while running on non-durable memory fallback (${this.backend}). Configure FIREBASE_ADMIN_ENABLED=true, FIREBASE_PROJECT_ID, FIREBASE_DATABASE_ID, and ADC.`,
+      );
+    }
+  }
 }
 
 export function createDefaultV29Store(): V29DurableEnterpriseStore {

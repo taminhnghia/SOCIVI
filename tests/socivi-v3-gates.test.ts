@@ -12,24 +12,45 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  ALL_PROTECTED_PUBLISHED_CODES,
   CANONICAL_CHANNEL_REGISTRY,
+  CHANNEL_OPERATIONS_REGISTRY,
+  KNOWN_PUBLISHED_HISTORY_RECEIPTS,
+  OPERATIONS_DIGEST_TIMES_ICT,
+  P11_REQUIRED_SHEET_HEADER_ALIASES,
+  PLATFORM_PRIORITY_MATRIX,
   ROAR_CUSTOMER_ZERO_PAGE_ID,
   ROAR_HISTORY_PROTECTED_CODES,
   ROAR_MANUAL_HOLD_CODES,
   ROAR_P11_DRIVE_FOLDER_ID,
   RWA_QUEUE_COLUMNS_A_TO_V,
+  VN02_HISTORY_PROTECTED_CODES,
   buildReconciliationDecision,
   buildRwaIdempotencyKey,
   buildSheetWritebackOnlyPatch,
   canTransitionPublishState,
   claimDurableRwaDispatchMarker,
+  computeOperationsDigest,
   computeRwaPayloadSha256,
+  confirmVisualReviewByAuthenticatedReviewer,
+  createPrivateAnswerCommentJob,
+  detectContentPackageFormat,
+  evaluateMixPlan9To1,
+  executeAnswerCommentJob,
+  executePublishingPipelineStep,
   executeRwaSchedulerTick,
   lookupRoarV25TierByKg,
+  normalizeQcStatus,
   parseRwaQueueRowArray,
+  reconcileManualPublishedHistory,
   recordProviderReadbackAndEnqueueWriteback,
+  toPublicContentPackageView,
+  validateAndMapSheetHeaders,
   validateRwaQueueRow,
   verifyRwaDriveMediaPack,
+  type ContentPackageContract,
+  type PublishingProviderAdapter,
+  type RwaDispatchMarker,
 } from "../server/services/customerZeroPilotWorker";
 import {
   AI_SALES_LOGICAL_ROLES,
@@ -160,11 +181,29 @@ describe("SOCIVI V2.14.1 / Gate B — REAL P11 Sheet A:V Contract & PR #1 Worker
     }
   });
 
-  it("blocks RWA005 HOLD/READY_MANUAL, wrong Page ID, invalid ISO schedule, and duplicate permalink", () => {
-    assert.ok((ROAR_MANUAL_HOLD_CODES as readonly string[]).includes("RWA005"));
+  it("protects RWA001–RWA005 & C208 published history, and blocks HOLD/READY_MANUAL, wrong Page ID, invalid ISO schedule, and duplicate permalink", () => {
+    assert.deepEqual([...ROAR_HISTORY_PROTECTED_CODES], ["RWA001", "RWA002", "RWA003", "RWA004", "RWA005"]);
+    assert.deepEqual([...VN02_HISTORY_PROTECTED_CODES], ["C208"]);
+    assert.equal(ROAR_MANUAL_HOLD_CODES.length, 0);
+    assert.ok(ALL_PROTECTED_PUBLISHED_CODES.includes("RWA005"));
+    assert.ok(ALL_PROTECTED_PUBLISHED_CODES.includes("C208"));
+
+    const rwa005Receipt = KNOWN_PUBLISHED_HISTORY_RECEIPTS.find((r) => r.contentCode === "RWA005");
+    assert.ok(rwa005Receipt);
+    assert.equal(rwa005Receipt.providerPostId, "122108269179590929");
+    const c208Receipt = KNOWN_PUBLISHED_HISTORY_RECEIPTS.find((r) => r.contentCode === "C208");
+    assert.ok(c208Receipt);
+    assert.equal(c208Receipt.providerPostId, "1804978471627741");
+    assert.equal(c208Receipt.answerCommentId, "2193393741259666");
+
+    const rwa005Row = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA005" }), 6);
+    const rwa005Res = validateRwaQueueRow({ workspaceId: "ws_roar", row: rwa005Row });
+    assert.equal(rwa005Res.allowedForDispatch, false);
+    assert.equal(rwa005Res.code, "PUBLISHED_HISTORY_PROTECTED");
+
     const holdRow = parseRwaQueueRowArray(
-      makeRealAtoVRowArray({ 0: "RWA005", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }),
-      6,
+      makeRealAtoVRowArray({ 0: "RWA099", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }),
+      99,
     );
     const holdRes = validateRwaQueueRow({ workspaceId: "ws_roar", row: holdRow });
     assert.equal(holdRes.allowedForDispatch, false);
@@ -273,16 +312,17 @@ describe("SOCIVI V2.14.1 / Gate B — REAL P11 Sheet A:V Contract & PR #1 Worker
     const ws = "ws_rwa_durable";
     const row6 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA006" }), 7);
     const row1 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA001" }), 2);
-    const row5 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA005", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }), 6);
+    const row5 = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA005" }), 6);
+    const rowHold = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA099", 15: "HOLD", 16: "FALSE", 17: "READY_MANUAL" }), 99);
 
     // Scheduler defaults strictly to dry-run even if livePublishAuthorized=true (env flag is false)
     const tick = await executeRwaSchedulerTick(
-      { workspaceId: ws, rows: [row1, row5, row6], dryRun: false, livePublishAuthorized: true },
+      { workspaceId: ws, rows: [row1, row5, rowHold, row6], dryRun: false, livePublishAuthorized: true },
       store,
     );
     assert.equal(tick.dryRun, true);
-    assert.equal(tick.duplicatesBlocked, 1); // RWA001
-    assert.equal(tick.held, 1); // RWA005
+    assert.equal(tick.duplicatesBlocked, 2); // RWA001 + RWA005
+    assert.equal(tick.held, 1); // RWA099 HOLD
     assert.equal(tick.eligibleForAuthorizedDispatch, 1); // RWA006
 
     // Hash drift after dry-run checkpoint returns MEDIA_CHANGED
@@ -653,5 +693,346 @@ describe("SOCIVI V3.0 Gate D — Commercial Landing & B2B Calculator Honesty", (
     assert.match(calc, /ROAR Master V2\.5/);
     assert.match(calc, /RC-RBN-ROS18/);
     assert.match(calc, /marketingConsent/);
+  });
+});
+
+describe("SOCIVI V2.14.2 — Multi-Channel Publishing Hardening", () => {
+  it("supports SINGLE_IMAGE and THREE_IMAGE_CAROUSEL, normalizes QC status, and evaluates 9:1 mix without touching legacy items", async () => {
+    assert.equal(normalizeQcStatus("PASS"), "QC_PASSED");
+    assert.equal(normalizeQcStatus("passed"), "QC_PASSED");
+    assert.equal(normalizeQcStatus("QC_PASSED"), "QC_PASSED");
+    assert.equal(normalizeQcStatus("HOLD"), "HOLD");
+    assert.equal(normalizeQcStatus("FAILED"), "FAILED");
+    assert.equal(normalizeQcStatus("NEEDS_REVIEW"), "NEEDS_REVIEW");
+
+    const singleRow = parseRwaQueueRowArray(
+      makeRealAtoVRowArray({
+        0: "RWA010",
+        3: "SINGLE_IMAGE",
+        7: "https://example.invalid/RWA010_01.jpg",
+        8: "",
+        9: "",
+        10: "driveFileId_single_01",
+        11: "",
+        12: "",
+        15: "PASS",
+      }),
+      10,
+    );
+    assert.equal(detectContentPackageFormat(singleRow), "SINGLE_IMAGE");
+    const singleValid = validateRwaQueueRow({ workspaceId: "ws_v2142", row: singleRow });
+    assert.equal(singleValid.allowedForDispatch, true);
+
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 9]);
+    const singleFetch: FetchLike = async (url) => {
+      if (String(url).includes("alt=media")) {
+        return new Response(jpegBytes, { status: 200, headers: { "content-type": "image/jpeg" } });
+      }
+      return new Response(
+        JSON.stringify({ id: "driveFileId_single_01", name: "RWA010_01.jpg", mimeType: "image/jpeg", parents: [ROAR_P11_DRIVE_FOLDER_ID], trashed: false, size: "11" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+    const singlePack = await verifyRwaDriveMediaPack({ row: singleRow, accessToken: "mock_tok", fetchFn: singleFetch });
+    assert.equal(singlePack.ok, true);
+    if (singlePack.ok) assert.equal(singlePack.assets.length, 1);
+
+    const mix = evaluateMixPlan9To1({
+      items: [
+        ...Array.from({ length: 9 }, (_, i) => ({ contentCode: `S${i}`, contentFormat: "SINGLE_IMAGE" as const })),
+        { contentCode: "C1", contentFormat: "THREE_IMAGE_CAROUSEL" as const },
+        { contentCode: "RWA006", contentFormat: "THREE_IMAGE_CAROUSEL" as const, isLegacyPreExisting: true },
+      ],
+    });
+    assert.equal(mix.aligned, true);
+    assert.equal(mix.singleCount, 9);
+    assert.equal(mix.threeImageCount, 1);
+    assert.equal(mix.legacyPreservedCount, 1);
+  });
+
+  it("maintains 35-channel registry (16 verified in Master + 19 HOLD_MISSING_DESTINATION) and validates Vietnamese/English sheet headers", () => {
+    assert.equal(CHANNEL_OPERATIONS_REGISTRY.length, 35);
+    const verified = CHANNEL_OPERATIONS_REGISTRY.filter((c) => c.masterDestinationStatus === "VERIFIED_IN_MASTER");
+    const missing = CHANNEL_OPERATIONS_REGISTRY.filter((c) => c.masterDestinationStatus === "HOLD_MISSING_DESTINATION");
+    assert.equal(verified.length, 16);
+    assert.equal(missing.length, 19);
+    for (const ch of verified) {
+      assert.equal(ch.sociviOAuthVerified, false);
+      assert.equal(ch.autoLivePublish, false);
+    }
+    for (const ch of missing) {
+      assert.equal(ch.canonicalPageId, null);
+      assert.equal(ch.canonicalUrl, null);
+      assert.equal(ch.enabledByDefault, false);
+    }
+    assert.ok(PLATFORM_PRIORITY_MATRIX.some((p) => p.phase === 1 && p.platformId === "facebook_pages"));
+
+    const mappedOk = validateAndMapSheetHeaders(
+      ["Mã bài", "Page ID", "Định dạng", "Giờ ISO", "Caption", "Duyệt", "QC", "Trạng thái"],
+      P11_REQUIRED_SHEET_HEADER_ALIASES,
+    );
+    assert.equal(mappedOk.ok, true);
+    assert.equal(mappedOk.columnIndexByField.post_code, 0);
+
+    const mappedMissing = validateAndMapSheetHeaders(["Mã bài", "Caption"], P11_REQUIRED_SHEET_HEADER_ALIASES);
+    assert.equal(mappedMissing.ok, false);
+    assert.ok(mappedMissing.missingHeaders.includes("canonical_page_id"));
+  });
+
+  it("separates dry-run from live dispatch, guards active/stale leases, and transitions stale lease to PROVIDER_UNCERTAIN", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_lease";
+    const row = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA020" }), 20);
+    const hash = computeRwaPayloadSha256(row);
+
+    // Dry-run does NOT consume live dispatch authorization
+    const dr = await claimDurableRwaDispatchMarker({ workspaceId: ws, row, payloadSha256: hash, mode: "dry_run" }, store);
+    assert.equal(dr.ok, true);
+    const live1 = await claimDurableRwaDispatchMarker({ workspaceId: ws, row, payloadSha256: hash, mode: "dispatch", leaseOwner: "worker_a" }, store);
+    assert.equal(live1.ok, true);
+    if (!live1.ok) return;
+
+    // Concurrent worker while lease is active -> blocked
+    const concurrent = await claimDurableRwaDispatchMarker({ workspaceId: ws, row, payloadSha256: hash, mode: "dispatch", leaseOwner: "worker_b" }, store);
+    assert.equal(concurrent.ok, false);
+
+    // Force lease expiry -> stale lease moves marker to PROVIDER_UNCERTAIN (never blind repost!)
+    await store.put<RwaDispatchMarker>(ws, "idempotencyRecords", {
+      ...live1.marker,
+      leaseExpiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const stale = await claimDurableRwaDispatchMarker({ workspaceId: ws, row, payloadSha256: hash, mode: "dispatch", leaseOwner: "worker_b" }, store);
+    assert.equal(stale.ok, false);
+    if (!stale.ok) {
+      assert.equal(stale.code, "STALE_LEASE_RECONCILE_REQUIRED");
+      assert.equal(stale.marker?.state, "PROVIDER_UNCERTAIN");
+    }
+  });
+
+  it("runs full publishing pipeline (POST -> GET readback -> NEEDS_VISUAL_REVIEW -> WRITEBACK_PENDING / TIMEOUT) & authenticated visual review", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_pipeline";
+    const prevEnv = process.env.SOCIVI_AUTO_LIVE_PUBLISH;
+    process.env.SOCIVI_AUTO_LIVE_PUBLISH = "true";
+    try {
+      // Case 1: Successful POST + GET readback, Sheet writeback fails -> WRITEBACK_PENDING (never reposts)
+      const rowOk = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA030" }), 30);
+      let postCalls = 0;
+      const okAdapter: PublishingProviderAdapter = {
+        uploadMedia: async ({ slot }) => ({ mediaId: `m_${slot}` }),
+        publishPost: async () => {
+          postCalls += 1;
+          return { providerPostId: "1549809328209675_300" };
+        },
+        readbackPost: async ({ providerPostId }) => ({
+          found: true,
+          providerPostId,
+          canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+          attachmentCount: 3,
+          permalink: "https://www.facebook.com/roarcoffeeworldmenu/posts/300",
+        }),
+      };
+      const step1 = await executePublishingPipelineStep(
+        {
+          workspaceId: ws,
+          row: rowOk,
+          expectedCanonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+          providerAdapter: okAdapter,
+          dryRun: false,
+          livePublishAuthorized: true,
+          sheetWritebackFn: async () => ({ ok: false, error: "Sheets 503" }),
+        },
+        store,
+      );
+      assert.equal(step1.ok, true);
+      assert.equal(step1.state, "NEEDS_VISUAL_REVIEW");
+      assert.equal(step1.writebackStatus, "WRITEBACK_PENDING");
+      assert.equal(postCalls, 1);
+
+      // Visual review rejects forged providerPostId
+      const forged = await confirmVisualReviewByAuthenticatedReviewer(
+        {
+          workspaceId: ws,
+          canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+          contentCode: "RWA030",
+          providerPostId: "forged_999",
+          reviewerEmail: "reviewer@socivi.vn",
+          reviewerRole: "reviewer",
+          visualPassed: true,
+          evidenceRef: "screenshot://rwa030",
+        },
+        store,
+      );
+      assert.equal(forged.ok, false);
+      if (!forged.ok) assert.equal(forged.code, "PROVIDER_POST_ID_MISMATCH");
+
+      // Visual review accepts matching provider-verified receipt -> PUBLISHED_VERIFIED
+      const verified = await confirmVisualReviewByAuthenticatedReviewer(
+        {
+          workspaceId: ws,
+          canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+          contentCode: "RWA030",
+          providerPostId: "1549809328209675_300",
+          reviewerEmail: "reviewer@socivi.vn",
+          reviewerRole: "reviewer",
+          visualPassed: true,
+          evidenceRef: "screenshot://rwa030",
+        },
+        store,
+      );
+      assert.equal(verified.ok, true);
+      if (verified.ok) assert.equal(verified.state, "PUBLISHED_VERIFIED");
+
+      // Case 2: Timeout after POST -> PROVIDER_UNCERTAIN
+      const rowTimeout = parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA031" }), 31);
+      const timeoutAdapter: PublishingProviderAdapter = {
+        uploadMedia: async ({ slot }) => ({ mediaId: `mt_${slot}` }),
+        publishPost: async () => {
+          throw new Error("ETIMEDOUT");
+        },
+        readbackPost: async () => ({ found: false }),
+      };
+      const stepTimeout = await executePublishingPipelineStep(
+        {
+          workspaceId: ws,
+          row: rowTimeout,
+          expectedCanonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+          providerAdapter: timeoutAdapter,
+          dryRun: false,
+          livePublishAuthorized: true,
+        },
+        store,
+      );
+      assert.equal(stepTimeout.ok, false);
+      assert.equal(stepTimeout.state, "PROVIDER_UNCERTAIN");
+      assert.equal(stepTimeout.code, "TIMEOUT_AFTER_POST");
+
+      // Case 3: Memory fallback fails closed in production mode
+      const prevNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        assert.throws(() => store.assertDurableForLive("publish:RWA032"), /DURABLE_PERSISTENCE_REQUIRED/);
+      } finally {
+        if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = prevNodeEnv;
+      }
+    } finally {
+      if (prevEnv === undefined) delete process.env.SOCIVI_AUTO_LIVE_PUBLISH;
+      else process.env.SOCIVI_AUTO_LIVE_PUBLISH = prevEnv;
+    }
+  });
+
+  it("strips private answers from public views, protects C208 comments, enforces MANUAL_COMMENT_TASK & computes ICT digest", async () => {
+    const store = makeMemoryStore();
+    const ws = "ws_ans";
+
+    const pkg: ContentPackageContract & { privateAnswerText: string; answerText: string } = {
+      workspaceId: ws,
+      brandId: "vn02",
+      channelId: "VN02",
+      contentCode: "C209",
+      contentFormat: "SINGLE_IMAGE",
+      caption: "Đố vui hôm nay?",
+      mediaSlots: [],
+      mediaVersion: 1,
+      payloadChecksum: "abc",
+      approvalStatus: "APPROVED",
+      qcStatus: "QC_PASSED",
+      scheduledAt: "2026-12-30T08:00:00+07:00",
+      timezone: "Asia/Ho_Chi_Minh",
+      providerReceipts: [],
+      answerCommentPolicy: "PRIVATE_AFTER_PUBLISH",
+      privateAnswerText: "Đáp án bí mật",
+      answerText: "Đáp án bí mật",
+    };
+    const publicView = toPublicContentPackageView(pkg);
+    assert.equal("privateAnswerText" in publicView, false);
+    assert.equal("answerText" in publicView, false);
+
+    // Protect C208 from duplicate comment
+    const c208Job = await createPrivateAnswerCommentJob(
+      {
+        workspaceId: ws,
+        questionContentCode: "C208",
+        canonicalPageId: "254326994722851",
+        parentPostId: "1804978471627741",
+        answerText: "Old answer",
+        answerApproved: true,
+        scheduledAtIso: "2026-12-30T10:00:00+07:00",
+      },
+      store,
+    );
+    const c208Res = await executeAnswerCommentJob({ workspaceId: ws, jobId: c208Job.id, hasOfficialCommentPermission: true }, store);
+    assert.equal(c208Res.ok, false);
+    assert.equal(c208Res.status, "DUPLICATE_BLOCKED");
+
+    // Unapproved answer stays HELD_UNAPPROVED
+    const unappJob = await createPrivateAnswerCommentJob(
+      {
+        workspaceId: ws,
+        questionContentCode: "C209",
+        canonicalPageId: "254326994722851",
+        parentPostId: "post_c209",
+        answerText: "Secret answer",
+        answerApproved: false,
+        scheduledAtIso: "2026-12-30T12:00:00+07:00",
+      },
+      store,
+    );
+    const unappRes = await executeAnswerCommentJob({ workspaceId: ws, jobId: unappJob.id, hasOfficialCommentPermission: true }, store);
+    assert.equal(unappRes.status, "HELD_UNAPPROVED");
+
+    // Approved without official permission -> MANUAL_COMMENT_TASK
+    const appJob = await createPrivateAnswerCommentJob(
+      {
+        workspaceId: ws,
+        questionContentCode: "C210",
+        canonicalPageId: "254326994722851",
+        parentPostId: "post_c210",
+        answerText: "Approved answer",
+        answerApproved: true,
+        answerApprovedBy: "owner@socivi.vn",
+        scheduledAtIso: "2026-12-30T12:00:00+07:00",
+      },
+      store,
+    );
+    const manualRes = await executeAnswerCommentJob({ workspaceId: ws, jobId: appJob.id, hasOfficialCommentPermission: false }, store);
+    assert.equal(manualRes.status, "MANUAL_COMMENT_TASK");
+
+    // Dynamic reconciliation durably blocks arbitrary reconciled post code
+    const recon = await reconcileManualPublishedHistory(
+      {
+        workspaceId: ws,
+        receipts: [
+          {
+            channelKey: "P11",
+            canonicalPageId: ROAR_CUSTOMER_ZERO_PAGE_ID,
+            contentCode: "RWA088",
+            providerPostId: "1549809328209675_88",
+          },
+        ],
+      },
+      store,
+    );
+    assert.equal(recon.reconciledCount, 1);
+    const dup88 = await claimDurableRwaDispatchMarker(
+      {
+        workspaceId: ws,
+        row: parseRwaQueueRowArray(makeRealAtoVRowArray({ 0: "RWA088" }), 88),
+        payloadSha256: "abc",
+        mode: "dispatch",
+      },
+      store,
+    );
+    assert.equal(dup88.ok, false);
+    if (!dup88.ok) assert.equal(dup88.code, "DUPLICATE_BLOCKED");
+
+    const digest = await computeOperationsDigest(ws, store);
+    assert.deepEqual([...digest.scheduleSlotsIct], [...OPERATIONS_DIGEST_TIMES_ICT]);
+    assert.equal(digest.autoSent, false);
+    assert.equal(digest.channels.total, 35);
+    assert.equal(digest.channels.verifiedDestinations, 16);
+    assert.equal(digest.channels.missingDestinations, 19);
+    assert.equal(digest.counts.answerCommentsPending, 2);
   });
 });
